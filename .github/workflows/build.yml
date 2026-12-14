@@ -40,6 +40,34 @@ jobs:
           open(p, 'w').write(s)
           PY
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/' android/app/build.gradle* || true
+          if [ -f android/build.gradle.kts ]; then
+          cat >> android/build.gradle.kts <<'KT'
+
+          subprojects {
+              if (!state.executed) {
+                  afterEvaluate {
+                      extensions.findByName("android")?.withGroovyBuilder {
+                          "compileSdkVersion"(36)
+                      }
+                  }
+              }
+          }
+          KT
+          fi
+          if [ -f android/build.gradle ]; then
+          cat >> android/build.gradle <<'GR'
+
+          subprojects { sp ->
+              if (!sp.state.executed) {
+                  sp.afterEvaluate {
+                      if (sp.hasProperty('android')) {
+                          sp.android.compileSdkVersion 36
+                      }
+                  }
+              }
+          }
+          GR
+          fi
       - name: Build
         working-directory: app
         run: |
