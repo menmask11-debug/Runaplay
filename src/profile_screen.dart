@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'wallet_screen.dart';
+
 /// Use this in home.dart instead of ProfileTab. It reads the user's data
 /// from Firestore (users/{uid}) and shows the new profile layout.
 class MeTab extends StatelessWidget {
@@ -99,7 +101,7 @@ class ProfileScreen extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _tile(Icons.account_balance_wallet, 'Wallet',
-                    () => _open(context, 'Wallet', page: const WalletPage())),
+                    () => _open(context, 'Wallet', page: const WalletScreen())),
                 _tile(Icons.storefront, 'Store',
                     () => _open(context, 'Store')),
                 _tile(Icons.backpack, 'Bag', () => _open(context, 'Bag')),
@@ -273,50 +275,6 @@ class ProfileScreen extends StatelessWidget {
           ]),
         ),
       );
-}
-
-/// Live Coins / Diamonds from Firestore, plus the +500 test button.
-class WalletPage extends StatelessWidget {
-  const WalletPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser!;
-    final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Wallet')),
-      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: ref.snapshots(),
-        builder: (context, snap) {
-          final d = snap.data?.data() ?? {};
-          final coins = ((d['coins'] ?? 0) as num).toInt();
-          final diamonds = ((d['diamonds'] ?? 0) as num).toInt();
-          return ListView(padding: const EdgeInsets.all(16), children: [
-            Card(
-              child: ListTile(
-                leading: const Text('🪙', style: TextStyle(fontSize: 28)),
-                title: Text('Coins: $coins'),
-                subtitle: const Text('Used to send gifts'),
-                trailing: TextButton(
-                  onPressed: () => ref.set(
-                      {'coins': FieldValue.increment(500)},
-                      SetOptions(merge: true)),
-                  child: const Text('+500 test'),
-                ),
-              ),
-            ),
-            Card(
-              child: ListTile(
-                leading: const Text('💎', style: TextStyle(fontSize: 28)),
-                title: Text('Diamonds: $diamonds'),
-                subtitle: const Text('Earned from gifts you receive'),
-              ),
-            ),
-          ]);
-        },
-      ),
-    );
-  }
 }
 
 /// Setting page with Sign out.
