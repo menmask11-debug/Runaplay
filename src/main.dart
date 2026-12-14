@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'login_screen.dart';
 import 'room.dart';
 
 const String kWebClientId =
@@ -29,7 +30,7 @@ class RunaplayApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Runaplay',
+      title: 'RunaPlay',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
@@ -43,7 +44,7 @@ class RunaplayApp extends StatelessWidget {
             return const Scaffold(
                 body: Center(child: CircularProgressIndicator()));
           }
-          if (snap.data == null) return const LoginScreen();
+          if (snap.data == null) return const LoginGate();
           return const HomeScreen();
         },
       ),
@@ -51,14 +52,15 @@ class RunaplayApp extends StatelessWidget {
   }
 }
 
-class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+// Google sign-in ka kaam yahan hai, nazar aane wali screen login_screen.dart mein hai
+class LoginGate extends StatefulWidget {
+  const LoginGate({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  State<LoginGate> createState() => _LoginGateState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginGateState extends State<LoginGate> {
   bool _busy = false;
   String? _error;
 
@@ -99,37 +101,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('🎙️', style: TextStyle(fontSize: 72)),
-              const SizedBox(height: 12),
-              const Text('Runaplay',
-                  style: TextStyle(fontSize: 34, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
-              const Text('Live voice rooms with friends'),
-              const SizedBox(height: 40),
-              _busy
-                  ? const CircularProgressIndicator()
-                  : FilledButton.icon(
-                      onPressed: _signIn,
-                      icon: const Icon(Icons.login),
-                      label: const Text('Continue with Google'),
-                    ),
-              if (_error != null) ...[
-                const SizedBox(height: 20),
-                Text(_error!,
-                    style: const TextStyle(color: Colors.redAccent),
-                    textAlign: TextAlign.center),
-              ],
-            ],
-          ),
-        ),
-      ),
+    return LoginScreen(
+      onGoogle: _signIn,
+      busy: _busy,
+      error: _error,
     );
   }
 }
