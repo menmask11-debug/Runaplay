@@ -21,6 +21,7 @@ jobs:
           flutter create app --org com.amir --project-name runaplay --platforms android
           cp src/pubspec.yaml app/pubspec.yaml
           cp src/main.dart app/lib/main.dart
+          cp src/room.dart app/lib/room.dart
           rm -rf app/test
       - name: Signing key
         run: |
