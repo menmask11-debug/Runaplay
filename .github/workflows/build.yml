@@ -23,6 +23,7 @@ jobs:
           cp src/main.dart app/lib/main.dart
           cp src/room.dart app/lib/room.dart
           cp src/login_screen.dart app/lib/login_screen.dart
+          cp src/home_tab.dart app/lib/home_tab.dart
           rm -rf app/test
       - name: Signing key
         run: |
