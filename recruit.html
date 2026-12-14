@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RunaPlay Country Manager Program</title>
+<style>
+:root{--bg:#0a0616;--card:#151026;--card2:#1c1436;--line:#2e2354;--text:#f3effc;--muted:#a99fc7;--gold:#ffd86b;--pri:#7b2ff7;--pri2:#b44cff;--danger:#d32f2f}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(800px 420px at 50% -80px,#3d1b80 0,transparent 70%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5}
+.wrap{max-width:560px;margin:0 auto;padding:28px 16px 70px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--gold)}
+.logo{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--pri),var(--pri2));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;border:2px solid var(--gold)}
+h1{font-size:42px;line-height:1.05;margin:26px 0 12px;letter-spacing:-.02em}
+h1 em{font-style:normal;color:var(--gold)}
+h2{font-size:26px;margin:36px 0 6px;letter-spacing:-.01em}
+p{margin:0 0 12px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-top:14px}
+.pill{display:inline-block;border:1px solid var(--line);background:var(--card2);color:var(--text);border-radius:999px;padding:7px 14px;margin:4px 6px 0 0;font-size:14px}
+.contact{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);background:var(--card2);border-radius:16px;padding:12px 14px;margin-top:10px}
+.contact small{display:block;color:var(--pri2);font-weight:600;font-size:13px}
+.contact b{font-size:18px;word-break:break-all}
+.btn{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:10px 16px;background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;font-weight:700;flex:none}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+.btn.danger{background:var(--danger)}
+.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px;margin-top:14px}
+.tabs button{flex:1;font:inherit;border:0;border-radius:11px;padding:10px 6px;background:transparent;color:var(--muted);cursor:pointer;font-weight:600}
+.tabs button.on{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff}
+.rg{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-top:12px}
+.rh{display:flex;align-items:center;gap:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.num{width:48px;height:48px;border-radius:14px;border:1px solid #6b5a2a;color:var(--gold);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;flex:none}
+.rt{flex:1;min-width:0}
+.rt small{display:block;color:var(--pri2);font-weight:700;font-size:13px}
+.rt b{font-size:19px}
+.st{font-size:13px;font-weight:700;border-radius:10px;padding:7px 12px;flex:none}
+.st.rec{background:#2a1c52;border:1px solid var(--pri);color:#cdb4ff}
+.st.hired{background:#1f1b2e;border:1px solid var(--line);color:var(--muted)}
+.chips{padding-top:12px}
+.chips span{display:inline-block;background:var(--card2);border-radius:10px;padding:6px 12px;margin:0 6px 8px 0;font-size:14px}
+label{display:block;margin:12px 0 4px;font-size:13px;color:var(--muted)}
+input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:16px}
+.err{color:#ff8a8a;font-size:14px;margin-top:8px}
+.foot{margin-top:40px;text-align:center;font-size:12px;color:var(--muted)}
+.foot a{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><p>Loading...</p></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCiYGrvpBSjHNmYDUJxZGmm6aALyXUhVa4",
+  authDomain: "runaplay-a79a2.firebaseapp.com",
+  projectId: "runaplay-a79a2",
+  storageBucket: "runaplay-a79a2.firebasestorage.app",
+  messagingSenderId: "1035634115889",
+  appId: "1:1035634115889:android:43f0243a78248ec6ee5c10"
+};
+const DOMAIN = "@runaplay-admin.com";
+const OWNER_EMAIL = "owner" + DOMAIN;
+
+const DEFAULT = {
+  telegram: "",
+  whatsapp: "",
+  regions: [
+    { code: "PK", name: "Pakistan", status: "recruiting", countries: ["Pakistan"] },
+    { code: "IN", name: "India", status: "recruiting", countries: ["India"] },
+    { code: "BD", name: "Bangladesh", status: "recruiting", countries: ["Bangladesh"] },
+    { code: "PH", name: "Philippines", status: "recruiting", countries: ["Philippines"] },
+    { code: "MM", name: "Myanmar", status: "recruiting", countries: ["Myanmar"] },
+    { code: "ARB", name: "Arab", status: "recruiting", countries: ["Saudi Arabia", "UAE", "Kuwait", "Qatar", "Iraq"] }
+  ]
+};
+
+const db = getFirestore(initializeApp(firebaseConfig));
+const auth = getAuth();
+const app = document.getElementById("app");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const editMode = new URLSearchParams(location.search).has("edit");
+let data = JSON.parse(JSON.stringify(DEFAULT));
+let filter = "all";
+
+async function load() {
+  try {
+    const s = await getDoc(doc(db, "settings", "recruitment"));
+    if (s.exists()) {
+      const d = s.data();
+      data = { telegram: d.telegram || "", whatsapp: d.whatsapp || "", regions: Array.isArray(d.regions) ? d.regions : DEFAULT.regions };
+    }
+  } catch (e) { /* keep defaults if rules block reading */ }
+}
+
+/* ---------- public page ---------- */
+function contactRow(label, value) {
+  return `<div class="contact"><div><small>${label}</small><b>${esc(value || "Coming soon")}</b></div>
+    ${value ? `<button class="btn" data-copy="${esc(value)}">Copy</button>` : ""}</div>`;
+}
+function regionCard(r, i) {
+  const hired = r.status === "hired";
+  const list = (r.countries && r.countries.length) ? r.countries : [r.name];
+  return `<div class="rg">
+    <div class="rh"><div class="num">${String(i + 1).padStart(2, "0")}</div>
+      <div class="rt"><small>${esc(r.code)}</small><b>${esc(r.name)}</b></div>
+      <span class="st ${hired ? "hired" : "rec"}">${hired ? "Hired" : "Recruiting"}</span></div>
+    <div class="chips">${list.map(c => `<span>${esc(c)}</span>`).join("")}</div></div>`;
+}
+function drawPublic() {
+  const open = data.regions.filter(r => r.status !== "hired").length;
+  const shown = data.regions.map((r, i) => [r, i]).filter(([r]) => filter === "all" || (filter === "hired") === (r.status === "hired"));
+  app.innerHTML = `
+    <div class="brand"><div class="logo">R</div>RunaPlay country manager program</div>
+    <h1>Bring your region <em>together.</em></h1>
+    <p>Help grow the RunaPlay community in the country you know best. We are looking for one manager per region.</p>
+    <div class="card">
+      <b style="font-size:20px">Ready to lead?</b>
+      <p style="margin-top:6px">Contact our team and send your region name and country.</p>
+      ${contactRow("Telegram", data.telegram)}
+      ${contactRow("WhatsApp", data.whatsapp)}
+    </div>
+    <h2>Explore the regions</h2>
+    <p>${open} of ${data.regions.length} regions are still recruiting.</p>
+    <div class="tabs">
+      ${[["all", "All regions"], ["recruiting", "Recruiting"], ["hired", "Hired"]].map(([k, l]) => `<button data-f="${k}" class="${k === filter ? "on" : ""}">${l}</button>`).join("")}
+    </div>
+    ${shown.length ? shown.map(([r, i]) => regionCard(r, i)).join("") : '<p style="margin-top:16px">No regions in this list.</p>'}
+    <div class="foot"><a href="?edit">Owner login</a></div>`;
+}
+app.addEventListener("click", async e => {
+  const f = e.target.closest("[data-f]");
+  if (f) { filter = f.dataset.f; drawPublic(); return; }
+  const c = e.target.closest("[data-copy]");
+  if (c) {
+    const v = c.dataset.copy;
+    try { await navigator.clipboard.writeText(v); }
+    catch (er) { const t = document.createElement("textarea"); t.value = v; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+    c.textContent = "Copied";
+    setTimeout(() => { c.textContent = "Copy"; }, 1500);
+  }
+});
+
+/* ---------- owner editor ---------- */
+function loginForm(msg) {
+  app.innerHTML = `<div class="brand"><div class="logo">R</div>Owner login</div>
+    <form id="lf" class="card">
+      <label>Username</label><input id="lu" autocapitalize="none" required>
+      <label>Password</label><input id="lp" type="password" required>
+      <div class="err">${esc(msg || "")}</div>
+      <button class="btn" style="width:100%;margin-top:14px" type="submit">Login</button>
+    </form>
+    <div class="foot"><a href="recruit.html">Back to page</a></div>`;
+  document.getElementById("lf").onsubmit = async ev => {
+    ev.preventDefault();
+    const u = document.getElementById("lu").value.trim().toLowerCase();
+    try { await signInWithEmailAndPassword(auth, u.includes("@") ? u : u + DOMAIN, document.getElementById("lp").value); }
+    catch (er) { loginForm("Wrong username or password."); }
+  };
+}
+const regEdit = r => `<div class="rg">
+  <label>Region name</label><input class="r_n" value="${esc(r.name)}">
+  <label>Short code (e.g. PK)</label><input class="r_c" value="${esc(r.code)}">
+  <label>Status</label><select class="r_s"><option value="recruiting" ${r.status !== "hired" ? "selected" : ""}>Recruiting</option><option value="hired" ${r.status === "hired" ? "selected" : ""}>Hired</option></select>
+  <label>Countries (separate with commas)</label><input class="r_k" value="${esc((r.countries || []).join(", "))}">
+  <button class="btn danger r_d" style="margin-top:14px">Remove region</button></div>`;
+function collect() {
+  data.telegram = document.getElementById("e_tg").value.trim();
+  data.whatsapp = document.getElementById("e_wa").value.trim();
+  data.regions = [...document.querySelectorAll("#e_regs .rg")].map(b => ({
+    name: b.querySelector(".r_n").value.trim(),
+    code: b.querySelector(".r_c").value.trim().toUpperCase(),
+    status: b.querySelector(".r_s").value,
+    countries: b.querySelector(".r_k").value.split(",").map(x => x.trim()).filter(Boolean)
+  }));
+}
+function drawEditor() {
+  app.innerHTML = `<div class="brand"><div class="logo">R</div>Edit recruitment details</div>
+    <div class="card">
+      <label>Telegram</label><input id="e_tg" value="${esc(data.telegram)}" placeholder="@YourName">
+      <label>WhatsApp</label><input id="e_wa" value="${esc(data.whatsapp)}" placeholder="+92 300 0000000">
+    </div>
+    <div id="e_regs">${data.regions.map(regEdit).join("")}</div>
+    <button class="btn ghost" id="e_add" style="width:100%;margin-top:14px">+ Add region</button>
+    <button class="btn" id="e_save" style="width:100%;margin-top:10px">Save</button>
+    <button class="btn ghost" id="e_out" style="width:100%;margin-top:10px">Logout</button>
+    <div class="foot"><a href="recruit.html">View public page</a></div>`;
+  document.getElementById("e_add").onclick = () => { collect(); data.regions.push({ name: "", code: "", status: "recruiting", countries: [] }); drawEditor(); };
+  document.getElementById("e_regs").onclick = e => {
+    const d = e.target.closest(".r_d");
+    if (!d) return;
+    collect();
+    const idx = [...document.querySelectorAll("#e_regs .rg")].indexOf(d.closest(".rg"));
+    data.regions.splice(idx, 1);
+    drawEditor();
+  };
+  document.getElementById("e_save").onclick = async () => {
+    collect();
+    data.regions = data.regions.filter(r => r.name);
+    try { await setDoc(doc(db, "settings", "recruitment"), data); alert("Saved"); drawEditor(); }
+    catch (er) { alert(er.message); }
+  };
+  document.getElementById("e_out").onclick = () => signOut(auth);
+}
+
+/* ---------- start ---------- */
+if (editMode) {
+  onAuthStateChanged(auth, async user => {
+    if (!user) { loginForm(); return; }
+    if ((user.email || "").toLowerCase() !== OWNER_EMAIL) { await signOut(auth); loginForm("Only the owner can edit."); return; }
+    await load();
+    drawEditor();
+  });
+} else {
+  await load();
+  drawPublic();
+}
+</script>
+</body>
+</html>
