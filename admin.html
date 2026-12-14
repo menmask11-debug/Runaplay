@@ -40,6 +40,8 @@ main{padding:0 16px 40px;max-width:900px;margin:0 auto}
 .row .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .av{width:42px;height:42px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden;flex:none}
 .av img{width:100%;height:100%;object-fit:cover}
+.thumb{width:64px;height:40px;border-radius:8px;object-fit:cover;flex:none;background:var(--line)}
+.prev{width:100%;max-height:150px;object-fit:cover;border-radius:10px;margin-top:8px}
 .bar{display:flex;gap:8px;margin:8px 0 12px}
 .bar input{flex:1}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
@@ -102,6 +104,7 @@ const firebaseConfig = {
 const DOMAIN = "@runaplay-admin.com";            // username "owner" => owner@runaplay-admin.com
 const OWNER_EMAIL = "owner" + DOMAIN;             // the super admin login
 const REGIONS = ["Pakistan", "India", "Bangladesh", "Philippines", "Myanmar", "Arab"];
+const IMGBB_KEY = "05eb2872f0765f4264024d516f718455"; // ImgBB API key for banner images
 /* ============================================== */
 
 const app = initializeApp(firebaseConfig);
@@ -113,6 +116,17 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const view = $("#view");
 let me = null, cur = "dash";
 const isOwner = () => me && me.role === "owner";
+
+/* ---------- image upload (ImgBB) ---------- */
+async function uploadImage(file) {
+  if (file.size > 30 * 1024 * 1024) throw new Error("Image is too big (max 30 MB).");
+  const fd = new FormData();
+  fd.append("image", file);
+  const r = await fetch("https://api.imgbb.com/1/upload?key=" + IMGBB_KEY, { method: "POST", body: fd });
+  const j = await r.json();
+  if (!j.success) throw new Error((j.error && j.error.message) || "Image upload failed.");
+  return j.data.url;
+}
 
 /* ---------- login / logout ---------- */
 $("#lform").onsubmit = async e => {
@@ -284,29 +298,72 @@ async function vBanners() {
   view.innerHTML = `<div class="bar"><button id="add">+ New banner</button></div>
     <div class="card" id="list">${rows.length ? rows.map(b => `
     <div class="row">
+      ${b.imageUrl ? `<img class="thumb" src="${esc(b.imageUrl)}" referrerpolicy="no-referrer">` : ""}
       <div class="grow"><div class="t">${esc(b.title)}</div><div class="muted">${esc(b.subtitle)}</div></div>
       <label class="chk" style="margin:0"><input type="checkbox" data-act="${esc(b.id)}" ${b.active !== false ? "checked" : ""}> On</label>
       <button class="ghost" data-edit="${esc(b.id)}">Edit</button>
       <button class="danger" data-del="${esc(b.id)}">X</button>
     </div>`).join("") : '<p class="muted">No banners yet</p>'}</div>`;
+
   const form = b => {
     b = b || {};
     const f = (id, l, v) => `<label>${l}</label><input id="${id}" value="${esc(v)}">`;
-    return f("b_t", "Title", b.title) + f("b_s", "Subtitle", b.subtitle) + f("b_i", "Image URL (optional)", b.imageUrl) +
+    return f("b_t", "Title", b.title) + f("b_s", "Subtitle", b.subtitle) +
+      `<label>Banner image (optional)</label>
+       <input id="b_file" type="file" accept="image/*">
+       <input id="b_i" type="hidden" value="${esc(b.imageUrl || "")}">
+       <img id="b_prev" class="prev" ${b.imageUrl ? `src="${esc(b.imageUrl)}"` : "hidden"} referrerpolicy="no-referrer">
+       <div id="b_st" class="muted"></div>
+       <button type="button" class="ghost" id="b_rm" style="margin-top:8px" ${b.imageUrl ? "" : "hidden"}>Remove image</button>` +
       f("b_c1", "Color 1 (#RRGGBB)", b.color1 || "#7B2FF7") + f("b_c2", "Color 2 (#RRGGBB)", b.color2 || "#F107A3") +
       f("b_o", "Order (0,1,2...)", b.order ?? 0);
   };
-  const collect = old => ({
-    title: $("#b_t").value.trim(), subtitle: $("#b_s").value.trim(), imageUrl: $("#b_i").value.trim(),
-    color1: $("#b_c1").value.trim(), color2: $("#b_c2").value.trim(), order: parseInt($("#b_o").value) || 0,
-    active: old ? old.active !== false : true
-  });
-  $("#add").onclick = () => openModal("New banner", form(), async () => { await addDoc(collection(db, "banners"), collect()); });
+
+  // Connect the image picker (call right after openModal)
+  const bindPicker = () => {
+    const file = $("#b_file"), prev = $("#b_prev"), rm = $("#b_rm");
+    file.onchange = () => {
+      const f = file.files[0];
+      if (!f) return;
+      prev.src = URL.createObjectURL(f);
+      prev.hidden = false;
+      rm.hidden = false;
+      $("#b_st").textContent = "Image will upload when you press Save.";
+    };
+    rm.onclick = () => {
+      file.value = "";
+      $("#b_i").value = "";
+      prev.hidden = true;
+      prev.removeAttribute("src");
+      rm.hidden = true;
+      $("#b_st").textContent = "";
+    };
+  };
+
+  const collect = async old => {
+    let imageUrl = $("#b_i").value.trim();
+    const f = $("#b_file").files[0];
+    if (f) {
+      $("#b_st").textContent = "Uploading image...";
+      imageUrl = await uploadImage(f);
+    }
+    return {
+      title: $("#b_t").value.trim(), subtitle: $("#b_s").value.trim(), imageUrl,
+      color1: $("#b_c1").value.trim(), color2: $("#b_c2").value.trim(), order: parseInt($("#b_o").value) || 0,
+      active: old ? old.active !== false : true
+    };
+  };
+
+  $("#add").onclick = () => {
+    openModal("New banner", form(), async () => { await addDoc(collection(db, "banners"), await collect()); });
+    bindPicker();
+  };
   $("#list").onclick = async e => {
     const ed = e.target.closest("[data-edit]"), del = e.target.closest("[data-del]");
     if (ed) {
       const b = rows.find(x => x.id === ed.dataset.edit);
-      openModal("Edit banner", form(b), async () => { await setDoc(doc(db, "banners", b.id), collect(b), { merge: true }); });
+      openModal("Edit banner", form(b), async () => { await setDoc(doc(db, "banners", b.id), await collect(b), { merge: true }); });
+      bindPicker();
     } else if (del && confirm("Delete this banner?")) {
       await deleteDoc(doc(db, "banners", del.dataset.del));
       show("banners");
