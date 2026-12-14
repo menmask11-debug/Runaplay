@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'home_tab.dart';
 import 'login_screen.dart';
 import 'room.dart';
 
@@ -122,13 +123,13 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_tab == 0 ? 'Rooms' : 'Profile')),
-      body: _tab == 0 ? const RoomsTab() : const ProfileTab(),
+      appBar: _tab == 0 ? null : AppBar(title: const Text('Profile')),
+      body: _tab == 0 ? const HomeTab() : const ProfileTab(),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.mic), label: 'Rooms'),
+          NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
           NavigationDestination(icon: Icon(Icons.person), label: 'Profile'),
         ],
       ),
