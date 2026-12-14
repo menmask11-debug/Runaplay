@@ -22,6 +22,7 @@ jobs:
           cp src/pubspec.yaml app/pubspec.yaml
           cp src/main.dart app/lib/main.dart
           cp src/room.dart app/lib/room.dart
+          cp src/login_screen.dart app/lib/login_screen.dart
           rm -rf app/test
       - name: Signing key
         run: |
