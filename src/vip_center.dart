@@ -16,6 +16,23 @@ const _svipNames = [
   'Solar Phoenix', 'Celestial Throne',
 ];
 
+// ہر لیول کا daily reward (index 0 = لیول 1)
+// صرف لیول 10 اسکرین شاٹ کے مطابق ہے، باقی اپنی مرضی سے بدل لیں۔
+const _vipDaily = <int>[
+  200000, 400000, 700000, 1000000, 2000000,
+  3500000, 5500000, 8500000, 13000000, 20200000,
+];
+
+const _svipDaily = <int>[
+  250000, 500000, 900000, 1500000, 2500000,
+  4000000, 6500000, 10000000, 15000000, 20000000,
+];
+
+String _fmtNum(int n) => n.toString().replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{3})+$)'),
+      (m) => '${m[1]},',
+    );
+
 // نوٹ: ایپ میں ابھی صرف Badge, Frame اور Profile Card کام کرتے ہیں۔
 // باقی Privileges فی الحال صرف ڈیزائن میں دکھتی ہیں۔
 const _vipPerks = <(IconData, String)>[
@@ -25,6 +42,7 @@ const _vipPerks = <(IconData, String)>[
   (Icons.text_fields, 'Colored Username'),
   (Icons.badge, 'Profile Card Style'),
   (Icons.login, 'Entry'),
+  (Icons.crop_portrait, 'Room Frame'),
 ];
 
 const _svipPerks = <(IconData, String)>[
@@ -37,6 +55,7 @@ const _svipPerks = <(IconData, String)>[
   (Icons.auto_awesome, 'Personal Decoration'),
   (Icons.crop_portrait, 'Room Frame'),
   (Icons.photo_album, 'Photo Album Decoration'),
+  (Icons.event_seat, 'Special Seat'),
 ];
 
 int _lvl(int l) => l < 1 ? 1 : (l > 10 ? 10 : l);
@@ -176,6 +195,8 @@ class _VipCenterScreenState extends State<VipCenterScreen> {
   }
 
   Widget _perkTile(VipTier tier, (IconData, String) p) {
+    final isDaily = p.$2 == 'Daily Reward';
+    final amount = widget.svip ? _svipDaily[_sel - 1] : _vipDaily[_sel - 1];
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
@@ -194,6 +215,13 @@ class _VipCenterScreenState extends State<VipCenterScreen> {
           Text(p.$2,
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white, fontSize: 12)),
+          if (isDaily)
+            Text('${_fmtNum(amount)}/Day',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: tier.accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700)),
         ],
       ),
     );
