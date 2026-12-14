@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 
+import 'profile_screen.dart';
 import 'room.dart';
 
 const Map<String, String> kRegionFlags = {
@@ -43,7 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
             HomeTab(),
             Center(child: Text('Moments - coming soon')),
             Center(child: Text('Chat - coming soon')),
-            ProfileTab(),
+            MeTab(),
           ],
         ),
       ),
@@ -556,77 +556,6 @@ class _BannerCarouselState extends State<BannerCarousel> {
               ],
             ),
             const SizedBox(height: 8),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class ProfileTab extends StatelessWidget {
-  const ProfileTab({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser!;
-    final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: ref.snapshots(),
-      builder: (context, snap) {
-        final d = snap.data?.data() ?? {};
-        final coins = (d['coins'] ?? 0) as num;
-        final diamonds = (d['diamonds'] ?? 0) as num;
-        return ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Center(
-              child: CircleAvatar(
-                radius: 44,
-                backgroundImage: (user.photoURL ?? '').isNotEmpty
-                    ? NetworkImage(user.photoURL!)
-                    : null,
-                child: (user.photoURL ?? '').isEmpty
-                    ? const Icon(Icons.person, size: 44)
-                    : null,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Center(
-              child: Text(user.displayName ?? '',
-                  style: const TextStyle(
-                      fontSize: 22, fontWeight: FontWeight.bold)),
-            ),
-            Center(child: Text(user.email ?? '')),
-            const SizedBox(height: 24),
-            Card(
-              child: ListTile(
-                leading: const Text('🪙', style: TextStyle(fontSize: 28)),
-                title: Text('Coins: ${coins.toInt()}'),
-                subtitle: const Text('Used to send gifts'),
-                trailing: TextButton(
-                  onPressed: () => ref.set(
-                      {'coins': FieldValue.increment(500)},
-                      SetOptions(merge: true)),
-                  child: const Text('+500 test'),
-                ),
-              ),
-            ),
-            Card(
-              child: ListTile(
-                leading: const Text('💎', style: TextStyle(fontSize: 28)),
-                title: Text('Diamonds: ${diamonds.toInt()}'),
-                subtitle: const Text('Earned from gifts you receive'),
-              ),
-            ),
-            const SizedBox(height: 20),
-            OutlinedButton.icon(
-              onPressed: () async {
-                await GoogleSignIn().signOut();
-                await FirebaseAuth.instance.signOut();
-              },
-              icon: const Icon(Icons.logout),
-              label: const Text('Sign out'),
-            ),
           ],
         );
       },
