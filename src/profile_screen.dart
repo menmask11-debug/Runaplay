@@ -5,6 +5,171 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import 'wallet_screen.dart';
 
+// ---------------------------------------------------------------------------
+// VIP / SVIP TIERS (level 1 se 10 tak)
+// Firestore users/{uid} mein ye fields:
+//   vipLevel (number 1-10)   + vipUntil  (timestamp)
+//   svipLevel (number 1-10)  + svipUntil (timestamp)
+// Admin ko dena ho to Firebase console mein ye fields daal do.
+// ---------------------------------------------------------------------------
+const int kVipBasePrice = 100000; // VIP N ki qeemat = N x yeh (coins)
+const int kSvipBasePrice = 500000; // SVIP N ki qeemat = N x yeh (coins)
+const int kVipDays = 30;
+
+// [dark, mid, accent] har level ke liye
+const List<List<int>> _vipPal = [
+  [0xFF1E3A5F, 0xFF3D6FA8, 0xFF8EC5FF], // 1
+  [0xFF1B4D3E, 0xFF2E8B6E, 0xFF7CF0C0], // 2
+  [0xFF3B2A6B, 0xFF6A4FD1, 0xFFC1A8FF], // 3
+  [0xFF4A1F5E, 0xFF9341B8, 0xFFE59BFF], // 4
+  [0xFF5A1A3C, 0xFFC02B7A, 0xFFFF9BCB], // 5
+  [0xFF5C2A12, 0xFFD2691E, 0xFFFFC27A], // 6
+  [0xFF4A3B00, 0xFFC9A227, 0xFFFFE27A], // 7
+  [0xFF2E1065, 0xFF7B2FF7, 0xFFFFD86B], // 8
+  [0xFF1A0B4A, 0xFF6A1B9A, 0xFFFFF0A8], // 9
+  [0xFF12062E, 0xFF8E44FF, 0xFFFFE9A0], // 10
+];
+
+const List<List<int>> _svipPal = [
+  [0xFF3D0A0A, 0xFFB71C1C, 0xFFFF8A80], // 1
+  [0xFF4A1010, 0xFFD32F2F, 0xFFFFAB91], // 2
+  [0xFF4E1A00, 0xFFE65100, 0xFFFFCC80], // 3
+  [0xFF4E2F00, 0xFFEF8F00, 0xFFFFE082], // 4
+  [0xFF4A3B00, 0xFFD4AF37, 0xFFFFF59D], // 5
+  [0xFF3A0030, 0xFFAD1457, 0xFFFF80AB], // 6
+  [0xFF2A0A4A, 0xFF7B1FA2, 0xFFEA80FC], // 7
+  [0xFF0D1B4D, 0xFF2E5BFF, 0xFF9FC3FF], // 8
+  [0xFF3A2A00, 0xFFFFB300, 0xFFFFF3B0], // 9
+  [0xFF1A0505, 0xFFB8860B, 0xFFFFF176], // 10
+];
+
+class VipTier {
+  final int level; // 1..10
+  final bool svip;
+  const VipTier(this.level, this.svip);
+
+  List<int> get _p => (svip ? _svipPal : _vipPal)[level - 1];
+  Color get dark => Color(_p[0]);
+  Color get mid => Color(_p[1]);
+  Color get accent => Color(_p[2]);
+  String get label => svip ? 'SVIP$level' : 'VIP$level';
+  int get price => (svip ? kSvipBasePrice : kVipBasePrice) * level;
+}
+
+int _clampLevel(int l) => l < 1 ? 1 : (l > 10 ? 10 : l);
+
+/// Profile tasveer ke gird level wala frame (code se bana hua).
+class VipFrame extends StatelessWidget {
+  final double size;
+  final VipTier tier;
+  final Widget child;
+  const VipFrame(
+      {super.key, required this.size, required this.tier, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final lv = tier.level;
+    final ring = 3.0 + lv * 0.7;
+    final outer = size + ring * 2 + 4;
+    final a = tier.accent;
+    return SizedBox(
+      width: outer + 16,
+      height: outer + 16,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: outer,
+            height: outer,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: SweepGradient(colors: [a, tier.mid, a, tier.dark, a]),
+              boxShadow: [
+                BoxShadow(
+                  color: a.withOpacity(0.55),
+                  blurRadius: 4.0 + lv * 1.5,
+                  spreadRadius: lv * 0.3,
+                ),
+              ],
+            ),
+          ),
+          Container(
+            width: size + 4,
+            height: size + 4,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: tier.dark),
+          ),
+          SizedBox(width: size, height: size, child: ClipOval(child: child)),
+          if (lv >= 4)
+            Positioned(
+              top: 0,
+              child: Icon(
+                tier.svip ? Icons.workspace_premium : Icons.stars_rounded,
+                size: 16 + lv * 0.8,
+                color: a,
+              ),
+            ),
+          if (lv >= 7)
+            Positioned(
+                left: 0,
+                child: Icon(Icons.diamond_rounded, size: 14, color: a)),
+          if (lv >= 7)
+            Positioned(
+                right: 0,
+                child: Icon(Icons.diamond_rounded, size: 14, color: a)),
+          if (lv >= 10)
+            Positioned(
+                bottom: 0,
+                child: Icon(Icons.auto_awesome, size: 16, color: a)),
+        ],
+      ),
+    );
+  }
+}
+
+/// "VIP8" jaisa banner.
+class TierBanner extends StatelessWidget {
+  final VipTier tier;
+  const TierBanner({super.key, required this.tier});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient:
+            LinearGradient(colors: [tier.accent, tier.mid, tier.accent]),
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          color: tier.dark,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.workspace_premium, size: 20, color: tier.accent),
+            const SizedBox(width: 6),
+            Text(
+              tier.label,
+              style: TextStyle(
+                color: tier.accent,
+                fontWeight: FontWeight.w900,
+                fontSize: 20,
+                letterSpacing: 2,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(Icons.workspace_premium, size: 20, color: tier.accent),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Use this in home.dart instead of ProfileTab. It reads the user's data
 /// from Firestore (users/{uid}) and shows the new profile layout.
 class MeTab extends StatelessWidget {
@@ -19,6 +184,11 @@ class MeTab extends StatelessWidget {
       builder: (context, snap) {
         final d = snap.data?.data() ?? {};
         int n(String k) => ((d[k] ?? 0) as num).toInt();
+        DateTime? t(String k) {
+          final v = d[k];
+          return v is Timestamp ? v.toDate() : null;
+        }
+
         return ProfileScreen(
           name: user.displayName ?? 'User',
           userId: '${d['displayId'] ?? user.uid.substring(0, 7)}',
@@ -26,6 +196,10 @@ class MeTab extends StatelessWidget {
           following: n('following'),
           visitors: n('visitors'),
           followers: n('followers'),
+          vipUntil: t('vipUntil'),
+          svipUntil: t('svipUntil'),
+          vipLevel: n('vipLevel'),
+          svipLevel: n('svipLevel'),
         );
       },
     );
@@ -39,6 +213,10 @@ class ProfileScreen extends StatelessWidget {
   final int following;
   final int visitors;
   final int followers;
+  final DateTime? vipUntil;
+  final DateTime? svipUntil;
+  final int vipLevel;
+  final int svipLevel;
 
   const ProfileScreen({
     super.key,
@@ -48,12 +226,25 @@ class ProfileScreen extends StatelessWidget {
     this.following = 0,
     this.visitors = 0,
     this.followers = 0,
+    this.vipUntil,
+    this.svipUntil,
+    this.vipLevel = 0,
+    this.svipLevel = 0,
   });
 
   void _open(BuildContext context, String title, {Widget? page}) {
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => page ?? PlaceholderPage(title: title),
     ));
+  }
+
+  bool _on(DateTime? t) => t != null && t.isAfter(DateTime.now());
+
+  /// Sab se ooncha chalta hua tier (SVIP pehle).
+  VipTier? get _tier {
+    if (_on(svipUntil)) return VipTier(_clampLevel(svipLevel), true);
+    if (_on(vipUntil)) return VipTier(_clampLevel(vipLevel), false);
+    return null;
   }
 
   static const _tools = <(IconData, String)>[
@@ -84,15 +275,25 @@ class ProfileScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(children: [
                 Expanded(
-                  child: _vipCard('VIP', 'VIP Center',
-                      const [Color(0xFF3A1C8F), Color(0xFF7B4DFF)],
-                      () => _open(context, 'VIP Center')),
+                  child: _vipCard(
+                    'VIP',
+                    'VIP Center',
+                    const [Color(0xFF3A1C8F), Color(0xFF7B4DFF)],
+                    () => _open(context, 'VIP Center',
+                        page: const VipScreen(svip: false)),
+                    active: _on(vipUntil),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: _vipCard('SVIP', 'SVIP Center',
-                      const [Color(0xFF8B1A1A), Color(0xFFE53935)],
-                      () => _open(context, 'SVIP Center')),
+                  child: _vipCard(
+                    'SVIP',
+                    'SVIP Center',
+                    const [Color(0xFF8B1A1A), Color(0xFFE53935)],
+                    () => _open(context, 'SVIP Center',
+                        page: const VipScreen(svip: true)),
+                    active: _on(svipUntil),
+                  ),
                 ),
               ]),
             ),
@@ -146,73 +347,110 @@ class ProfileScreen extends StatelessWidget {
   }
 
   Widget _header(BuildContext context) {
+    final tier = _tier;
     final hasPhoto = (photoUrl ?? '').isNotEmpty;
+    final avatar = SizedBox(
+      width: 76,
+      height: 76,
+      child: CircleAvatar(
+        radius: 38,
+        backgroundColor: Colors.deepPurple,
+        backgroundImage: hasPhoto ? NetworkImage(photoUrl!) : null,
+        child: hasPhoto
+            ? null
+            : Text(name.isNotEmpty ? name[0].toUpperCase() : '?',
+                style: const TextStyle(fontSize: 34, color: Colors.white)),
+      ),
+    );
+    final nameColor = tier == null ? Colors.pinkAccent : Colors.white;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      decoration: BoxDecoration(
+        color: tier == null ? Colors.white : null,
+        gradient: tier == null
+            ? null
+            : LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [tier.dark, tier.mid],
+              ),
+        borderRadius:
+            const BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
       child: Column(children: [
+        if (tier != null) ...[
+          TierBanner(tier: tier),
+          const SizedBox(height: 12),
+        ],
         Row(children: [
-          CircleAvatar(
-            radius: 40,
-            backgroundColor: Colors.deepPurple,
-            backgroundImage: hasPhoto ? NetworkImage(photoUrl!) : null,
-            child: hasPhoto
-                ? null
-                : Text(name.isNotEmpty ? name[0].toUpperCase() : '?',
-                    style: const TextStyle(fontSize: 36, color: Colors.white)),
-          ),
-          const SizedBox(width: 14),
+          tier == null
+              ? avatar
+              : VipFrame(size: 72, tier: tier, child: avatar),
+          const SizedBox(width: 10),
           Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.bold,
-                      color: Colors.pinkAccent)),
+                      color: nameColor)),
               const SizedBox(height: 4),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                    color: Colors.blue,
-                    borderRadius: BorderRadius.circular(12)),
-                child: Text('ID $userId',
-                    style: const TextStyle(color: Colors.white)),
-              ),
+              Wrap(spacing: 6, children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                      color: Colors.blue,
+                      borderRadius: BorderRadius.circular(12)),
+                  child: Text('ID $userId',
+                      style: const TextStyle(color: Colors.white)),
+                ),
+                if (tier != null) _badge(tier.label, tier.mid, tier.accent),
+              ]),
             ]),
           ),
           IconButton(
-            icon: const Icon(Icons.edit_square, color: Colors.black54),
+            icon: Icon(Icons.edit_square,
+                color: tier == null ? Colors.black54 : Colors.white70),
             onPressed: () => _open(context, 'Edit Profile'),
           ),
         ]),
         const SizedBox(height: 20),
         Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-          _stat(following, 'Following'),
-          _stat(visitors, 'Visitors'),
-          _stat(followers, 'Followers'),
+          _stat(following, 'Following', tier),
+          _stat(visitors, 'Visitors', tier),
+          _stat(followers, 'Followers', tier),
         ]),
       ]),
     );
   }
 
-  Widget _stat(int n, String label) => Column(children: [
+  Widget _badge(String text, Color bg, Color fg) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+            color: bg, borderRadius: BorderRadius.circular(12)),
+        child: Text(text,
+            style: TextStyle(color: fg, fontWeight: FontWeight.bold)),
+      );
+
+  Widget _stat(int n, String label, VipTier? tier) => Column(children: [
         Text('$n',
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.bold,
-                color: Colors.deepPurple)),
-        Text(label, style: const TextStyle(color: Colors.grey)),
+                color: tier == null ? Colors.deepPurple : tier.accent)),
+        Text(label,
+            style: TextStyle(
+                color: tier == null ? Colors.grey : Colors.white70)),
       ]);
 
   Widget _vipCard(
-      String title, String btn, List<Color> colors, VoidCallback onTap) {
+      String title, String btn, List<Color> colors, VoidCallback onTap,
+      {bool active = false}) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
@@ -232,7 +470,8 @@ class ProfileScreen extends StatelessWidget {
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
                     color: Colors.amber)),
-            Text('$btn  ›', style: const TextStyle(color: Colors.white)),
+            Text(active ? 'Active  ›' : '$btn  ›',
+                style: const TextStyle(color: Colors.white)),
           ],
         ),
       ),
@@ -275,6 +514,328 @@ class ProfileScreen extends StatelessWidget {
           ]),
         ),
       );
+}
+
+// ---------------------------------------------------------------------------
+// VIP / SVIP CENTER SCREEN
+// ---------------------------------------------------------------------------
+class VipScreen extends StatefulWidget {
+  final bool svip;
+  const VipScreen({super.key, required this.svip});
+
+  @override
+  State<VipScreen> createState() => _VipScreenState();
+}
+
+class _VipScreenState extends State<VipScreen> {
+  bool _busy = false;
+  bool _init = false;
+  int _sel = 1;
+
+  String get _name => widget.svip ? 'SVIP' : 'VIP';
+  String get _untilField => widget.svip ? 'svipUntil' : 'vipUntil';
+  String get _levelField => widget.svip ? 'svipLevel' : 'vipLevel';
+  int _price(int l) => (widget.svip ? kSvipBasePrice : kVipBasePrice) * l;
+
+  String _fmt(DateTime t) =>
+      '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}/${t.year}';
+
+  Future<void> _buy(int sel) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final price = _price(sel);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Buy $_name$sel'),
+        content: Text('$price coins for $kVipDays days. Continue?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Buy')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+
+    setState(() => _busy = true);
+    final ref = FirebaseFirestore.instance.collection('users').doc(uid);
+    try {
+      await FirebaseFirestore.instance.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        final data = snap.data() ?? {};
+        final coins = ((data['coins'] ?? 0) as num).toInt();
+        if (coins < price) throw Exception('Not enough coins');
+
+        final now = DateTime.now();
+        final old = data[_untilField];
+        final oldActive = old is Timestamp && old.toDate().isAfter(now);
+        final storedLevel = ((data[_levelField] ?? 0) as num).toInt();
+        final curLevel = oldActive ? _clampLevel(storedLevel) : 0;
+        if (sel < curLevel) throw Exception('Higher level active');
+
+        var base = now;
+        if (sel == curLevel && oldActive) base = old.toDate();
+        final until = base.add(const Duration(days: kVipDays));
+
+        tx.update(ref, {
+          'coins': FieldValue.increment(-price),
+          _untilField: Timestamp.fromDate(until),
+          _levelField: sel,
+        });
+        tx.set(ref.collection('coin_records').doc(), {
+          'amount': -price,
+          'note': '$_name$sel $kVipDays days',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$_name$sel activated!')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        final s = e.toString();
+        final msg = s.contains('Not enough coins')
+            ? 'Not enough coins'
+            : s.contains('Higher level active')
+                ? 'You already have a higher level'
+                : 'Purchase failed. Try again.';
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
+      }
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Widget _preview(VipTier tier) {
+    final user = FirebaseAuth.instance.currentUser;
+    final photo = user?.photoURL ?? '';
+    final nm = user?.displayName ?? 'User';
+    final avatar = SizedBox(
+      width: 72,
+      height: 72,
+      child: CircleAvatar(
+        radius: 36,
+        backgroundColor: Colors.deepPurple,
+        backgroundImage: photo.isNotEmpty ? NetworkImage(photo) : null,
+        child: photo.isNotEmpty
+            ? null
+            : Text(nm.isNotEmpty ? nm[0].toUpperCase() : '?',
+                style: const TextStyle(fontSize: 32, color: Colors.white)),
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [tier.dark, tier.mid],
+        ),
+        border: Border.all(color: tier.accent.withOpacity(0.7), width: 1.5),
+      ),
+      child: Column(children: [
+        TierBanner(tier: tier),
+        const SizedBox(height: 12),
+        Row(children: [
+          VipFrame(size: 72, tier: tier, child: avatar),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(nm,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white)),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF12062E),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: true,
+        foregroundColor: Colors.white,
+        title: Text('$_name Center',
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+      ),
+      body: uid == null
+          ? const Center(
+              child: Text('Please login',
+                  style: TextStyle(color: Colors.white70)))
+          : StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance
+                  .collection('users')
+                  .doc(uid)
+                  .snapshots(),
+              builder: (context, snap) {
+                final d = snap.data?.data() ?? {};
+                final coins = ((d['coins'] ?? 0) as num).toInt();
+                final v = d[_untilField];
+                final until = v is Timestamp ? v.toDate() : null;
+                final active = until != null && until.isAfter(DateTime.now());
+                final stored = ((d[_levelField] ?? 0) as num).toInt();
+                final cur = active ? _clampLevel(stored) : 0;
+
+                if (!_init) {
+                  _sel = cur > 0 ? cur : 1;
+                  _init = true;
+                }
+
+                final tier = VipTier(_sel, widget.svip);
+                final price = _price(_sel);
+
+                String btn;
+                VoidCallback? onTap;
+                if (_sel < cur) {
+                  btn = 'You have a higher level';
+                  onTap = null;
+                } else if (_sel == cur) {
+                  btn = 'Extend $kVipDays days  ·  $price coins';
+                  onTap = () => _buy(_sel);
+                } else {
+                  btn = 'Buy $_name$_sel  ·  $price coins';
+                  onTap = () => _buy(_sel);
+                }
+
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  children: [
+                    Text(
+                      active
+                          ? 'Your level: $_name$cur  ·  until ${_fmt(until)}'
+                          : 'Not active',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          color: Colors.white70, fontSize: 15),
+                    ),
+                    const SizedBox(height: 12),
+                    _preview(tier),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 48,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: 10,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (context, i) {
+                          final lv = i + 1;
+                          final t = VipTier(lv, widget.svip);
+                          final sel = lv == _sel;
+                          return GestureDetector(
+                            onTap: () => setState(() => _sel = lv),
+                            child: Container(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 16),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(22),
+                                gradient: sel
+                                    ? LinearGradient(
+                                        colors: [t.accent, t.mid])
+                                    : null,
+                                color: sel ? null : const Color(0x33FFFFFF),
+                                border: lv == cur
+                                    ? Border.all(color: t.accent, width: 2)
+                                    : null,
+                              ),
+                              child: Text(
+                                '$_name$lv',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: sel ? Colors.white : Colors.white70,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        color: const Color(0x22FFFFFF),
+                        border: Border.all(color: const Color(0x55FFD23F)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('$_name$_sel benefits',
+                              style: const TextStyle(
+                                  color: Color(0xFFFFE27A),
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 10),
+                          for (final b in [
+                            '${tier.label} badge and banner on your profile',
+                            'Level $_sel avatar frame',
+                            'Level $_sel profile card',
+                          ])
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 4),
+                              child: Row(children: [
+                                const Icon(Icons.check_circle,
+                                    size: 18, color: Color(0xFF5CE08A)),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(b,
+                                      style: const TextStyle(
+                                          color: Colors.white)),
+                                ),
+                              ]),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text('Your coins: $coins',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white70)),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 52,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFFFB82E),
+                          foregroundColor: const Color(0xFF3B1480),
+                        ),
+                        onPressed: _busy ? null : onTap,
+                        child: _busy
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2))
+                            : Text(btn,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16)),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+    );
+  }
 }
 
 /// Setting page with Sign out.
