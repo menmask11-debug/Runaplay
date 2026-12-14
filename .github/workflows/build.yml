@@ -36,7 +36,7 @@ jobs:
           names = ['INTERNET', 'RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS', 'ACCESS_NETWORK_STATE', 'BLUETOOTH', 'BLUETOOTH_CONNECT']
           perms = ''.join('<uses-permission android:name="android.permission.%s"/>\n' % n for n in names)
           s = s.replace('<application', perms + '<application', 1)
-          s = s.replace('android:label="runaplay"', 'android:label="Runaplay"')
+          s = s.replace('android:label="runaplay"', 'android:label="RunaPlay"')
           open(p, 'w').write(s)
           PY
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/' android/app/build.gradle* || true
@@ -68,6 +68,13 @@ jobs:
           }
           GR
           fi
+      - name: App icon
+        working-directory: app
+        run: |
+          cp ../icon.png icon.png
+          flutter pub add --dev flutter_launcher_icons
+          printf '\nflutter_launcher_icons:\n  android: true\n  ios: false\n  image_path: "icon.png"\n' >> pubspec.yaml
+          dart run flutter_launcher_icons
       - name: Build
         working-directory: app
         run: |
