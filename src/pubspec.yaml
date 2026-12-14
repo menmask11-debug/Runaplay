@@ -15,6 +15,7 @@ dependencies:
   google_sign_in: ^6.2.1
   agora_rtc_engine: ^6.3.2
   permission_handler: ^11.3.1
+  url_launcher: ^6.3.0
 
 flutter:
   uses-material-design: true
