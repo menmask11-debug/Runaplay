@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'room.dart';
 
@@ -313,12 +314,13 @@ class _HomeTabState extends State<HomeTab> {
 }
 
 // ---------------------------------------------------------------------------
-// BANNER SLIDER (khud chalne wala)
+// BANNER SLIDER (khud chalne wala, tap par link khulta hai)
 // ---------------------------------------------------------------------------
 class _BannerData {
   final String title;
   final String subtitle;
   final String imageUrl;
+  final String link;
   final List<Color> colors;
   final IconData icon;
 
@@ -326,6 +328,7 @@ class _BannerData {
     required this.title,
     required this.subtitle,
     this.imageUrl = '',
+    this.link = '',
     this.colors = const [Color(0xFF7B1FA2), Color(0xFF311B92)],
     this.icon = Icons.celebration,
   });
@@ -385,38 +388,62 @@ class _BannerSliderState extends State<_BannerSlider> {
     super.dispose();
   }
 
+  Future<void> _open(String link) async {
+    final uri = Uri.tryParse(link);
+    if (uri == null) return;
+    try {
+      await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
+    } catch (_) {
+      try {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (_) {}
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      // Firestore ke 'banners' collection mein imageUrl daalein to wahi dikhenge
+      // Admin panel ke 'banners' mein imageUrl ho to wahi dikhenge.
+      // Subtitle mein http link ho to banner par tap se wo khulega.
       stream: FirebaseFirestore.instance.collection('banners').snapshots(),
       builder: (context, snap) {
         var items = <_BannerData>[];
         if (snap.hasData) {
-          for (final d in snap.data!.docs) {
+          final docs = snap.data!.docs.toList()
+            ..sort((a, b) => ((a.data()['order'] ?? 0) as num)
+                .compareTo((b.data()['order'] ?? 0) as num));
+          for (final d in docs) {
             final m = d.data();
-            final url = (m['imageUrl'] ?? '') as String;
-            if (url.isNotEmpty) {
-              items.add(_BannerData(
-                title: (m['title'] ?? '') as String,
-                subtitle: '',
-                imageUrl: url,
-              ));
-            }
+            if (m['active'] == false) continue;
+            final url = ((m['imageUrl'] ?? '') as String).trim();
+            if (url.isEmpty) continue;
+            final sub = ((m['subtitle'] ?? '') as String).trim();
+            items.add(_BannerData(
+              title: (m['title'] ?? '') as String,
+              subtitle: '',
+              imageUrl: url,
+              link: sub.startsWith('http') ? sub : '',
+            ));
           }
         }
         if (items.isEmpty) items = _defaultBanners.toList();
         _count = items.length;
+        if (_page >= items.length) _page = 0;
 
         return Column(
           children: [
             SizedBox(
-              height: 150,
+              height: 125,
               child: PageView.builder(
                 controller: _ctrl,
                 itemCount: items.length,
                 onPageChanged: (i) => setState(() => _page = i),
-                itemBuilder: (context, i) => _bannerCard(items[i]),
+                itemBuilder: (context, i) => GestureDetector(
+                  onTap: items[i].link.isEmpty
+                      ? null
+                      : () => _open(items[i].link),
+                  child: _bannerCard(items[i]),
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -607,6 +634,21 @@ class _RoomCard extends StatelessWidget {
     required this.onTap,
   });
 
+  Widget _fallback(List<Color> g) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: g,
+        ),
+      ),
+      child: const Center(
+        child: Icon(Icons.mic_rounded, size: 56, color: Color(0x55FFFFFF)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final g = _cardGradients[title.hashCode.abs() % _cardGradients.length];
@@ -629,8 +671,8 @@ class _RoomCard extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Colors.black87],
-                  stops: [0.45, 1],
+                  colors: [Color(0x00000000), Color(0xCC000000)],
+                  stops: [0.5, 1.0],
                 ),
               ),
             ),
@@ -639,20 +681,25 @@ class _RoomCard extends StatelessWidget {
               right: 8,
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: Colors.black54,
+                  color: const Color(0x66000000),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.local_fire_department,
-                        size: 14, color: Colors.orange),
-                    const SizedBox(width: 2),
-                    Text('$listeners',
-                        style: const TextStyle(
-                            color: Colors.white, fontSize: 12)),
+                    const Icon(Icons.local_fire_department_rounded,
+                        size: 15, color: Color(0xFFFF8A3D)),
+                    const SizedBox(width: 3),
+                    Text(
+                      '$listeners',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -662,6 +709,7 @@ class _RoomCard extends StatelessWidget {
               right: 10,
               bottom: 10,
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -670,36 +718,25 @@ class _RoomCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${_flagOf(country)}  ${country.isEmpty ? 'Room' : country}',
-                    style:
-                        const TextStyle(color: Colors.white70, fontSize: 12),
+                    '${_flagOf(country)}  $country',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _fallback(List<Color> g) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: g,
-        ),
-      ),
-      child: const Center(
-        child: Icon(Icons.mic, size: 44, color: Color(0x66FFFFFF)),
       ),
     );
   }
