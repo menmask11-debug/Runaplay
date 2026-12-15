@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'daily_checkin_dialog.dart';
 import 'room.dart';
+import 'quick_screens.dart';
 
 const List<Map<String, String>> _kCountries = [
   {'name': 'ALL', 'flag': '🌍'},
@@ -100,68 +101,76 @@ class _HomeTabState extends State<HomeTab> {
     }
   }
 
-  Future<void> _create() async {
-    final ctrl = TextEditingController();
-    String country = _country == 'ALL' ? 'Pakistan' : _country;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, setS) => AlertDialog(
-          title: const Text('New room'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: ctrl,
-                autofocus: true,
-                decoration: const InputDecoration(hintText: 'Room name'),
-              ),
-              const SizedBox(height: 12),
-              DropdownButton<String>(
-                isExpanded: true,
-                value: country,
-                items: [
-                  for (final x in _kCountries.skip(1))
-                    DropdownMenuItem(
-                      value: x['name']!,
-                      child: Text('${x['flag']}  ${x['name']}'),
-                    ),
-                ],
-                onChanged: (v) => setS(() => country = v ?? country),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(c, false),
-                child: const Text('Cancel')),
-            FilledButton(
-                onPressed: () => Navigator.pop(c, true),
-                child: const Text('Create')),
-          ],
+  bool _opening = false;
+
+  // مائیک بٹن: یوزر کا اپنا روم کھولے۔ نہ ہو تو ایک بار خود بنا دے۔
+  Future<void> _openMyRoom() async {
+    if (_opening) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    setState(() => _opening = true);
+    try {
+      final rooms = FirebaseFirestore.instance.collection('rooms');
+      // پہلے دیکھیں اس یوزر کا روم پہلے سے موجود ہے یا نہیں
+      final existing =
+          await rooms.where('hostId', isEqualTo: user.uid).limit(1).get();
+
+      String roomId;
+      String title;
+      Map<String, dynamic> roomData;
+      if (existing.docs.isNotEmpty) {
+        final doc = existing.docs.first;
+        roomId = doc.id;
+        roomData = Map<String, dynamic>.from(doc.data());
+        title = ((doc.data()['title'] ?? '') as String).trim();
+        if (title.isEmpty) title = 'My Room';
+      } else {
+        final name = (user.displayName ?? '').trim();
+        title = name.isEmpty ? 'My Room' : "$name's Room";
+        roomId = user.uid; // ہر یوزر کا ایک ہی روم
+        roomData = {
+          'title': title,
+          'country': _country == 'ALL' ? 'Pakistan' : _country,
+          'imageUrl': '',
+          'listeners': 0,
+          'hostId': user.uid,
+          'hostName': user.displayName ?? 'Host',
+          'createdAt': FieldValue.serverTimestamp(),
+        };
+        await rooms.doc(roomId).set(roomData);
+      }
+
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              RoomScreen(roomId: roomId, title: title, hostId: user.uid),
         ),
-      ),
-    );
-    final title = ctrl.text.trim();
-    if (ok != true || title.isEmpty) return;
-    final user = FirebaseAuth.instance.currentUser!;
-    final ref = await FirebaseFirestore.instance.collection('rooms').add({
-      'title': title,
-      'country': country,
-      'imageUrl': '',
-      'listeners': 0,
-      'hostId': user.uid,
-      'hostName': user.displayName ?? 'Host',
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    if (!mounted) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            RoomScreen(roomId: ref.id, title: title, hostId: user.uid),
-      ),
-    );
+      );
+
+      // روم سے واپس آنے پر: روم کھلا رہے۔ اگر روم سے نکلتے وقت وہ
+      // ڈیلیٹ ہو گیا ہو تو اسی ڈیٹا کے ساتھ دوبارہ بحال کر دیں۔
+      try {
+        final ref = rooms.doc(roomId);
+        final after = await ref.get();
+        if (!after.exists) {
+          await ref.set(roomData);
+        } else {
+          await ref.set({
+            'lastLeftAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
+      } catch (_) {}
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Room error: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
   }
 
   @override
@@ -171,8 +180,14 @@ class _HomeTabState extends State<HomeTab> {
       floatingActionButton: FloatingActionButton(
         backgroundColor: const Color(0xFFFFB82E),
         foregroundColor: const Color(0xFF3B1480),
-        onPressed: _create,
-        child: const Icon(Icons.add),
+        onPressed: _openMyRoom,
+        child: _opening
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              )
+            : const Icon(Icons.mic_rounded, size: 28),
       ),
       body: Container(
         decoration: const BoxDecoration(
@@ -315,7 +330,7 @@ class _HomeTabState extends State<HomeTab> {
             padding: EdgeInsets.all(40),
             child: Center(
               child: Text(
-                'No rooms yet. Tap + to create one.',
+                'No rooms yet. Tap the mic to start yours.',
                 style: TextStyle(color: Colors.white70),
               ),
             ),
@@ -676,9 +691,17 @@ class _QuickCards extends StatelessWidget {
       BuildContext context, String label, IconData icon, List<Color> colors) {
     return Expanded(
       child: GestureDetector(
-        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$label coming soon')),
-        ),
+        onTap: () {
+          final Widget page = label == 'CP'
+              ? const CpScreen()
+              : label == 'Family'
+                  ? const FamilyScreen()
+                  : const RankScreen();
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => page),
+          );
+        },
         child: Container(
           height: 92,
           decoration: BoxDecoration(
