@@ -1,10 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import 'wallet_screen.dart';
@@ -664,6 +665,26 @@ class _EditProfilePageState extends State<EditProfilePage> {
     }
   }
 
+  /// Tasveer Cloudinary par upload karta hai aur https link wapas deta hai.
+  Future<String?> _uploadToCloudinary(File file) async {
+    try {
+      final uri = Uri.parse(
+          'https://api.cloudinary.com/v1_1/umohbbwi/image/upload');
+      final request = http.MultipartRequest('POST', uri)
+        ..fields['upload_preset'] = 'runaplay_profiles'
+        ..files.add(await http.MultipartFile.fromPath('file', file.path));
+      final response = await request.send();
+      final body = await response.stream.bytesToString();
+      if (response.statusCode == 200) {
+        return jsonDecode(body)['secure_url'] as String;
+      }
+      debugPrint('Cloudinary error: $body');
+    } catch (e) {
+      debugPrint('Cloudinary exception: $e');
+    }
+    return null;
+  }
+
   Future<void> _save() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
@@ -679,18 +700,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
     setState(() => _saving = true);
 
-    // 1) tasveer upload
+    // 1) tasveer upload (Cloudinary)
     String? newPhotoUrl;
     if (_picked != null) {
-      try {
-        final ref = FirebaseStorage.instance.ref(
-            'avatars/${user.uid}/${DateTime.now().millisecondsSinceEpoch}.jpg');
-        await ref.putFile(_picked!);
-        newPhotoUrl = await ref.getDownloadURL();
-      } catch (_) {
+      newPhotoUrl = await _uploadToCloudinary(_picked!);
+      if (newPhotoUrl == null) {
         if (mounted) {
           setState(() => _saving = false);
-          _toast('Photo upload failed. Check Firebase Storage setup.');
+          _toast('Photo upload failed. Please try again.');
         }
         return;
       }
