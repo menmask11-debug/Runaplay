@@ -1,9 +1,29 @@
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'wallet_screen.dart';
+
+// ---------------------------------------------------------------------------
+// REGIONS (Edit Profile mein ye list dikhti hai)
+// Firestore users/{uid} mein:
+//   country (string)          -> user ka region
+//   countryChanged (bool)     -> true ho to user dobara region nahi badal sakta
+// Admin panel se region dobara khulwana ho to countryChanged = false kar do
+// (ya country khud badal do).
+// ---------------------------------------------------------------------------
+const Map<String, String> _kRegionFlags = {
+  'Pakistan': '🇵🇰',
+  'India': '🇮🇳',
+  'Bangladesh': '🇧🇩',
+  'Philippines': '🇵🇭',
+  'Myanmar': '🇲🇲',
+};
 
 // ---------------------------------------------------------------------------
 // VIP / SVIP TIERS (level 1 se 10 tak)
@@ -189,10 +209,16 @@ class MeTab extends StatelessWidget {
           return v is Timestamp ? v.toDate() : null;
         }
 
+        // Edit Profile se badla hua naam / tasveer pehle, warna Google wala
+        final savedName = ((d['name'] ?? '') as String).trim();
+        final savedPhoto = ((d['photoUrl'] ?? '') as String).trim();
+
         return ProfileScreen(
-          name: user.displayName ?? 'User',
+          name: savedName.isNotEmpty ? savedName : (user.displayName ?? 'User'),
           userId: '${d['displayId'] ?? user.uid.substring(0, 7)}',
-          photoUrl: user.photoURL,
+          photoUrl: savedPhoto.isNotEmpty ? savedPhoto : user.photoURL,
+          country: ((d['country'] ?? '') as String).trim(),
+          countryLocked: d['countryChanged'] == true,
           following: n('following'),
           visitors: n('visitors'),
           followers: n('followers'),
@@ -210,6 +236,8 @@ class ProfileScreen extends StatelessWidget {
   final String name;
   final String userId;
   final String? photoUrl;
+  final String country;
+  final bool countryLocked;
   final int following;
   final int visitors;
   final int followers;
@@ -223,6 +251,8 @@ class ProfileScreen extends StatelessWidget {
     required this.name,
     required this.userId,
     this.photoUrl,
+    this.country = '',
+    this.countryLocked = false,
     this.following = 0,
     this.visitors = 0,
     this.followers = 0,
@@ -399,7 +429,7 @@ class ProfileScreen extends StatelessWidget {
                       fontWeight: FontWeight.bold,
                       color: nameColor)),
               const SizedBox(height: 4),
-              Wrap(spacing: 6, children: [
+              Wrap(spacing: 6, runSpacing: 4, children: [
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -409,6 +439,14 @@ class ProfileScreen extends StatelessWidget {
                   child: Text('ID $userId',
                       style: const TextStyle(color: Colors.white)),
                 ),
+                if (country.isNotEmpty)
+                  _badge(
+                    '${_kRegionFlags[country] ?? '🌍'} $country',
+                    tier == null
+                        ? const Color(0xFFEDE7F6)
+                        : const Color(0x33FFFFFF),
+                    tier == null ? Colors.deepPurple : Colors.white,
+                  ),
                 if (tier != null) _badge(tier.label, tier.mid, tier.accent),
               ]),
             ]),
@@ -416,7 +454,16 @@ class ProfileScreen extends StatelessWidget {
           IconButton(
             icon: Icon(Icons.edit_square,
                 color: tier == null ? Colors.black54 : Colors.white70),
-            onPressed: () => _open(context, 'Edit Profile'),
+            onPressed: () => _open(
+              context,
+              'Edit Profile',
+              page: EditProfilePage(
+                name: name,
+                photoUrl: photoUrl,
+                country: country,
+                countryLocked: countryLocked,
+              ),
+            ),
           ),
         ]),
         const SizedBox(height: 20),
@@ -514,6 +561,240 @@ class ProfileScreen extends StatelessWidget {
           ]),
         ),
       );
+}
+
+// ---------------------------------------------------------------------------
+// EDIT PROFILE (naam, DP, region - region sirf ek baar)
+// ---------------------------------------------------------------------------
+class EditProfilePage extends StatefulWidget {
+  final String name;
+  final String? photoUrl;
+  final String country;
+  final bool countryLocked;
+
+  const EditProfilePage({
+    super.key,
+    required this.name,
+    this.photoUrl,
+    this.country = '',
+    this.countryLocked = false,
+  });
+
+  @override
+  State<EditProfilePage> createState() => _EditProfilePageState();
+}
+
+class _EditProfilePageState extends State<EditProfilePage> {
+  late final TextEditingController _nameCtrl =
+      TextEditingController(text: widget.name);
+  late String _country = widget.country;
+  File? _picked;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  void _toast(String m) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  Future<void> _pick() async {
+    try {
+      final x = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 80,
+      );
+      if (x != null) setState(() => _picked = File(x.path));
+    } catch (_) {
+      _toast('Could not open gallery');
+    }
+  }
+
+  Future<void> _save() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final newName = _nameCtrl.text.trim();
+    if (newName.isEmpty) {
+      _toast('Name cannot be empty');
+      return;
+    }
+    if (newName.length > 20) {
+      _toast('Name can be at most 20 characters');
+      return;
+    }
+
+    setState(() => _saving = true);
+
+    // 1) tasveer upload
+    String? newPhotoUrl;
+    if (_picked != null) {
+      try {
+        final ref = FirebaseStorage.instance.ref(
+            'avatars/${user.uid}/${DateTime.now().millisecondsSinceEpoch}.jpg');
+        await ref.putFile(_picked!);
+        newPhotoUrl = await ref.getDownloadURL();
+      } catch (_) {
+        if (mounted) {
+          setState(() => _saving = false);
+          _toast('Photo upload failed. Check Firebase Storage setup.');
+        }
+        return;
+      }
+    }
+
+    // 2) Firestore mein save (region ka ek baar wala rule yahin lagta hai)
+    final userRef =
+        FirebaseFirestore.instance.collection('users').doc(user.uid);
+    try {
+      await FirebaseFirestore.instance.runTransaction((tx) async {
+        final snap = await tx.get(userRef);
+        final data = snap.data() ?? {};
+        final stored = ((data['country'] ?? '') as String).trim();
+        final locked = data['countryChanged'] == true;
+
+        final update = <String, dynamic>{'name': newName};
+        if (newPhotoUrl != null) update['photoUrl'] = newPhotoUrl;
+
+        if (_country.isNotEmpty && _country != stored) {
+          if (locked) throw Exception('region_locked');
+          update['country'] = _country;
+          // pehli dafa region chunna "change" nahi ginta; uske baad badalna
+          // ek change hai aur region lock ho jata hai.
+          if (stored.isNotEmpty) update['countryChanged'] = true;
+        }
+        tx.set(userRef, update, SetOptions(merge: true));
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        _toast(e.toString().contains('region_locked')
+            ? 'Region can no longer be changed'
+            : 'Save failed. Try again.');
+      }
+      return;
+    }
+
+    // 3) Firebase Auth profile bhi update (zaroori nahi, fail ho to chalega)
+    try {
+      await user.updateDisplayName(newName);
+      if (newPhotoUrl != null) await user.updatePhotoURL(newPhotoUrl);
+    } catch (_) {}
+
+    if (!mounted) return;
+    _toast('Profile updated');
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasNet = (widget.photoUrl ?? '').isNotEmpty;
+    final ImageProvider? img = _picked != null
+        ? FileImage(_picked!)
+        : (hasNet ? NetworkImage(widget.photoUrl!) : null);
+    final initial = widget.name.isNotEmpty ? widget.name[0].toUpperCase() : '?';
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Edit Profile'),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Text('Save',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Center(
+            child: GestureDetector(
+              onTap: _saving ? null : _pick,
+              child: Stack(
+                children: [
+                  CircleAvatar(
+                    radius: 56,
+                    backgroundColor: Colors.deepPurple,
+                    backgroundImage: img,
+                    child: img == null
+                        ? Text(initial,
+                            style: const TextStyle(
+                                fontSize: 44, color: Colors.white))
+                        : null,
+                  ),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: const BoxDecoration(
+                          shape: BoxShape.circle, color: Color(0xFFFFB82E)),
+                      child: const Icon(Icons.camera_alt,
+                          size: 18, color: Color(0xFF3B1480)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Center(
+            child: Text('Tap to change photo',
+                style: TextStyle(color: Colors.black54, fontSize: 12)),
+          ),
+          const SizedBox(height: 24),
+          TextField(
+            controller: _nameCtrl,
+            maxLength: 20,
+            decoration: const InputDecoration(
+              labelText: 'Name',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: _kRegionFlags.containsKey(_country) ? _country : null,
+            decoration: const InputDecoration(
+              labelText: 'Region',
+              border: OutlineInputBorder(),
+            ),
+            hint: const Text('Select region'),
+            items: [
+              for (final e in _kRegionFlags.entries)
+                DropdownMenuItem(
+                  value: e.key,
+                  child: Text('${e.value}  ${e.key}'),
+                ),
+            ],
+            onChanged: widget.countryLocked || _saving
+                ? null
+                : (v) => setState(() => _country = v ?? _country),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            widget.countryLocked
+                ? 'Your region is locked. It can only be changed by the admin.'
+                : (widget.country.isEmpty
+                    ? 'Choose your region. After that you can change it only once.'
+                    : 'You can change your region only once. After that it is locked.'),
+            style: TextStyle(
+              fontSize: 12,
+              color: widget.countryLocked ? Colors.redAccent : Colors.black54,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
