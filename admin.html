@@ -217,6 +217,18 @@ $("#mcancel").onclick = () => { $("#modal").hidden = true; };
 const regionOptions = sel => `<option value="">None</option>` +
   REGIONS.map(r => `<option ${r === sel ? "selected" : ""}>${r}</option>`).join("");
 
+/* ---------- find a user by display ID (100001) or long Firestore ID ---------- */
+async function findUser(input) {
+  const raw = String(input || "").trim();
+  if (!raw) return null;
+  if (/^\d+$/.test(raw)) {
+    const r = await getDocs(query(collection(db, "users"), where("displayId", "==", Number(raw)), limit(1)));
+    return r.empty ? null : { uid: r.docs[0].id, data: r.docs[0].data() };
+  }
+  const s = await getDoc(doc(db, "users", raw));
+  return s.exists() ? { uid: s.id, data: s.data() } : null;
+}
+
 /* ---------- dashboard ---------- */
 const card = (l, n) => `<div class="card stat"><span class="muted">${l}</span><b>${n}</b></div>`;
 const cnt = async (name, ...c) => (await getCountFromServer(query(collection(db, name), ...c))).data().count;
@@ -238,14 +250,14 @@ async function vUsers() {
   view.innerHTML = `<div class="bar"><input id="q" placeholder="Search name or ID"></div><div class="card" id="list"></div>`;
   const draw = () => {
     const t = $("#q").value.trim().toLowerCase();
-    const list = rows.filter(u => String(u.name || "").toLowerCase().includes(t) || u.id.toLowerCase().includes(t));
+    const list = rows.filter(u => String(u.name || "").toLowerCase().includes(t) || u.id.toLowerCase().includes(t) || String(u.displayId ?? "").includes(t));
     $("#list").innerHTML = list.length ? list.map(u => `
       <div class="row">
         <div class="av">${u.photo ? `<img src="${esc(u.photo)}" referrerpolicy="no-referrer">` : esc((u.name || "?")[0])}</div>
         <div class="grow">
           <div class="t">${esc(u.name)}${u.banned ? " (blocked)" : ""}</div>
           <div class="muted">${esc(u.region || "No region")} · 🪙 ${u.coins ?? 0} · 💎 ${u.diamonds ?? 0}</div>
-          <div class="idline">ID: ${esc(u.id)}</div>
+          <div class="idline">ID: ${esc(u.displayId ?? "-")} · ${esc(u.id)}</div>
         </div>
         <button class="ghost" data-id="${esc(u.id)}">Edit</button>
       </div>`).join("") : '<p class="muted">No users</p>';
@@ -317,7 +329,7 @@ async function vCoins() {
     </select>
     <label>User ID</label>
     <div class="bar" style="margin:0">
-      <input id="c_uid" autocapitalize="none" placeholder="Paste user ID from Users tab">
+      <input id="c_uid" autocapitalize="none" placeholder="User ID (e.g. 100001)">
       <button class="ghost" id="c_check" type="button">Check</button>
     </div>
     <div id="c_info" class="muted" style="margin-top:8px"></div>
@@ -333,14 +345,14 @@ async function vCoins() {
   const setMsg = (t, cls) => { msg.className = cls || "muted"; msg.textContent = t; };
 
   const loadUser = async () => {
-    const uid = $("#c_uid").value.trim();
+    const raw = $("#c_uid").value.trim();
     info.className = "muted";
-    if (!uid) { info.textContent = ""; return null; }
-    const s = await getDoc(doc(db, "users", uid));
-    if (!s.exists()) { info.className = "err"; info.textContent = "User not found."; return null; }
-    const d = s.data();
-    info.textContent = `${d.name || uid} · Wallet: 🪙 ${d.coins ?? 0} · Seller: 🪙 ${d.sellerCoins ?? 0}${d.isCoinSeller ? " (coin seller)" : ""}`;
-    return { uid, data: d };
+    if (!raw) { info.textContent = ""; return null; }
+    const u = await findUser(raw);
+    if (!u) { info.className = "err"; info.textContent = "User not found."; return null; }
+    const d = u.data;
+    info.textContent = `${d.name || u.uid} (ID ${d.displayId ?? "-"}) · Wallet: 🪙 ${d.coins ?? 0} · Seller: 🪙 ${d.sellerCoins ?? 0}${d.isCoinSeller ? " (coin seller)" : ""}`;
+    return u;
   };
 
   $("#c_check").onclick = async () => {
@@ -521,7 +533,7 @@ async function vSendFrame() {
     return;
   }
   view.innerHTML = `<div class="card">
-    <label>User ID</label><input id="s_uid" autocapitalize="none" placeholder="Paste user ID from Users tab">
+    <label>User ID</label><input id="s_uid" autocapitalize="none" placeholder="User ID (e.g. 100001)">
     <label>Frame</label>
     <select id="s_fr">${frames.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>
     <img id="s_prev" class="prev sq" src="${esc(frames[0].imageUrl)}" referrerpolicy="no-referrer">
@@ -542,16 +554,16 @@ async function vSendFrame() {
     if (!uid) { msg.textContent = "Enter the user ID."; return; }
     $("#s_go").disabled = true;
     try {
-      const u = await getDoc(doc(db, "users", uid));
-      if (!u.exists()) { msg.className = "err"; msg.textContent = "User not found."; return; }
-      await setDoc(doc(db, "users", uid, "frames", f.id), {
+      const u = await findUser(uid);
+      if (!u) { msg.className = "err"; msg.textContent = "User not found."; return; }
+      await setDoc(doc(db, "users", u.uid, "frames", f.id), {
         frameId: f.id,
         name: f.name,
         imageUrl: f.imageUrl,
         expiresAt: days > 0 ? new Date(Date.now() + days * 86400000) : null,
         givenAt: serverTimestamp()
       });
-      msg.textContent = "Sent to " + (u.data().name || uid) + (days > 0 ? " for " + days + " days." : " forever.");
+      msg.textContent = "Sent to " + (u.data.name || u.uid) + (days > 0 ? " for " + days + " days." : " forever.");
     } catch (er) {
       msg.className = "err";
       msg.textContent = er.message;
