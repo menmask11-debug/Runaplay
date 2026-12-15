@@ -30,12 +30,14 @@ class MicSeatGrid extends StatelessWidget {
   final List<MicSeat> seats;
   final void Function(MicSeat seat)? onTapSeat; // empty: take seat, occupied: show profile
   final void Function(MicSeat seat)? onLongPressSeat; // owner/admin: lock, mute, remove
+  final String? selectedUserId; // highlighted seat (e.g. gift target)
 
   const MicSeatGrid({
     super.key,
     required this.seats,
     this.onTapSeat,
     this.onLongPressSeat,
+    this.selectedUserId,
   });
 
   @override
@@ -53,6 +55,7 @@ class MicSeatGrid extends StatelessWidget {
       ),
       itemBuilder: (_, i) => _SeatTile(
         seat: seats[i],
+        selected: seats[i].userId != null && seats[i].userId == selectedUserId,
         onTap: () => onTapSeat?.call(seats[i]),
         onLongPress: () => onLongPressSeat?.call(seats[i]),
       ),
@@ -64,8 +67,14 @@ class _SeatTile extends StatelessWidget {
   final MicSeat seat;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+  final bool selected;
 
-  const _SeatTile({required this.seat, required this.onTap, required this.onLongPress});
+  const _SeatTile({
+    required this.seat,
+    required this.onTap,
+    required this.onLongPress,
+    required this.selected,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +88,7 @@ class _SeatTile extends StatelessWidget {
             children: [
               _SpeakingRing(
                 active: seat.speaking && !seat.muted,
+                selected: selected,
                 child: CircleAvatar(
                   radius: 24,
                   backgroundColor: Colors.white.withOpacity(0.14),
@@ -126,8 +136,9 @@ class _SeatTile extends StatelessWidget {
 /// Pulsing ring around a seat while its user is speaking.
 class _SpeakingRing extends StatefulWidget {
   final bool active;
+  final bool selected;
   final Widget child;
-  const _SpeakingRing({required this.active, required this.child});
+  const _SpeakingRing({required this.active, required this.selected, required this.child});
 
   @override
   State<_SpeakingRing> createState() => _SpeakingRingState();
@@ -169,9 +180,11 @@ class _SpeakingRingState extends State<_SpeakingRing> with SingleTickerProviderS
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(
-            color: widget.active
-                ? Colors.purpleAccent.withOpacity(0.4 + 0.6 * _c.value)
-                : Colors.transparent,
+            color: widget.selected
+                ? Colors.amber
+                : widget.active
+                    ? Colors.purpleAccent.withOpacity(0.4 + 0.6 * _c.value)
+                    : Colors.transparent,
             width: 2,
           ),
         ),
