@@ -1,0 +1,192 @@
+// Mic seat grid for the voice room: 2 rows x 5 columns, No.1 to No.10.
+import 'package:flutter/material.dart';
+
+class MicSeat {
+  final int number; // 1..10
+  String? userId;
+  String? userName;
+  String? avatarUrl;
+  bool locked;
+  bool muted;
+  bool speaking;
+
+  MicSeat({
+    required this.number,
+    this.userId,
+    this.userName,
+    this.avatarUrl,
+    this.locked = false,
+    this.muted = false,
+    this.speaking = false,
+  });
+
+  bool get isEmpty => userId == null;
+}
+
+List<MicSeat> emptySeats([int count = 10]) =>
+    List.generate(count, (i) => MicSeat(number: i + 1));
+
+class MicSeatGrid extends StatelessWidget {
+  final List<MicSeat> seats;
+  final void Function(MicSeat seat)? onTapSeat; // empty: take seat, occupied: show profile
+  final void Function(MicSeat seat)? onLongPressSeat; // owner/admin: lock, mute, remove
+
+  const MicSeatGrid({
+    super.key,
+    required this.seats,
+    this.onTapSeat,
+    this.onLongPressSeat,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      itemCount: seats.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 5,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 4,
+        childAspectRatio: 0.78,
+      ),
+      itemBuilder: (_, i) => _SeatTile(
+        seat: seats[i],
+        onTap: () => onTapSeat?.call(seats[i]),
+        onLongPress: () => onLongPressSeat?.call(seats[i]),
+      ),
+    );
+  }
+}
+
+class _SeatTile extends StatelessWidget {
+  final MicSeat seat;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  const _SeatTile({required this.seat, required this.onTap, required this.onLongPress});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Column(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              _SpeakingRing(
+                active: seat.speaking && !seat.muted,
+                child: CircleAvatar(
+                  radius: 24,
+                  backgroundColor: Colors.white.withOpacity(0.14),
+                  backgroundImage:
+                      seat.avatarUrl != null ? NetworkImage(seat.avatarUrl!) : null,
+                  child: _centerIcon(),
+                ),
+              ),
+              if (!seat.isEmpty && seat.muted)
+                const Positioned(
+                  right: -2,
+                  bottom: -2,
+                  child: CircleAvatar(
+                    radius: 9,
+                    backgroundColor: Colors.red,
+                    child: Icon(Icons.mic_off, size: 11, color: Colors.white),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            seat.isEmpty ? 'No.${seat.number}' : (seat.userName ?? ''),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget? _centerIcon() {
+    if (seat.locked) return const Icon(Icons.lock, color: Colors.white70, size: 20);
+    if (seat.isEmpty) return const Icon(Icons.person, color: Colors.white54, size: 26);
+    if (seat.avatarUrl == null) {
+      final n = seat.userName ?? '?';
+      return Text(n.isNotEmpty ? n[0].toUpperCase() : '?',
+          style: const TextStyle(color: Colors.white, fontSize: 18));
+    }
+    return null;
+  }
+}
+
+/// Pulsing ring around a seat while its user is speaking.
+class _SpeakingRing extends StatefulWidget {
+  final bool active;
+  final Widget child;
+  const _SpeakingRing({required this.active, required this.child});
+
+  @override
+  State<_SpeakingRing> createState() => _SpeakingRingState();
+}
+
+class _SpeakingRingState extends State<_SpeakingRing> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) _c.repeat(reverse: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SpeakingRing old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !_c.isAnimating) {
+      _c.repeat(reverse: true);
+    } else if (!widget.active && _c.isAnimating) {
+      _c.stop();
+      _c.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, child) => Container(
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: widget.active
+                ? Colors.purpleAccent.withOpacity(0.4 + 0.6 * _c.value)
+                : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: child,
+      ),
+      child: widget.child,
+    );
+  }
+}
+
+// Example usage inside your room page:
+//
+// final seats = emptySeats();
+// MicSeatGrid(
+//   seats: seats,
+//   onTapSeat: (s) { /* s.isEmpty ? takeSeat(s.number) : openProfile(s.userId!) */ },
+//   onLongPressSeat: (s) { /* show lock / mute / remove sheet for owner & admins */ },
+// )
