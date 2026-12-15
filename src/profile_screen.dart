@@ -277,6 +277,8 @@ class _MeTabState extends State<MeTab> {
           svipUntil: t('svipUntil'),
           vipLevel: n('vipLevel'),
           svipLevel: n('svipLevel'),
+          isCoinSeller: d['isCoinSeller'] == true,
+          sellerCoins: n('sellerCoins'),
         );
       },
     );
@@ -296,6 +298,8 @@ class ProfileScreen extends StatelessWidget {
   final DateTime? svipUntil;
   final int vipLevel;
   final int svipLevel;
+  final bool isCoinSeller;
+  final int sellerCoins;
 
   const ProfileScreen({
     super.key,
@@ -311,6 +315,8 @@ class ProfileScreen extends StatelessWidget {
     this.svipUntil,
     this.vipLevel = 0,
     this.svipLevel = 0,
+    this.isCoinSeller = false,
+    this.sellerCoins = 0,
   });
 
   void _open(BuildContext context, String title, {Widget? page}) {
@@ -407,14 +413,20 @@ class ProfileScreen extends StatelessWidget {
                   crossAxisSpacing: 8,
                   childAspectRatio: 0.9,
                   children: [
-                    for (final t in _tools)
+                    for (final t in [
+                      ..._tools,
+                      if (isCoinSeller)
+                        (Icons.currency_exchange, 'Recharge Agency'),
+                    ])
                       _gridItem(
                         t.$1,
                         t.$2,
                         () => _open(context, t.$2,
                             page: t.$2 == 'Setting'
                                 ? const SettingPage()
-                                : null),
+                                : t.$2 == 'Recharge Agency'
+                                    ? const RechargeAgencyPage()
+                                    : null),
                       ),
                   ],
                 ),
@@ -1185,6 +1197,246 @@ class _VipScreenState extends State<VipScreen> {
                 );
               },
             ),
+    );
+  }
+}
+
+/// Recharge Agency (coin seller portal): seller apne stock se kisi user ki
+/// ID daal kar uske wallet mein coins bhejta hai.
+class RechargeAgencyPage extends StatefulWidget {
+  const RechargeAgencyPage({super.key});
+
+  @override
+  State<RechargeAgencyPage> createState() => _RechargeAgencyPageState();
+}
+
+class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
+  final _idCtrl = TextEditingController();
+  final _amtCtrl = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _idCtrl.dispose();
+    _amtCtrl.dispose();
+    super.dispose();
+  }
+
+  void _toast(String m) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  Future<void> _send() async {
+    final me = FirebaseAuth.instance.currentUser;
+    if (me == null) return;
+    final id = int.tryParse(_idCtrl.text.trim());
+    final amount = int.tryParse(_amtCtrl.text.trim());
+    if (id == null) {
+      _toast('Enter a valid user ID');
+      return;
+    }
+    if (amount == null || amount <= 0) {
+      _toast('Enter a valid amount');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
+
+    final db = FirebaseFirestore.instance;
+    try {
+      // 1) user ko ID se dhoondho
+      final q = await db
+          .collection('users')
+          .where('displayId', isEqualTo: id)
+          .limit(1)
+          .get();
+      if (q.docs.isEmpty) {
+        _toast('User not found');
+        return;
+      }
+      final target = q.docs.first.reference;
+      final targetName = ((q.docs.first.data()['name'] ?? '') as String).trim();
+      if (target.id == me.uid) {
+        _toast('You cannot send coins to yourself');
+        return;
+      }
+
+      // 2) tasdeeq
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Confirm'),
+          content: Text(
+              'Send $amount coins to ${targetName.isEmpty ? 'ID $id' : targetName} (ID $id)?'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('Send')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+
+      // 3) stock se coins kaato, user ke wallet mein daalo
+      final myRef = db.collection('users').doc(me.uid);
+      await db.runTransaction((tx) async {
+        final mySnap = await tx.get(myRef);
+        final stock = ((mySnap.data()?['sellerCoins'] ?? 0) as num).toInt();
+        if (stock < amount) throw Exception('not_enough');
+
+        tx.update(myRef, {'sellerCoins': FieldValue.increment(-amount)});
+        tx.update(target, {'coins': FieldValue.increment(amount)});
+        tx.set(myRef.collection('seller_records').doc(), {
+          'amount': -amount,
+          'note': 'Sent to ID $id',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        tx.set(target.collection('coin_records').doc(), {
+          'amount': amount,
+          'note': 'Recharge from agency',
+          'from': me.uid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      });
+
+      _idCtrl.clear();
+      _amtCtrl.clear();
+      _toast('Sent $amount coins to ID $id');
+    } catch (e) {
+      _toast(e.toString().contains('not_enough')
+          ? 'Not enough coins in your portal'
+          : 'Failed. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Recharge Agency')),
+        body: const Center(child: Text('Please login')),
+      );
+    }
+    final userRef = FirebaseFirestore.instance.collection('users').doc(uid);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Recharge Agency')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: userRef.snapshots(),
+            builder: (context, snap) {
+              final stock =
+                  ((snap.data?.data()?['sellerCoins'] ?? 0) as num).toInt();
+              return Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  gradient: const LinearGradient(
+                      colors: [Color(0xFF3A1C8F), Color(0xFF7B4DFF)]),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Coins in your portal',
+                        style: TextStyle(color: Colors.white70)),
+                    const SizedBox(height: 6),
+                    Text('$stock',
+                        style: const TextStyle(
+                            fontSize: 34,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.amber)),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _idCtrl,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'User ID',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _amtCtrl,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Coins to send',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 50,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFFFB82E),
+                foregroundColor: const Color(0xFF3B1480),
+              ),
+              onPressed: _busy ? null : _send,
+              child: _busy
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Send coins',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            ),
+          ),
+          const SizedBox(height: 24),
+          const Text('Recent',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: userRef
+                .collection('seller_records')
+                .orderBy('createdAt', descending: true)
+                .limit(20)
+                .snapshots(),
+            builder: (context, snap) {
+              final docs = snap.data?.docs ?? [];
+              if (docs.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text('No records yet',
+                      style: TextStyle(color: Colors.black54)),
+                );
+              }
+              return Column(
+                children: [
+                  for (final d in docs)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('${d.data()['note'] ?? ''}'),
+                      trailing: Text(
+                        '${((d.data()['amount'] ?? 0) as num) > 0 ? '+' : ''}${d.data()['amount'] ?? 0}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: ((d.data()['amount'] ?? 0) as num) >= 0
+                              ? Colors.green
+                              : Colors.redAccent,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
