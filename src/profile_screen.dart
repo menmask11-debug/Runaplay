@@ -23,6 +23,18 @@ const Map<String, String> _kRegionFlags = {
   'Bangladesh': '🇧🇩',
   'Philippines': '🇵🇭',
   'Myanmar': '🇲🇲',
+  'Saudi Arabia': '🇸🇦',
+  'Indonesia': '🇮🇩',
+  'United Arab Emirates': '🇦🇪',
+  'Qatar': '🇶🇦',
+  'Kuwait': '🇰🇼',
+  'Oman': '🇴🇲',
+  'Nepal': '🇳🇵',
+  'Sri Lanka': '🇱🇰',
+  'Afghanistan': '🇦🇫',
+  'Malaysia': '🇲🇾',
+  'Egypt': '🇪🇬',
+  'Turkey': '🇹🇷',
 };
 
 // ---------------------------------------------------------------------------
@@ -192,8 +204,46 @@ class TierBanner extends StatelessWidget {
 
 /// Use this in home.dart instead of ProfileTab. It reads the user's data
 /// from Firestore (users/{uid}) and shows the new profile layout.
-class MeTab extends StatelessWidget {
+class MeTab extends StatefulWidget {
   const MeTab({super.key});
+
+  @override
+  State<MeTab> createState() => _MeTabState();
+}
+
+class _MeTabState extends State<MeTab> {
+  @override
+  void initState() {
+    super.initState();
+    _ensureDisplayId();
+  }
+
+  /// Har user ko sirf ek dafa series wala ID milta hai (100001, 100002, ...).
+  /// Counter Firestore mein counters/users -> last mein rehta hai.
+  Future<void> _ensureDisplayId() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final db = FirebaseFirestore.instance;
+    final userRef = db.collection('users').doc(user.uid);
+    final counterRef = db.collection('counters').doc('users');
+    try {
+      await db.runTransaction((tx) async {
+        final userSnap = await tx.get(userRef);
+        final existing = userSnap.data()?['displayId'];
+        // pehle se ID hai to kuch nahi karna
+        if (existing is num) return;
+        if (existing is String && existing.trim().isNotEmpty) return;
+
+        final cSnap = await tx.get(counterRef);
+        final last = ((cSnap.data()?['last'] ?? 100000) as num).toInt();
+        final next = last + 1;
+        tx.set(counterRef, {'last': next}, SetOptions(merge: true));
+        tx.set(userRef, {'displayId': next}, SetOptions(merge: true));
+      });
+    } catch (_) {
+      // fail ho to agli dafa dobara koshish hogi
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -215,7 +265,7 @@ class MeTab extends StatelessWidget {
 
         return ProfileScreen(
           name: savedName.isNotEmpty ? savedName : (user.displayName ?? 'User'),
-          userId: '${d['displayId'] ?? user.uid.substring(0, 7)}',
+          userId: '${d['displayId'] ?? '...'}',
           photoUrl: savedPhoto.isNotEmpty ? savedPhoto : user.photoURL,
           country: ((d['country'] ?? '') as String).trim(),
           countryLocked: d['countryChanged'] == true,
@@ -692,9 +742,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
   @override
   Widget build(BuildContext context) {
     final hasNet = (widget.photoUrl ?? '').isNotEmpty;
-    final ImageProvider? img = _picked != null
-        ? FileImage(_picked!)
-        : (hasNet ? NetworkImage(widget.photoUrl!) : null);
+    ImageProvider? img;
+    if (_picked != null) {
+      img = FileImage(_picked!);
+    } else if (hasNet) {
+      img = NetworkImage(widget.photoUrl!);
+    }
     final initial = widget.name.isNotEmpty ? widget.name[0].toUpperCase() : '?';
 
     return Scaffold(
