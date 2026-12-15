@@ -8,8 +8,9 @@ class RoomSettings {
   String name;
   String announcement;
   int memberFee;
-  String micPermission; // "All", "Admins", "Members"
-  String? coverPath;
+  String micPermission; // "All" or "Host only"
+  String? coverPath; // local file just picked
+  String? coverUrl; // already uploaded cover
 
   RoomSettings({
     required this.name,
@@ -17,6 +18,7 @@ class RoomSettings {
     this.memberFee = 0,
     this.micPermission = 'All',
     this.coverPath,
+    this.coverUrl,
   });
 }
 
@@ -89,7 +91,7 @@ class _RoomSettingPageState extends State<RoomSettingPage> {
       builder: (_) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: ['All', 'Admins', 'Members']
+          children: ['All', 'Host only']
               .map((o) => ListTile(
                     title: Text(o),
                     trailing: o == s.micPermission ? const Icon(Icons.check, color: _purple) : null,
@@ -107,7 +109,11 @@ class _RoomSettingPageState extends State<RoomSettingPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Theme(
+      data: ThemeData.light().copyWith(
+        colorScheme: ColorScheme.fromSeed(seedColor: _purple),
+      ),
+      child: Scaffold(
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -151,6 +157,7 @@ class _RoomSettingPageState extends State<RoomSettingPage> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -185,7 +192,9 @@ class _RoomSettingPageState extends State<RoomSettingPage> {
                 alignment: Alignment.center,
                 child: s.coverPath != null
                     ? Image.file(File(s.coverPath!), width: 84, height: 84, fit: BoxFit.cover)
-                    : Text(
+                    : s.coverUrl != null
+                        ? Image.network(s.coverUrl!, width: 84, height: 84, fit: BoxFit.cover)
+                        : Text(
                         s.name.isNotEmpty ? s.name[0].toUpperCase() : '?',
                         style: const TextStyle(color: Colors.white, fontSize: 36),
                       ),
