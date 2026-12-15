@@ -16,6 +16,7 @@ body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;bac
 h1{margin:0 0 4px;font-size:24px}
 .muted{color:var(--muted);font-size:14px}
 .err{color:var(--danger);font-size:14px}
+.ok{color:#2e7d32;font-size:14px}
 label{display:block;margin:12px 0 4px;font-size:13px;color:var(--muted)}
 input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:16px}
 input[type=checkbox]{width:auto}
@@ -92,7 +93,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, where, orderBy, limit,
-  increment, serverTimestamp, getCountFromServer }
+  increment, serverTimestamp, getCountFromServer, writeBatch }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ====== SETTINGS (change here if needed) ====== */
@@ -184,7 +185,7 @@ onAuthStateChanged(auth, async user => {
 
 /* ---------- tabs ---------- */
 const tabs = () => [["dash", "Dashboard"], ["users", "Users"], ["rooms", "Rooms"],
-  ...(isOwner() ? [["banners", "Banners"], ["frames", "Frames"], ["sendframe", "Send Frame"], ["managers", "Managers"]] : [])];
+  ...(isOwner() ? [["coins", "Coins"], ["banners", "Banners"], ["frames", "Frames"], ["sendframe", "Send Frame"], ["managers", "Managers"]] : [])];
 function renderNav() {
   $("#nav").innerHTML = tabs().map(([k, l]) => `<button data-tab="${k}" class="${k === cur ? "on" : ""}">${l}</button>`).join("");
 }
@@ -292,6 +293,98 @@ async function vRooms() {
     if (!b || !confirm("Delete this room?")) return;
     await deleteDoc(doc(db, "rooms", b.dataset.id));
     show("rooms");
+  };
+}
+
+/* ---------- coins (owner): wallet / coin seller portal ---------- */
+/*
+  Wallet target:
+    users/{uid}.coins += amount
+    users/{uid}/coin_records/{auto}  { amount, note, createdAt }
+  Coin seller portal target:
+    users/{uid}.sellerCoins += amount , users/{uid}.isCoinSeller = true
+    users/{uid}/seller_records/{auto} { amount, note, createdAt }
+*/
+async function vCoins() {
+  if (!isOwner()) { view.innerHTML = '<p class="err">Owner only.</p>'; return; }
+  view.innerHTML = `<div class="card">
+    <b style="font-size:18px">Create coins</b>
+    <div class="muted">Put coins in a user's wallet or in a coin seller's portal.</div>
+    <label>Send to</label>
+    <select id="c_target">
+      <option value="wallet">User wallet</option>
+      <option value="seller">Coin seller portal</option>
+    </select>
+    <label>User ID</label>
+    <div class="bar" style="margin:0">
+      <input id="c_uid" autocapitalize="none" placeholder="Paste user ID from Users tab">
+      <button class="ghost" id="c_check" type="button">Check</button>
+    </div>
+    <div id="c_info" class="muted" style="margin-top:8px"></div>
+    <label>Amount (negative number removes coins)</label>
+    <input id="c_amt" type="number" inputmode="numeric" placeholder="e.g. 100000">
+    <label>Note (optional)</label>
+    <input id="c_note" maxlength="60" placeholder="e.g. Seller stock / Gift">
+    <div id="c_msg" class="muted" style="margin-top:10px"></div>
+    <button class="full" id="c_go" type="button">Add coins</button>
+  </div>`;
+
+  const msg = $("#c_msg"), info = $("#c_info");
+  const setMsg = (t, cls) => { msg.className = cls || "muted"; msg.textContent = t; };
+
+  const loadUser = async () => {
+    const uid = $("#c_uid").value.trim();
+    info.className = "muted";
+    if (!uid) { info.textContent = ""; return null; }
+    const s = await getDoc(doc(db, "users", uid));
+    if (!s.exists()) { info.className = "err"; info.textContent = "User not found."; return null; }
+    const d = s.data();
+    info.textContent = `${d.name || uid} · Wallet: 🪙 ${d.coins ?? 0} · Seller: 🪙 ${d.sellerCoins ?? 0}${d.isCoinSeller ? " (coin seller)" : ""}`;
+    return { uid, data: d };
+  };
+
+  $("#c_check").onclick = async () => {
+    try { await loadUser(); } catch (er) { info.className = "err"; info.textContent = er.message; }
+  };
+
+  $("#c_go").onclick = async () => {
+    setMsg("");
+    const target = $("#c_target").value;
+    const amount = Number($("#c_amt").value);
+    const note = $("#c_note").value.trim();
+    if (!Number.isInteger(amount) || amount === 0) { setMsg("Enter a whole number (not 0).", "err"); return; }
+    if (Math.abs(amount) > 1000000000000) { setMsg("Amount is too large.", "err"); return; }
+    $("#c_go").disabled = true;
+    try {
+      const u = await loadUser();
+      if (!u) { setMsg("Enter a valid user ID.", "err"); return; }
+      const label = target === "wallet" ? "wallet" : "coin seller portal";
+      if (!confirm(`${amount > 0 ? "Add" : "Remove"} ${Math.abs(amount)} coins ${amount > 0 ? "to" : "from"} ${u.data.name || u.uid}'s ${label}?`)) {
+        return;
+      }
+      const userRef = doc(db, "users", u.uid);
+      const batch = writeBatch(db);
+      if (target === "wallet") {
+        batch.set(userRef, { coins: increment(amount) }, { merge: true });
+        batch.set(doc(collection(db, "users", u.uid, "coin_records")), {
+          amount, note: note || "Added by admin", createdAt: serverTimestamp()
+        });
+      } else {
+        batch.set(userRef, { sellerCoins: increment(amount), isCoinSeller: true }, { merge: true });
+        batch.set(doc(collection(db, "users", u.uid, "seller_records")), {
+          amount, note: note || "Added by admin", createdAt: serverTimestamp()
+        });
+      }
+      await batch.commit();
+      await loadUser();
+      $("#c_amt").value = "";
+      $("#c_note").value = "";
+      setMsg("Done: " + (amount > 0 ? "+" : "") + amount + " coins (" + label + ").", "ok");
+    } catch (er) {
+      setMsg(er.code ? er.code + " " + er.message : er.message, "err");
+    } finally {
+      $("#c_go").disabled = false;
+    }
   };
 }
 
@@ -503,7 +596,7 @@ async function vManagers() {
   };
 }
 
-const VIEWS = { dash: vDash, users: vUsers, rooms: vRooms, banners: vBanners, frames: vFrames, sendframe: vSendFrame, managers: vManagers };
+const VIEWS = { dash: vDash, users: vUsers, rooms: vRooms, coins: vCoins, banners: vBanners, frames: vFrames, sendframe: vSendFrame, managers: vManagers };
 </script>
 </body>
 </html>
