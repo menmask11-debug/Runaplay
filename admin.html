@@ -93,7 +93,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, where, orderBy, limit,
-  increment, serverTimestamp, getCountFromServer, writeBatch }
+  increment, serverTimestamp, getCountFromServer, writeBatch, runTransaction }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ====== SETTINGS (change here if needed) ====== */
@@ -185,7 +185,7 @@ onAuthStateChanged(auth, async user => {
 
 /* ---------- tabs ---------- */
 const tabs = () => [["dash", "Dashboard"], ["users", "Users"], ["rooms", "Rooms"],
-  ...(isOwner() ? [["coins", "Coins"], ["banners", "Banners"], ["frames", "Frames"], ["sendframe", "Send Frame"], ["managers", "Managers"]] : [])];
+  ...(isOwner() ? [["coins", "Coins"], ["setid", "Set ID"], ["banners", "Banners"], ["frames", "Frames"], ["sendframe", "Send Frame"], ["managers", "Managers"]] : [])];
 function renderNav() {
   $("#nav").innerHTML = tabs().map(([k, l]) => `<button data-tab="${k}" class="${k === cur ? "on" : ""}">${l}</button>`).join("");
 }
@@ -400,6 +400,59 @@ async function vCoins() {
   };
 }
 
+/* ---------- set short ID (owner) ---------- */
+async function vSetId() {
+  if (!isOwner()) { view.innerHTML = '<p class="err">Owner only.</p>'; return; }
+  view.innerHTML = `<div class="card">
+    <b style="font-size:18px">Set short user ID</b>
+    <div class="muted">Give a user a short ID (1 to 99999).</div>
+    <label>User (current ID or long ID)</label>
+    <input id="s_user" autocapitalize="none" placeholder="e.g. 100523">
+    <label>New ID (1 - 99999)</label>
+    <input id="s_new" type="number" inputmode="numeric" placeholder="e.g. 7">
+    <div id="s_msg" class="muted" style="margin-top:10px"></div>
+    <button class="full" id="s_go" type="button">Set ID</button>
+  </div>`;
+  const msg = $("#s_msg");
+  const setMsg = (t, c) => { msg.className = c || "muted"; msg.textContent = t; };
+
+  $("#s_go").onclick = async () => {
+    setMsg("");
+    const newId = Number($("#s_new").value);
+    if (!Number.isInteger(newId) || newId < 1 || newId > 99999) {
+      setMsg("ID must be a whole number from 1 to 99999.", "err"); return;
+    }
+    $("#s_go").disabled = true;
+    try {
+      const u = await findUser($("#s_user").value);
+      if (!u) { setMsg("User not found.", "err"); return; }
+      const taken = await findUser(String(newId));
+      if (taken && taken.uid !== u.uid) { setMsg("This ID is already taken.", "err"); return; }
+      if (!confirm(`Set ID ${newId} for ${u.data.name || u.uid}?`)) return;
+
+      await runTransaction(db, async tx => {
+        const idRef = doc(db, "displayIds", String(newId));
+        const userRef = doc(db, "users", u.uid);
+        const idSnap = await tx.get(idRef);
+        const userSnap = await tx.get(userRef);
+        if (idSnap.exists() && idSnap.data().uid !== u.uid) throw new Error("This ID is already taken.");
+        const old = userSnap.data().displayId;
+        if (old !== undefined && old !== null && String(old) !== String(newId)) {
+          tx.delete(doc(db, "displayIds", String(old)));
+        }
+        tx.set(idRef, { uid: u.uid, at: serverTimestamp() });
+        tx.update(userRef, { displayId: newId });
+      });
+      setMsg("Done. New ID: " + newId, "ok");
+      $("#s_new").value = "";
+    } catch (er) {
+      setMsg(er.code ? er.code + " " + er.message : er.message, "err");
+    } finally {
+      $("#s_go").disabled = false;
+    }
+  };
+}
+
 /* ---------- banners (owner) ---------- */
 async function vBanners() {
   const rows = (await getDocs(collection(db, "banners"))).docs.map(d => ({ id: d.id, ...d.data() }))
@@ -608,7 +661,7 @@ async function vManagers() {
   };
 }
 
-const VIEWS = { dash: vDash, users: vUsers, rooms: vRooms, coins: vCoins, banners: vBanners, frames: vFrames, sendframe: vSendFrame, managers: vManagers };
+const VIEWS = { dash: vDash, users: vUsers, rooms: vRooms, coins: vCoins, setid: vSetId, banners: vBanners, frames: vFrames, sendframe: vSendFrame, managers: vManagers };
 </script>
 </body>
 </html>
