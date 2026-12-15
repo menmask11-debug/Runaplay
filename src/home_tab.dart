@@ -483,9 +483,10 @@ class _BannerSliderState extends State<_BannerSlider> {
         return Column(
           children: [
             SizedBox(
-              height: 125,
+              height: 140,
               child: PageView.builder(
                 controller: _ctrl,
+                clipBehavior: Clip.none,
                 itemCount: items.length,
                 onPageChanged: (i) => setState(() => _page = i),
                 itemBuilder: (context, i) => GestureDetector(
@@ -523,60 +524,124 @@ class _BannerSliderState extends State<_BannerSlider> {
 
   Widget _bannerCard(_BannerData b) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 5),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: b.colors,
-            ),
-            border: Border.all(color: const Color(0x88FFD23F), width: 1.5),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: b.imageUrl.isNotEmpty
-              ? Image.network(
-                  b.imageUrl,
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  errorBuilder: (_, __, ___) => const SizedBox(),
-                )
-              : Stack(
-                  children: [
-                    Positioned(
-                      right: -10,
-                      bottom: -20,
-                      child: Icon(b.icon,
-                          size: 150, color: const Color(0x33FFFFFF)),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            b.title,
-                            style: const TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFFFFE27A),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            b.subtitle,
-                            style: const TextStyle(
-                                fontSize: 15, color: Colors.white),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // بارڈر + گلو
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFFFFF3B8),
+                  Color(0xFFB36BFF),
+                  Color(0xFFFFB82E),
+                  Color(0xFF9B4DFF),
+                  Color(0xFFFFE27A),
+                ],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFB36BFF).withOpacity(0.55),
+                  blurRadius: 14,
+                  spreadRadius: 1,
                 ),
-        ),
+                BoxShadow(
+                  color: const Color(0xFFFFB82E).withOpacity(0.25),
+                  blurRadius: 22,
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(19),
+              child: SizedBox.expand(
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: b.colors,
+                    ),
+                  ),
+                  child: b.imageUrl.isNotEmpty
+                      ? Image.network(
+                          b.imageUrl,
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          errorBuilder: (_, __, ___) => const SizedBox(),
+                        )
+                      : Stack(
+                          children: [
+                            Positioned(
+                              right: -10,
+                              bottom: -20,
+                              child: Icon(b.icon,
+                                  size: 150, color: const Color(0x33FFFFFF)),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    b.title,
+                                    style: const TextStyle(
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFFFFE27A),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    b.subtitle,
+                                    style: const TextStyle(
+                                        fontSize: 15, color: Colors.white),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ),
+          ),
+          // کونوں کے ستارے
+          const Positioned(
+              top: -6,
+              left: -4,
+              child: Icon(Icons.auto_awesome,
+                  size: 20, color: Color(0xFFFFE27A))),
+          const Positioned(
+              top: -6,
+              right: -4,
+              child: Icon(Icons.auto_awesome,
+                  size: 20, color: Color(0xFFFFE27A))),
+          const Positioned(
+              bottom: -6,
+              left: -4,
+              child: Icon(Icons.star_rounded,
+                  size: 18, color: Color(0xFFFFB82E))),
+          const Positioned(
+              bottom: -6,
+              right: -4,
+              child: Icon(Icons.star_rounded,
+                  size: 18, color: Color(0xFFFFB82E))),
+          // اوپر بیچ میں ہیرا
+          const Positioned(
+            top: -9,
+            left: 0,
+            right: 0,
+            child: Center(
+                child: Icon(Icons.diamond_rounded,
+                    size: 20, color: Color(0xFFFFD23F))),
+          ),
+        ],
       ),
     );
   }
