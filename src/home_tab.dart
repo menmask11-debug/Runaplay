@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'daily_checkin_dialog.dart';
 import 'room.dart';
 
 const List<Map<String, String>> _kCountries = [
@@ -49,6 +50,55 @@ class _HomeTabState extends State<HomeTab> {
           .orderBy('createdAt', descending: true)
           .limit(50)
           .snapshots();
+
+  @override
+  void initState() {
+    super.initState();
+    // 7 Day Check-In: ہوم کھلنے کے بعد دن میں ایک بار دکھے گا
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowCheckIn());
+  }
+
+  String _dayKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Future<void> _maybeShowCheckIn() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
+    try {
+      final snap = await ref.get();
+      final data = snap.data() ?? <String, dynamic>{};
+      final last = (data['lastCheckInDate'] ?? '') as String;
+      final streak = ((data['checkInStreak'] ?? 0) as num).toInt();
+
+      final now = DateTime.now();
+      final today = _dayKey(now);
+      final yesterday = _dayKey(DateTime(now.year, now.month, now.day - 1));
+
+      // آج پہلے ہی لے چکے ہیں تو پاپ اپ نہ دکھائیں
+      if (last == today) return;
+
+      // کل لیا تھا تو اگلا دن، ورنہ دوبارہ دن 1 سے
+      final day = (last == yesterday && streak >= 1 && streak < 7)
+          ? streak + 1
+          : 1;
+
+      if (!mounted) return;
+      await showDailyCheckIn(
+        context,
+        currentDay: day,
+        onReceive: (d) async {
+          await ref.set({
+            'checkInStreak': d,
+            'lastCheckInDate': today,
+          }, SetOptions(merge: true));
+          // TODO: یہاں انعام (سکے / VIP دن) اپنے والٹ میں جمع کرنے کا کوڈ لگائیں
+        },
+      );
+    } catch (_) {
+      // خرابی ہو تو ہوم اسکرین پر کوئی اثر نہیں پڑنا چاہیے
+    }
+  }
 
   Future<void> _create() async {
     final ctrl = TextEditingController();
