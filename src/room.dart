@@ -8,6 +8,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'fruit_wheel.dart';
 import 'mic_seat_grid.dart';
 import 'room_setting_page.dart';
 
@@ -471,6 +472,11 @@ class _RoomScreenState extends State<RoomScreen> {
               Text((snap.data?.data()?['title'] ?? widget.title) as String),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Fruit Wheel',
+            onPressed: () => openFruitWheel(context),
+            icon: const Icon(Icons.casino),
+          ),
           if (_isHost)
             IconButton(
               tooltip: 'Room Setting',
