@@ -387,7 +387,6 @@ class _BannerData {
   final String link;
   final List<Color> colors;
   final IconData icon;
-  final bool isSeller; // True ho to tap par Recharge Agency ki list khulti hai
 
   const _BannerData({
     required this.title,
@@ -396,7 +395,6 @@ class _BannerData {
     this.link = '',
     this.colors = const [Color(0xFF7B1FA2), Color(0xFF311B92)],
     this.icon = Icons.celebration,
-    this.isSeller = false,
   });
 }
 
@@ -471,8 +469,6 @@ class _BannerSliderState extends State<_BannerSlider> {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       // Admin panel ke 'banners' mein imageUrl ho to wahi dikhenge.
       // Subtitle mein http link ho to banner par tap se wo khulega.
-      // Banner mein type: seller ho (ya subtitle mein seller likha ho)
-      // to tap par Recharge Agency ki list khulegi.
       stream: FirebaseFirestore.instance.collection('banners').snapshots(),
       builder: (context, snap) {
         var items = <_BannerData>[];
@@ -486,13 +482,11 @@ class _BannerSliderState extends State<_BannerSlider> {
             final url = ((m['imageUrl'] ?? '') as String).trim();
             if (url.isEmpty) continue;
             final sub = ((m['subtitle'] ?? '') as String).trim();
-            final type = ((m['type'] ?? '') as String).trim().toLowerCase();
             items.add(_BannerData(
               title: (m['title'] ?? '') as String,
               subtitle: '',
               imageUrl: url,
               link: sub.startsWith('http') ? sub : '',
-              isSeller: type == 'seller' || sub.toLowerCase() == 'seller',
             ));
           }
         }
@@ -510,16 +504,9 @@ class _BannerSliderState extends State<_BannerSlider> {
                 itemCount: items.length,
                 onPageChanged: (i) => setState(() => _page = i),
                 itemBuilder: (context, i) => GestureDetector(
-                  onTap: items[i].isSeller
-                      ? () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const SellerListScreen(),
-                            ),
-                          )
-                      : (items[i].link.isEmpty
-                          ? null
-                          : () => _open(items[i].link)),
+                  onTap: items[i].link.isEmpty
+                      ? null
+                      : () => _open(items[i].link),
                   child: _bannerCard(items[i]),
                 ),
               ),
@@ -606,4 +593,747 @@ class _BannerSliderState extends State<_BannerSlider> {
                             Positioned(
                               right: -10,
                               bottom: -20,
-           
+                              child: Icon(b.icon,
+                                  size: 150, color: const Color(0x33FFFFFF)),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    b.title,
+                                    style: const TextStyle(
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFFFFE27A),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    b.subtitle,
+                                    style: const TextStyle(
+                                        fontSize: 15, color: Colors.white),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ),
+          ),
+          // کونوں کے ستارے
+          const Positioned(
+              top: -6,
+              left: -4,
+              child: Icon(Icons.auto_awesome,
+                  size: 20, color: Color(0xFFFFE27A))),
+          const Positioned(
+              top: -6,
+              right: -4,
+              child: Icon(Icons.auto_awesome,
+                  size: 20, color: Color(0xFFFFE27A))),
+          const Positioned(
+              bottom: -6,
+              left: -4,
+              child: Icon(Icons.star_rounded,
+                  size: 18, color: Color(0xFFFFB82E))),
+          const Positioned(
+              bottom: -6,
+              right: -4,
+              child: Icon(Icons.star_rounded,
+                  size: 18, color: Color(0xFFFFB82E))),
+          // اوپر بیچ میں ہیرا
+          const Positioned(
+            top: -9,
+            left: 0,
+            right: 0,
+            child: Center(
+                child: Icon(Icons.diamond_rounded,
+                    size: 20, color: Color(0xFFFFD23F))),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CP / FAMILY / RANK kaarad
+// ---------------------------------------------------------------------------
+class _QuickCards extends StatelessWidget {
+  const _QuickCards();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      child: Row(
+        children: [
+          _card(context, 'CP', Icons.favorite_rounded,
+              const [Color(0xFFD81B60), Color(0xFF5A0A2A)]),
+          const SizedBox(width: 10),
+          _card(context, 'Family', Icons.groups_rounded,
+              const [Color(0xFF8E44FF), Color(0xFF3B1480)]),
+          const SizedBox(width: 10),
+          _card(context, 'Rank', Icons.emoji_events_rounded,
+              const [Color(0xFF2E5BFF), Color(0xFF0B1B4D)]),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(
+      BuildContext context, String label, IconData icon, List<Color> colors) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          final Widget page = label == 'CP'
+              ? CpScreen()
+              : label == 'Family'
+                  ? FamilyScreen()
+                  : RankScreen();
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => page),
+          );
+        },
+        child: Container(
+          height: 92,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: colors,
+            ),
+            border: Border.all(color: const Color(0x66FFD23F)),
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Icon(icon, size: 44, color: const Color(0xFFFFE27A)),
+              ),
+              Positioned(
+                left: 10,
+                bottom: 8,
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 8,
+                bottom: 8,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0xFFFFB82E),
+                  ),
+                  child: const Icon(Icons.arrow_forward_ios,
+                      size: 12, color: Color(0xFF3B1480)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ROOM KAARD
+// ---------------------------------------------------------------------------
+class _RoomCard extends StatelessWidget {
+  final String title;
+  final String country;
+  final String imageUrl;
+  final int listeners;
+  final VoidCallback onTap;
+
+  const _RoomCard({
+    required this.title,
+    required this.country,
+    required this.imageUrl,
+    required this.listeners,
+    required this.onTap,
+  });
+
+  Widget _fallback(List<Color> g) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: g,
+        ),
+      ),
+      child: const Center(
+        child: Icon(Icons.mic_rounded, size: 56, color: Color(0x55FFFFFF)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = _cardGradients[title.hashCode.abs() % _cardGradients.length];
+    return GestureDetector(
+      onTap: onTap,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            imageUrl.isEmpty
+                ? _fallback(g)
+                : Image.network(
+                    imageUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _fallback(g),
+                  ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x00000000), Color(0xCC000000)],
+                  stops: [0.5, 1.0],
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0x66000000),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.local_fire_department_rounded,
+                        size: 15, color: Color(0xFFFF8A3D)),
+                    const SizedBox(width: 3),
+                    Text(
+                      '$listeners',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 10,
+              right: 10,
+              bottom: 10,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${_flagOf(country)}  $country',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CP / FAMILY / RANK اسکرینیں (پہلے quick_screens.dart میں تھیں)
+// ---------------------------------------------------------------------------
+// رینک 'users' کلیکشن کے اس فیلڈ کے حساب سے بنے گا۔
+// اپنی ایپ میں جو فیلڈ استعمال ہوتا ہے (مثلاً coins, totalGifts) وہ یہاں لکھ دیں۔
+const String kRankField = 'coins';
+
+const Color _gold = Color(0xFFFFB82E);
+const Color _goldLight = Color(0xFFFFE27A);
+const Color _deepPurple = Color(0xFF3B1480);
+
+String _s(dynamic v) => (v ?? '').toString().trim();
+
+String _userName(Map<String, dynamic> m) {
+  final n = _s(m['name']).isNotEmpty ? _s(m['name']) : _s(m['displayName']);
+  return n.isEmpty ? 'User' : n;
+}
+
+String _userPhoto(Map<String, dynamic> m) =>
+    _s(m['photoUrl']).isNotEmpty ? _s(m['photoUrl']) : _s(m['photoURL']);
+
+// ---------------------------------------------------------------------------
+// مشترکہ ڈھانچہ
+// ---------------------------------------------------------------------------
+class _Page extends StatelessWidget {
+  final String title;
+  final Widget body;
+  final Widget? fab;
+
+  const _Page({required this.title, required this.body, this.fab});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF12062E),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF4A1A9A),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            color: _goldLight,
+          ),
+        ),
+      ),
+      floatingActionButton: fab,
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF4A1A9A), Color(0xFF1E0B4A), Color(0xFF12062E)],
+          ),
+        ),
+        child: body,
+      ),
+    );
+  }
+}
+
+Widget _list(
+  AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snap,
+  String emptyText,
+  Widget Function(QueryDocumentSnapshot<Map<String, dynamic>> d, int i) item,
+) {
+  if (snap.hasError) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text('Error: ${snap.error}',
+            style: const TextStyle(color: Colors.white70)),
+      ),
+    );
+  }
+  if (!snap.hasData) {
+    return const Center(child: CircularProgressIndicator());
+  }
+  final docs = snap.data!.docs;
+  if (docs.isEmpty) {
+    return Center(
+      child: Text(emptyText, style: const TextStyle(color: Colors.white70)),
+    );
+  }
+  return ListView.separated(
+    padding: const EdgeInsets.fromLTRB(14, 14, 14, 100),
+    itemCount: docs.length,
+    separatorBuilder: (_, __) => const SizedBox(height: 10),
+    itemBuilder: (context, i) => item(docs[i], i),
+  );
+}
+
+BoxDecoration _cardBox(List<Color> colors) => BoxDecoration(
+      borderRadius: BorderRadius.circular(16),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: colors,
+      ),
+      border: Border.all(color: const Color(0x66FFD23F)),
+    );
+
+class _Avatar extends StatelessWidget {
+  final String url;
+  final String name;
+  final double radius;
+
+  const _Avatar({required this.url, required this.name, this.radius = 24});
+
+  @override
+  Widget build(BuildContext context) {
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: const Color(0x44FFFFFF),
+      backgroundImage: url.isEmpty ? null : NetworkImage(url),
+      child: url.isEmpty
+          ? Text(
+              name.isEmpty ? '?' : name[0].toUpperCase(),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+              ),
+            )
+          : null,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// FAMILY
+// ---------------------------------------------------------------------------
+class FamilyScreen extends StatelessWidget {
+  const FamilyScreen({super.key});
+
+  Future<void> _createFamily(BuildContext context) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final col = FirebaseFirestore.instance.collection('families');
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final mine = await col.where('ownerId', isEqualTo: user.uid).limit(1).get();
+      if (mine.docs.isNotEmpty) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('You already have a family')),
+        );
+        return;
+      }
+      if (!context.mounted) return;
+
+      final ctrl = TextEditingController();
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Create Family'),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            decoration: const InputDecoration(hintText: 'Family name'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Create'),
+            ),
+          ],
+        ),
+      );
+      final name = ctrl.text.trim();
+      if (ok != true || name.isEmpty) return;
+
+      await col.doc(user.uid).set({
+        'name': name,
+        'ownerId': user.uid,
+        'ownerName': user.displayName ?? 'Owner',
+        'members': 1,
+        'memberIds': [user.uid],
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Error: $e')));
+    }
+  }
+
+  Future<void> _join(BuildContext context, String familyId) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await FirebaseFirestore.instance
+          .collection('families')
+          .doc(familyId)
+          .update({
+        'memberIds': FieldValue.arrayUnion([user.uid]),
+        'members': FieldValue.increment(1),
+      });
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Error: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    return _Page(
+      title: 'Family',
+      fab: FloatingActionButton.extended(
+        backgroundColor: _gold,
+        foregroundColor: _deepPurple,
+        onPressed: () => _createFamily(context),
+        icon: const Icon(Icons.add),
+        label: const Text('Create Family'),
+      ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance
+            .collection('families')
+            .orderBy('createdAt', descending: true)
+            .limit(50)
+            .snapshots(),
+        builder: (context, snap) => _list(
+          snap,
+          'No family yet. Create the first one!',
+          (d, i) {
+            final m = d.data();
+            final members = (m['members'] as num?)?.toInt() ?? 1;
+            final ids = List<String>.from((m['memberIds'] as List?) ?? const []);
+            final joined = ids.contains(uid);
+            return Container(
+              padding: const EdgeInsets.all(12),
+              decoration: _cardBox(
+                  const [Color(0xFF8E44FF), Color(0xFF3B1480)]),
+              child: Row(
+                children: [
+                  const CircleAvatar(
+                    radius: 26,
+                    backgroundColor: Color(0x33FFFFFF),
+                    child: Icon(Icons.groups_rounded,
+                        color: _goldLight, size: 28),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _s(m['name']),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 17,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Owner: ${_s(m['ownerName'])}  •  $members members',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white70, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  joined
+                      ? const Icon(Icons.check_circle_rounded,
+                          color: _goldLight)
+                      : FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _gold,
+                            foregroundColor: _deepPurple,
+                          ),
+                          onPressed: () => _join(context, d.id),
+                          child: const Text('Join'),
+                        ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// RANK
+// ---------------------------------------------------------------------------
+class RankScreen extends StatelessWidget {
+  const RankScreen({super.key});
+
+  static const List<Color> _medal = [
+    Color(0xFFFFD23F),
+    Color(0xFFCFD8DC),
+    Color(0xFFCD7F32),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return _Page(
+      title: 'Rank',
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance
+            .collection('users')
+            .orderBy(kRankField, descending: true)
+            .limit(50)
+            .snapshots(),
+        builder: (context, snap) => _list(
+          snap,
+          'No ranking yet.',
+          (d, i) {
+            final m = d.data();
+            final name = _userName(m);
+            final value = (m[kRankField] as num?)?.toInt() ?? 0;
+            final top = i < 3;
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: _cardBox(top
+                  ? const [Color(0xFF6A2BD0), Color(0xFF2A0E66)]
+                  : const [Color(0xFF3A1A80), Color(0xFF1E0B4A)]),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 36,
+                    child: top
+                        ? Icon(Icons.emoji_events_rounded,
+                            color: _medal[i], size: 30)
+                        : Text(
+                            '${i + 1}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 8),
+                  _Avatar(url: _userPhoto(m), name: name),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.monetization_on_rounded,
+                      color: _goldLight, size: 18),
+                  const SizedBox(width: 4),
+                  Text(
+                    '$value',
+                    style: const TextStyle(
+                      color: _goldLight,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CP
+// ---------------------------------------------------------------------------
+class CpScreen extends StatelessWidget {
+  const CpScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return _Page(
+      title: 'CP',
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance
+            .collection('cp')
+            .orderBy('createdAt', descending: true)
+            .limit(50)
+            .snapshots(),
+        builder: (context, snap) => _list(
+          snap,
+          'No CP yet.',
+          (d, i) {
+            final m = d.data();
+            final n1 = _s(m['user1Name']);
+            final n2 = _s(m['user2Name']);
+            return Container(
+              padding: const EdgeInsets.all(14),
+              decoration:
+                  _cardBox(const [Color(0xFFD81B60), Color(0xFF5A0A2A)]),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _Avatar(
+                            url: _s(m['user1Photo']),
+                            name: n1,
+                            radius: 28),
+                        const SizedBox(height: 6),
+                        Text(
+                          n1.isEmpty ? 'User' : n1,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.favorite_rounded,
+                      color: _goldLight, size: 34),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _Avatar(
+                            url: _s(m['user2Photo']),
+                            name: n2,
+                            radius: 28),
+                        const SizedBox(height: 6),
+                        Text(
+                          n2.isEmpty ? 'User' : n2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
