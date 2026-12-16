@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'daily_checkin_dialog.dart';
 import 'room.dart';
+import 'theme.dart';
 
 const List<Map<String, String>> _kCountries = [
   {'name': 'ALL', 'flag': '🌍'},
@@ -14,6 +15,7 @@ const List<Map<String, String>> _kCountries = [
   {'name': 'India', 'flag': '🇮🇳'},
   {'name': 'Bangladesh', 'flag': '🇧🇩'},
   {'name': 'Philippines', 'flag': '🇵🇭'},
+  {'name': 'Malaysia', 'flag': '🇲🇾'},
   {'name': 'Myanmar', 'flag': '🇲🇲'},
 ];
 
@@ -43,6 +45,26 @@ class HomeTab extends StatefulWidget {
 
 class _HomeTabState extends State<HomeTab> {
   String _country = 'ALL';
+  bool _mine = false;
+
+  Widget _topTab(String label, bool mine) {
+    final on = _mine == mine;
+    return GestureDetector(
+      onTap: () => setState(() => _mine = mine),
+      child: Padding(
+        padding: const EdgeInsets.only(left: 14),
+        child: AnimatedDefaultTextStyle(
+          duration: const Duration(milliseconds: 200),
+          style: TextStyle(
+            fontSize: on ? 19 : 15,
+            fontWeight: on ? FontWeight.w800 : FontWeight.w500,
+            color: on ? kGold : kLilac,
+          ),
+          child: Text(label),
+        ),
+      ),
+    );
+  }
 
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _roomsStream =
       FirebaseFirestore.instance
@@ -193,7 +215,7 @@ class _HomeTabState extends State<HomeTab> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF4A1A9A), Color(0xFF1E0B4A), Color(0xFF12062E)],
+            colors: [kRoyal, Color(0xFF420A7C), kDeep],
           ),
         ),
         child: SafeArea(
@@ -218,6 +240,8 @@ class _HomeTabState extends State<HomeTab> {
                         ),
                       ),
                     ),
+                    _topTab('Mine', true),
+                    _topTab('Hot', false),
                     const Spacer(),
                     Container(
                       decoration: const BoxDecoration(
@@ -317,7 +341,9 @@ class _HomeTabState extends State<HomeTab> {
         ),
       ];
     }
+    final myId = FirebaseAuth.instance.currentUser?.uid;
     final docs = snap.data!.docs.where((d) {
+      if (_mine && d.data()['hostId'] != myId) return false;
       if (_country == 'ALL') return true;
       return (d.data()['country'] ?? '') == _country;
     }).toList();
@@ -353,6 +379,7 @@ class _HomeTabState extends State<HomeTab> {
               final d = docs[i].data();
               final title = (d['title'] ?? '') as String;
               return _RoomCard(
+                roomId: docs[i].id,
                 title: title,
                 country: (d['country'] ?? '') as String,
                 imageUrl: (d['imageUrl'] ?? '') as String,
@@ -710,7 +737,10 @@ class _QuickCards extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: colors,
             ),
-            border: Border.all(color: const Color(0x66FFD23F)),
+            border: Border.all(color: kGold, width: 1.4),
+            boxShadow: const [
+              BoxShadow(color: Color(0x66F45AC7), blurRadius: 10)
+            ],
           ),
           child: Stack(
             children: [
@@ -757,6 +787,7 @@ class _QuickCards extends StatelessWidget {
 // ROOM KAARD
 // ---------------------------------------------------------------------------
 class _RoomCard extends StatelessWidget {
+  final String roomId;
   final String title;
   final String country;
   final String imageUrl;
@@ -764,6 +795,7 @@ class _RoomCard extends StatelessWidget {
   final VoidCallback onTap;
 
   const _RoomCard({
+    required this.roomId,
     required this.title,
     required this.country,
     required this.imageUrl,
@@ -791,7 +823,16 @@ class _RoomCard extends StatelessWidget {
     final g = _cardGradients[title.hashCode.abs() % _cardGradients.length];
     return GestureDetector(
       onTap: onTap,
-      child: ClipRRect(
+      child: Container(
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: kGold, width: 1.6),
+        ),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: const [BoxShadow(color: Color(0x77F45AC7), blurRadius: 10)],
+        ),
+        child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
         child: Stack(
           fit: StackFit.expand,
@@ -861,19 +902,30 @@ class _RoomCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${_flagOf(country)}  $country',
+                    '${_flagOf(country)}  ID: ${roomId.length > 6 ? roomId.substring(0, 6) : roomId}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                    decoration: BoxDecoration(
+                      gradient:
+                          const LinearGradient(colors: [kGold, kDarkGold]),
+                      borderRadius: BorderRadius.circular(14),
                     ),
+                    child: const Text('Join',
+                        style: TextStyle(
+                            color: kDeep, fontWeight: FontWeight.w800)),
                   ),
                 ],
               ),
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -932,7 +984,7 @@ class _Page extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF4A1A9A), Color(0xFF1E0B4A), Color(0xFF12062E)],
+            colors: [kRoyal, Color(0xFF420A7C), kDeep],
           ),
         ),
         child: body,
@@ -1224,7 +1276,18 @@ class RankScreen extends StatelessWidget {
                           ),
                   ),
                   const SizedBox(width: 8),
-                  _Avatar(url: _userPhoto(m), name: name),
+                  Container(
+                    padding: EdgeInsets.all(top ? 3 : 0),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: top ? _medal[i] : null,
+                      boxShadow: top
+                          ? [BoxShadow(color: _medal[i], blurRadius: 12)]
+                          : null,
+                    ),
+                    child: _Avatar(
+                        url: _userPhoto(m), name: name, radius: top ? 32 : 24),
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
