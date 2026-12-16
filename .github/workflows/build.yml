@@ -20,15 +20,7 @@ jobs:
         run: |
           flutter create app --org com.amir --project-name runaplay --platforms android
           cp src/pubspec.yaml app/pubspec.yaml
-          cp src/main.dart app/lib/main.dart
-          cp src/room.dart app/lib/room.dart
-          cp src/mic_seat_grid.dart app/lib/mic_seat_grid.dart
-          cp src/room_setting_page.dart app/lib/room_setting_page.dart
-          cp src/login_screen.dart app/lib/login_screen.dart
-          cp src/home_tab.dart app/lib/home_tab.dart
-          cp src/daily_checkin_dialog.dart app/lib/daily_checkin_dialog.dart
-          cp src/profile_screen.dart app/lib/profile_screen.dart
-          cp src/wallet_screen.dart app/lib/wallet_screen.dart
+          cp src/*.dart app/lib/
           rm -rf app/test
       - name: Signing key
         run: |
