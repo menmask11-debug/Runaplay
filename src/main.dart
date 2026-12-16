@@ -8,6 +8,7 @@ import 'home_tab.dart';
 import 'login_screen.dart';
 import 'profile_screen.dart';
 import 'room.dart';
+import 'theme.dart';
 
 const String kWebClientId =
     '1035634115889-4ros175ck6k059tvo7ula48poijjmmsh.apps.googleusercontent.com';
@@ -34,11 +35,7 @@ class RunaplayApp extends StatelessWidget {
     return MaterialApp(
       title: 'RunaPlay',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        colorSchemeSeed: const Color(0xFF8E44FF),
-        useMaterial3: true,
-      ),
+      theme: runaplayTheme(),
       home: StreamBuilder<User?>(
         stream: FirebaseAuth.instance.authStateChanges(),
         builder: (context, snap) {
@@ -125,15 +122,34 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: _tab == 0 ? const HomeTab() : const MeTab(),
+        child: IndexedStack(
+          index: _tab,
+          children: const [
+            HomeTab(),
+            Center(child: Text('Moments - coming soon')),
+            Center(child: Text('Chat - coming soon')),
+            MeTab(),
+          ],
+        ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.person), label: 'Me'),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(colors: [kDeep, kRoyal, kDeep]),
+          border: Border(top: BorderSide(color: kGold, width: 1.2)),
+          boxShadow: [BoxShadow(color: Color(0x88F45AC7), blurRadius: 14)],
+        ),
+        child: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (i) => setState(() => _tab = i),
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
+            NavigationDestination(
+                icon: Icon(Icons.auto_awesome), label: 'Moment'),
+            NavigationDestination(
+                icon: Icon(Icons.chat_bubble_rounded), label: 'Chat'),
+            NavigationDestination(icon: Icon(Icons.person), label: 'Me'),
+          ],
+        ),
       ),
     );
   }
