@@ -57,8 +57,8 @@ class _AccountLoginScreenState extends State<AccountLoginScreen> {
 
   Future<void> _login() async {
     final id = _id.text.trim();
+    // Khali ho to kuch nahi hoga, koi message nahi aayega.
     if (id.isEmpty || _pass.text.isEmpty) {
-      setState(() => _error = 'ID aur password dono likhein');
       return;
     }
     setState(() {
@@ -77,7 +77,11 @@ class _AccountLoginScreenState extends State<AccountLoginScreen> {
               ? 'Bohat koshishen ho gayin, thori der baad try karein'
               : e.code == 'operation-not-allowed'
                   ? 'Firebase mein Email/Password on nahi hai'
-                  : 'ID ya password ghalat hai';
+                  : e.code == 'user-not-found'
+                      ? 'Incorrect account'
+                      : e.code == 'wrong-password'
+                          ? 'Incorrect password'
+                          : 'Incorrect account or password';
     }
     if (mounted) setState(() => _busy = false);
   }
