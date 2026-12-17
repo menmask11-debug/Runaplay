@@ -30,6 +30,7 @@ class _AccountLoginScreenState extends State<AccountLoginScreen> {
   final _pass = TextEditingController();
   bool _hide = true;
   bool _busy = false;
+  bool _agreed = true;
   String? _error;
 
   @override
@@ -37,6 +38,21 @@ class _AccountLoginScreenState extends State<AccountLoginScreen> {
     _id.dispose();
     _pass.dispose();
     super.dispose();
+  }
+
+  void _help() {
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text("Can't Login?"),
+        content: const Text(
+            'Pehle Google se login karein, phir Setting mein "Set ID password" se apna password banayen.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c), child: const Text('OK')),
+        ],
+      ),
+    );
   }
 
   Future<void> _login() async {
@@ -109,19 +125,50 @@ class _AccountLoginScreenState extends State<AccountLoginScreen> {
               child: Text(_error!,
                   style: const TextStyle(color: Color(0xFFFF8A80))),
             ),
-          const SizedBox(height: 24),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: _help,
+              child: const Text("Can't Login?",
+                  style: TextStyle(color: kLilac)),
+            ),
+          ),
+          Row(
+            children: [
+              Checkbox(
+                value: _agreed,
+                onChanged: (v) => setState(() => _agreed = v ?? false),
+              ),
+              const Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    text: 'Login represents agreement to ',
+                    children: [
+                      TextSpan(
+                          text: 'Terms of Service',
+                          style: TextStyle(color: kGold)),
+                      TextSpan(text: ' & '),
+                      TextSpan(
+                          text: 'Privacy Policy',
+                          style: TextStyle(color: kGold)),
+                      TextSpan(text: ' & '),
+                      TextSpan(
+                          text: 'Child Safety Standards',
+                          style: TextStyle(color: kGold)),
+                    ],
+                  ),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
           FilledButton(
-            onPressed: _busy ? null : _login,
+            onPressed: _busy || !_agreed ? null : _login,
             style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(54)),
             child: Text(_busy ? 'Please wait...' : 'Login',
                 style: const TextStyle(fontSize: 18)),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Password nahi banaya? Pehle Google se login karein, phir Setting mein "Set ID password" dabayen.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: kLilac),
           ),
         ],
       ),
