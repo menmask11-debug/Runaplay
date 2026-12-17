@@ -16,11 +16,10 @@ const _svipNames = [
   'Solar Phoenix', 'Celestial Throne',
 ];
 
-// ہر لیول کا daily reward (index 0 = لیول 1)
-// صرف لیول 10 اسکرین شاٹ کے مطابق ہے، باقی اپنی مرضی سے بدل لیں۔
+// ہر لیول کا daily reward (index 0 = لیول 1) — ویڈیو کے مطابق
 const _vipDaily = <int>[
-  200000, 400000, 700000, 1000000, 2000000,
-  3500000, 5500000, 8500000, 13000000, 20200000,
+  1100000, 2100000, 3120000, 4120000, 6120000,
+  8080000, 10100000, 13130000, 16160000, 20200000,
 ];
 
 const _svipDaily = <int>[
@@ -42,7 +41,7 @@ const _vipPerks = <(IconData, String)>[
   (Icons.text_fields, 'Colored Username'),
   (Icons.badge, 'Profile Card Style'),
   (Icons.login, 'Entry'),
-  (Icons.crop_portrait, 'Room Frame'),
+  (Icons.chat_bubble_outline, 'Chat Bubble'),
 ];
 
 const _svipPerks = <(IconData, String)>[
@@ -91,7 +90,8 @@ class _VipCenterScreenState extends State<VipCenterScreen> {
   String get _name => widget.svip ? 'SVIP' : 'VIP';
   String get _untilField => widget.svip ? 'svipUntil' : 'vipUntil';
   String get _levelField => widget.svip ? 'svipLevel' : 'vipLevel';
-  int _price(int l) => (widget.svip ? kSvipBasePrice : kVipBasePrice) * l;
+  int _price(int l) =>
+      widget.svip ? kSvipBasePrice * l : kVipPrices[_lvl(l) - 1];
 
   String _fmt(DateTime t) =>
       '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}/${t.year}';
@@ -105,7 +105,7 @@ class _VipCenterScreenState extends State<VipCenterScreen> {
       context: context,
       builder: (c) => AlertDialog(
         title: Text('Buy $_name$sel'),
-        content: Text('$price coins for $kVipDays days. Continue?'),
+        content: Text('${_fmtNum(price)} coins for $kVipDays days. Continue?'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(c, false),
@@ -276,12 +276,12 @@ class _VipCenterScreenState extends State<VipCenterScreen> {
                   btn = 'You have a higher level';
                   onTap = null;
                 } else if (_sel == cur) {
-                  btn = 'Extend $kVipDays days  ·  $price coins';
+                  btn = 'Extend $kVipDays days  ·  ${_fmtNum(price)} coins';
                   onTap = () => _buy(_sel);
                 } else {
                   btn = widget.svip
-                      ? 'Get $_name$_sel  ·  $price coins'
-                      : 'Buy $_name$_sel  ·  $price coins';
+                      ? 'Get $_name$_sel  ·  ${_fmtNum(price)} coins'
+                      : 'Buy $_name$_sel  ·  ${_fmtNum(price)} coins';
                   onTap = () => _buy(_sel);
                 }
                 final canTap = onTap != null && !_busy;
@@ -395,7 +395,7 @@ class _VipCenterScreenState extends State<VipCenterScreen> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text('Your coins: $coins',
+                                Text('Your coins: ${_fmtNum(coins)}',
                                     style: const TextStyle(
                                         color: Colors.white70)),
                                 const SizedBox(height: 8),
