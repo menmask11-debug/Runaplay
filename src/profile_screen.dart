@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import 'account_login.dart';
+import 'vip_center.dart';
 import 'wallet_screen.dart';
 
 // ---------------------------------------------------------------------------
@@ -46,22 +47,28 @@ const Map<String, String> _kRegionFlags = {
 //   svipLevel (number 1-10)  + svipUntil (timestamp)
 // Admin ko dena ho to Firebase console mein ye fields daal do.
 // ---------------------------------------------------------------------------
-const int kVipBasePrice = 100000; // VIP N ki qeemat = N x yeh (coins)
+// VIP ki nayi qeematein (30 din), level 1 se 10 tak
+const List<int> kVipPrices = [
+  30000000, 60000000, 90000000, 120000000, 180000000,
+  240000000, 300000000, 390000000, 480000000, 600000000,
+];
+// purana (ab VIP ke liye istemal nahi hota; doosri files na toot'ein isliye rakha hai)
+const int kVipBasePrice = 100000;
 const int kSvipBasePrice = 500000; // SVIP N ki qeemat = N x yeh (coins)
 const int kVipDays = 30;
 
 // [dark, mid, accent] har level ke liye
 const List<List<int>> _vipPal = [
-  [0xFF1E3A5F, 0xFF3D6FA8, 0xFF8EC5FF], // 1
-  [0xFF1B4D3E, 0xFF2E8B6E, 0xFF7CF0C0], // 2
-  [0xFF3B2A6B, 0xFF6A4FD1, 0xFFC1A8FF], // 3
-  [0xFF4A1F5E, 0xFF9341B8, 0xFFE59BFF], // 4
-  [0xFF5A1A3C, 0xFFC02B7A, 0xFFFF9BCB], // 5
-  [0xFF5C2A12, 0xFFD2691E, 0xFFFFC27A], // 6
-  [0xFF4A3B00, 0xFFC9A227, 0xFFFFE27A], // 7
-  [0xFF2E1065, 0xFF7B2FF7, 0xFFFFD86B], // 8
-  [0xFF1A0B4A, 0xFF6A1B9A, 0xFFFFF0A8], // 9
-  [0xFF12062E, 0xFF8E44FF, 0xFFFFE9A0], // 10
+  [0xFF0F2347, 0xFF2F5DA8, 0xFFDCE9FF], // 1  neela / safed bheriya
+  [0xFF0B2A4A, 0xFF2A7FC9, 0xFF7FD3FF], // 2  neela / barfeela
+  [0xFF3A2218, 0xFF9C5A33, 0xFFE8A06A], // 3  copper / bronze
+  [0xFF0B3B2E, 0xFF1E8F66, 0xFF6BF2B5], // 4  sabz
+  [0xFF4A2308, 0xFFD2691E, 0xFFFFB066], // 5  narangi / tiger
+  [0xFF4A0F1A, 0xFFC02B3A, 0xFFFF7A85], // 6  surkh
+  [0xFF4A3510, 0xFFC9A227, 0xFFFFE08A], // 7  sunehri / haathi
+  [0xFF2E1065, 0xFF7B2FF7, 0xFFCDB0FF], // 8  jaamni
+  [0xFF4A0B2E, 0xFFD81B8A, 0xFFFF9BD0], // 9  gulabi
+  [0xFF0B1230, 0xFF2A4C9C, 0xFFFFE08A], // 10 gehra neela / sunehri
 ];
 
 const List<List<int>> _svipPal = [
@@ -87,7 +94,7 @@ class VipTier {
   Color get mid => Color(_p[1]);
   Color get accent => Color(_p[2]);
   String get label => svip ? 'SVIP$level' : 'VIP$level';
-  int get price => (svip ? kSvipBasePrice : kVipBasePrice) * level;
+  int get price => svip ? kSvipBasePrice * level : kVipPrices[level - 1];
 }
 
 int _clampLevel(int l) => l < 1 ? 1 : (l > 10 ? 10 : l);
@@ -368,7 +375,7 @@ class ProfileScreen extends StatelessWidget {
                     'VIP Center',
                     const [Color(0xFF725116), Color(0xFFE9B863)],
                     () => _open(context, 'VIP Center',
-                        page: const VipScreen(svip: false)),
+                        page: const VipCenterScreen(svip: false)),
                     active: _on(vipUntil),
                   ),
                 ),
@@ -379,7 +386,7 @@ class ProfileScreen extends StatelessWidget {
                     'SVIP Center',
                     const [Color(0xFF8B1A1A), Color(0xFFE53935)],
                     () => _open(context, 'SVIP Center',
-                        page: const VipScreen(svip: true)),
+                        page: const VipCenterScreen(svip: true)),
                     active: _on(svipUntil),
                   ),
                 ),
@@ -880,326 +887,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 }
 
-// ---------------------------------------------------------------------------
-// VIP / SVIP CENTER SCREEN
-// ---------------------------------------------------------------------------
-class VipScreen extends StatefulWidget {
-  final bool svip;
-  const VipScreen({super.key, required this.svip});
-
-  @override
-  State<VipScreen> createState() => _VipScreenState();
-}
-
-class _VipScreenState extends State<VipScreen> {
-  bool _busy = false;
-  bool _init = false;
-  int _sel = 1;
-
-  String get _name => widget.svip ? 'SVIP' : 'VIP';
-  String get _untilField => widget.svip ? 'svipUntil' : 'vipUntil';
-  String get _levelField => widget.svip ? 'svipLevel' : 'vipLevel';
-  int _price(int l) => (widget.svip ? kSvipBasePrice : kVipBasePrice) * l;
-
-  String _fmt(DateTime t) =>
-      '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}/${t.year}';
-
-  Future<void> _buy(int sel) async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    final price = _price(sel);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text('Buy $_name$sel'),
-        content: Text('$price coins for $kVipDays days. Continue?'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () => Navigator.pop(c, true),
-              child: const Text('Buy')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-
-    setState(() => _busy = true);
-    final ref = FirebaseFirestore.instance.collection('users').doc(uid);
-    try {
-      await FirebaseFirestore.instance.runTransaction((tx) async {
-        final snap = await tx.get(ref);
-        final data = snap.data() ?? {};
-        final coins = ((data['coins'] ?? 0) as num).toInt();
-        if (coins < price) throw Exception('Not enough coins');
-
-        final now = DateTime.now();
-        final old = data[_untilField];
-        final oldActive = old is Timestamp && old.toDate().isAfter(now);
-        final storedLevel = ((data[_levelField] ?? 0) as num).toInt();
-        final curLevel = oldActive ? _clampLevel(storedLevel) : 0;
-        if (sel < curLevel) throw Exception('Higher level active');
-
-        var base = now;
-        if (sel == curLevel && oldActive) base = old.toDate();
-        final until = base.add(const Duration(days: kVipDays));
-
-        tx.update(ref, {
-          'coins': FieldValue.increment(-price),
-          _untilField: Timestamp.fromDate(until),
-          _levelField: sel,
-        });
-        tx.set(ref.collection('coin_records').doc(), {
-          'amount': -price,
-          'note': '$_name$sel $kVipDays days',
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$_name$sel activated!')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        final s = e.toString();
-        final msg = s.contains('Not enough coins')
-            ? 'Not enough coins'
-            : s.contains('Higher level active')
-                ? 'You already have a higher level'
-                : 'Purchase failed. Try again.';
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(msg)));
-      }
-    }
-    if (mounted) setState(() => _busy = false);
-  }
-
-  Widget _preview(VipTier tier) {
-    final user = FirebaseAuth.instance.currentUser;
-    final photo = user?.photoURL ?? '';
-    final nm = user?.displayName ?? 'User';
-    final avatar = SizedBox(
-      width: 72,
-      height: 72,
-      child: CircleAvatar(
-        radius: 36,
-        backgroundColor: const Color(0xFF8A5A0C),
-        backgroundImage: photo.isNotEmpty ? NetworkImage(photo) : null,
-        child: photo.isNotEmpty
-            ? null
-            : Text(nm.isNotEmpty ? nm[0].toUpperCase() : '?',
-                style: const TextStyle(fontSize: 32, color: Colors.white)),
-      ),
-    );
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [tier.dark, tier.mid],
-        ),
-        border: Border.all(color: tier.accent.withOpacity(0.7), width: 1.5),
-      ),
-      child: Column(children: [
-        TierBanner(tier: tier),
-        const SizedBox(height: 12),
-        Row(children: [
-          VipFrame(size: 72, tier: tier, child: avatar),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(nm,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white)),
-          ),
-        ]),
-      ]),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-
-    return Scaffold(
-      backgroundColor: const Color(0xFF2E1F06),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        foregroundColor: Colors.white,
-        title: Text('$_name Center',
-            style: const TextStyle(fontWeight: FontWeight.w700)),
-      ),
-      body: uid == null
-          ? const Center(
-              child: Text('Please login',
-                  style: TextStyle(color: Colors.white70)))
-          : StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance
-                  .collection('users')
-                  .doc(uid)
-                  .snapshots(),
-              builder: (context, snap) {
-                final d = snap.data?.data() ?? {};
-                final coins = ((d['coins'] ?? 0) as num).toInt();
-                final v = d[_untilField];
-                final until = v is Timestamp ? v.toDate() : null;
-                final active = until != null && until.isAfter(DateTime.now());
-                final stored = ((d[_levelField] ?? 0) as num).toInt();
-                final cur = active ? _clampLevel(stored) : 0;
-
-                if (!_init) {
-                  _sel = cur > 0 ? cur : 1;
-                  _init = true;
-                }
-
-                final tier = VipTier(_sel, widget.svip);
-                final price = _price(_sel);
-
-                String btn;
-                VoidCallback? onTap;
-                if (_sel < cur) {
-                  btn = 'You have a higher level';
-                  onTap = null;
-                } else if (_sel == cur) {
-                  btn = 'Extend $kVipDays days  ·  $price coins';
-                  onTap = () => _buy(_sel);
-                } else {
-                  btn = 'Buy $_name$_sel  ·  $price coins';
-                  onTap = () => _buy(_sel);
-                }
-
-                return ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                  children: [
-                    Text(
-                      active
-                          ? 'Your level: $_name$cur  ·  until ${_fmt(until)}'
-                          : 'Not active',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          color: Colors.white70, fontSize: 15),
-                    ),
-                    const SizedBox(height: 12),
-                    _preview(tier),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      height: 48,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: 10,
-                        separatorBuilder: (_, __) => const SizedBox(width: 8),
-                        itemBuilder: (context, i) {
-                          final lv = i + 1;
-                          final t = VipTier(lv, widget.svip);
-                          final sel = lv == _sel;
-                          return GestureDetector(
-                            onTap: () => setState(() => _sel = lv),
-                            child: Container(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 16),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(22),
-                                gradient: sel
-                                    ? LinearGradient(
-                                        colors: [t.accent, t.mid])
-                                    : null,
-                                color: sel ? null : const Color(0x33FFFFFF),
-                                border: lv == cur
-                                    ? Border.all(color: t.accent, width: 2)
-                                    : null,
-                              ),
-                              child: Text(
-                                '$_name$lv',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: sel ? Colors.white : Colors.white70,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(18),
-                        color: const Color(0x22FFFFFF),
-                        border: Border.all(color: const Color(0x55FFD23F)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('$_name$_sel benefits',
-                              style: const TextStyle(
-                                  color: Color(0xFFFFE27A),
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 10),
-                          for (final b in [
-                            '${tier.label} badge and banner on your profile',
-                            'Level $_sel avatar frame',
-                            'Level $_sel profile card',
-                          ])
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(children: [
-                                const Icon(Icons.check_circle,
-                                    size: 18, color: Color(0xFF5CE08A)),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(b,
-                                      style: const TextStyle(
-                                          color: Colors.white)),
-                                ),
-                              ]),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text('Your coins: $coins',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.white70)),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      height: 52,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFFFB82E),
-                          foregroundColor: const Color(0xFF664710),
-                        ),
-                        onPressed: _busy ? null : onTap,
-                        child: _busy
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2))
-                            : Text(btn,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 16)),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-    );
-  }
+// Purani VipScreen hata di gayi. Agar koi doosri file ab bhi VipScreen use
+// karti hai to ye alias usay nayi VipCenterScreen par bhej deta hai.
+class VipScreen extends VipCenterScreen {
+  const VipScreen({super.key, required super.svip});
 }
 
 /// Recharge Agency (coin seller portal): seller apne stock se kisi user ki
