@@ -10,7 +10,7 @@ import 'room.dart';
 import 'theme.dart';
 
 const List<Map<String, String>> _kCountries = [
-  {'name': 'ALL', 'flag': 'All'},
+  {'name': '🌍', 'flag': 'All'},
   {'name': 'Pakistan', 'flag': '🇵🇰'},
   {'name': 'India', 'flag': '🇮🇳'},
   {'name': 'Bangladesh', 'flag': '🇧🇩'},
