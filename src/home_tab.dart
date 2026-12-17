@@ -588,3 +588,781 @@ class _BannerSliderState extends State<_BannerSlider> {
               boxShadow: [
                 BoxShadow(
                   color: const Color(0xFFEDC47D).withOpacity(0.55),
+                  blurRadius: 14,
+                  spreadRadius: 1,
+                ),
+                BoxShadow(
+                  color: const Color(0xFFFFB82E).withOpacity(0.25),
+                  blurRadius: 22,
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(19),
+              child: SizedBox.expand(
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: b.colors,
+                    ),
+                  ),
+                  child: b.imageUrl.isNotEmpty
+                      ? Image.network(
+                          b.imageUrl,
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          errorBuilder: (_, __, ___) => const SizedBox(),
+                        )
+                      : Stack(
+                          children: [
+                            Positioned(
+                              right: -10,
+                              bottom: -20,
+                              child: Icon(b.icon,
+                                  size: 150, color: const Color(0x33FFFFFF)),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    b.title,
+                                    style: const TextStyle(
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFFFFE27A),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    b.subtitle,
+                                    style: const TextStyle(
+                                        fontSize: 15, color: Colors.white),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ),
+          ),
+          // کونوں کے ستارے
+          const Positioned(
+              top: -6,
+              left: -4,
+              child: Icon(Icons.auto_awesome,
+                  size: 20, color: Color(0xFFFFE27A))),
+          const Positioned(
+              top: -6,
+              right: -4,
+              child: Icon(Icons.auto_awesome,
+                  size: 20, color: Color(0xFFFFE27A))),
+          const Positioned(
+              bottom: -6,
+              left: -4,
+              child: Icon(Icons.star_rounded,
+                  size: 18, color: Color(0xFFFFB82E))),
+          const Positioned(
+              bottom: -6,
+              right: -4,
+              child: Icon(Icons.star_rounded,
+                  size: 18, color: Color(0xFFFFB82E))),
+          // اوپر بیچ میں ہیرا
+          const Positioned(
+            top: -9,
+            left: 0,
+            right: 0,
+            child: Center(
+                child: Icon(Icons.diamond_rounded,
+                    size: 20, color: Color(0xFFFFD23F))),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CP / FAMILY / RANK kaarad (تصویر والے)
+// ---------------------------------------------------------------------------
+class _QuickCards extends StatelessWidget {
+  const _QuickCards();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      child: Row(
+        children: [
+          _card(context, 'CP', 'cp.png'),
+          const SizedBox(width: 10),
+          _card(context, 'Family', 'family.png'),
+          const SizedBox(width: 10),
+          _card(context, 'Rank', 'rank.png'),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(BuildContext context, String label, String asset) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          final Widget page = label == 'CP'
+              ? CpScreen()
+              : label == 'Family'
+                  ? FamilyScreen()
+                  : RankScreen();
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => page),
+          );
+        },
+        child: AspectRatio(
+          aspectRatio: 1.08,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: kGold, width: 1.4),
+              boxShadow: const [
+                BoxShadow(color: Color(0x66E9B965), blurRadius: 10)
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14.5),
+              child: Image.asset(
+                asset,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.high,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ROOM KAARD
+// ---------------------------------------------------------------------------
+class _RoomCard extends StatelessWidget {
+  final String roomId;
+  final String title;
+  final String country;
+  final String imageUrl;
+  final int listeners;
+  final VoidCallback onTap;
+
+  const _RoomCard({
+    required this.roomId,
+    required this.title,
+    required this.country,
+    required this.imageUrl,
+    required this.listeners,
+    required this.onTap,
+  });
+
+  Widget _fallback(List<Color> g) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: g,
+        ),
+      ),
+      child: const Center(
+        child: Icon(Icons.mic_rounded, size: 56, color: Color(0x55FFFFFF)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = _cardGradients[title.hashCode.abs() % _cardGradients.length];
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: kGold, width: 1.6),
+        ),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: const [BoxShadow(color: Color(0x77E9B965), blurRadius: 10)],
+        ),
+        child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            imageUrl.isEmpty
+                ? _fallback(g)
+                : Image.network(
+                    imageUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _fallback(g),
+                  ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x00000000), Color(0xCC000000)],
+                  stops: [0.5, 1.0],
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0x66000000),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.local_fire_department_rounded,
+                        size: 15, color: Color(0xFFFF8A3D)),
+                    const SizedBox(width: 3),
+                    Text(
+                      '$listeners',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 10,
+              right: 10,
+              bottom: 10,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${_flagOf(country)}  ID: ${roomId.length > 6 ? roomId.substring(0, 6) : roomId}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                    decoration: BoxDecoration(
+                      gradient:
+                          const LinearGradient(colors: [kGold, kDarkGold]),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Text('Join',
+                        style: TextStyle(
+                            color: kDeep, fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CP / FAMILY / RANK اسکرینیں (پہلے quick_screens.dart میں تھیں)
+// ---------------------------------------------------------------------------
+// رینک 'users' کلیکشن کے اس فیلڈ کے حساب سے بنے گا۔
+// اپنی ایپ میں جو فیلڈ استعمال ہوتا ہے (مثلاً coins, totalGifts) وہ یہاں لکھ دیں۔
+const String kRankField = 'coins';
+
+const Color _gold = Color(0xFFFFB82E);
+const Color _goldLight = Color(0xFFFFE27A);
+const Color _deepPurple = Color(0xFF664710);
+
+String _s(dynamic v) => (v ?? '').toString().trim();
+
+String _userName(Map<String, dynamic> m) {
+  final n = _s(m['name']).isNotEmpty ? _s(m['name']) : _s(m['displayName']);
+  return n.isEmpty ? 'User' : n;
+}
+
+String _userPhoto(Map<String, dynamic> m) =>
+    _s(m['photoUrl']).isNotEmpty ? _s(m['photoUrl']) : _s(m['photoURL']);
+
+// ---------------------------------------------------------------------------
+// مشترکہ ڈھانچہ
+// ---------------------------------------------------------------------------
+class _Page extends StatelessWidget {
+  final String title;
+  final Widget body;
+  final Widget? fab;
+
+  const _Page({required this.title, required this.body, this.fab});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF2E1F06),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF7B5615),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            color: _goldLight,
+          ),
+        ),
+      ),
+      floatingActionButton: fab,
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [kRoyal, Color(0xFF5E400D), kDeep],
+          ),
+        ),
+        child: body,
+      ),
+    );
+  }
+}
+
+Widget _list(
+  AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snap,
+  String emptyText,
+  Widget Function(QueryDocumentSnapshot<Map<String, dynamic>> d, int i) item,
+) {
+  if (snap.hasError) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text('Error: ${snap.error}',
+            style: const TextStyle(color: Colors.white70)),
+      ),
+    );
+  }
+  if (!snap.hasData) {
+    return const Center(child: CircularProgressIndicator());
+  }
+  final docs = snap.data!.docs;
+  if (docs.isEmpty) {
+    return Center(
+      child: Text(emptyText, style: const TextStyle(color: Colors.white70)),
+    );
+  }
+  return ListView.separated(
+    padding: const EdgeInsets.fromLTRB(14, 14, 14, 100),
+    itemCount: docs.length,
+    separatorBuilder: (_, __) => const SizedBox(height: 10),
+    itemBuilder: (context, i) => item(docs[i], i),
+  );
+}
+
+BoxDecoration _cardBox(List<Color> colors) => BoxDecoration(
+      borderRadius: BorderRadius.circular(16),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: colors,
+      ),
+      border: Border.all(color: const Color(0x66FFD23F)),
+    );
+
+class _Avatar extends StatelessWidget {
+  final String url;
+  final String name;
+  final double radius;
+
+  const _Avatar({required this.url, required this.name, this.radius = 24});
+
+  @override
+  Widget build(BuildContext context) {
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: const Color(0x44FFFFFF),
+      backgroundImage: url.isEmpty ? null : NetworkImage(url),
+      child: url.isEmpty
+          ? Text(
+              name.isEmpty ? '?' : name[0].toUpperCase(),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+              ),
+            )
+          : null,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// FAMILY
+// ---------------------------------------------------------------------------
+class FamilyScreen extends StatelessWidget {
+  const FamilyScreen({super.key});
+
+  Future<void> _createFamily(BuildContext context) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final col = FirebaseFirestore.instance.collection('families');
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final mine = await col.where('ownerId', isEqualTo: user.uid).limit(1).get();
+      if (mine.docs.isNotEmpty) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('You already have a family')),
+        );
+        return;
+      }
+      if (!context.mounted) return;
+
+      final ctrl = TextEditingController();
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Create Family'),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            decoration: const InputDecoration(hintText: 'Family name'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Create'),
+            ),
+          ],
+        ),
+      );
+      final name = ctrl.text.trim();
+      if (ok != true || name.isEmpty) return;
+
+      await col.doc(user.uid).set({
+        'name': name,
+        'ownerId': user.uid,
+        'ownerName': user.displayName ?? 'Owner',
+        'members': 1,
+        'memberIds': [user.uid],
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Error: $e')));
+    }
+  }
+
+  Future<void> _join(BuildContext context, String familyId) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await FirebaseFirestore.instance
+          .collection('families')
+          .doc(familyId)
+          .update({
+        'memberIds': FieldValue.arrayUnion([user.uid]),
+        'members': FieldValue.increment(1),
+      });
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Error: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    return _Page(
+      title: 'Family',
+      fab: FloatingActionButton.extended(
+        backgroundColor: _gold,
+        foregroundColor: _deepPurple,
+        onPressed: () => _createFamily(context),
+        icon: const Icon(Icons.add),
+        label: const Text('Create Family'),
+      ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance
+            .collection('families')
+            .orderBy('createdAt', descending: true)
+            .limit(50)
+            .snapshots(),
+        builder: (context, snap) => _list(
+          snap,
+          'No family yet. Create the first one!',
+          (d, i) {
+            final m = d.data();
+            final members = (m['members'] as num?)?.toInt() ?? 1;
+            final ids = List<String>.from((m['memberIds'] as List?) ?? const []);
+            final joined = ids.contains(uid);
+            return Container(
+              padding: const EdgeInsets.all(12),
+              decoration: _cardBox(
+                  const [Color(0xFFE09A23), Color(0xFF664710)]),
+              child: Row(
+                children: [
+                  const CircleAvatar(
+                    radius: 26,
+                    backgroundColor: Color(0x33FFFFFF),
+                    child: Icon(Icons.groups_rounded,
+                        color: _goldLight, size: 28),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _s(m['name']),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 17,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Owner: ${_s(m['ownerName'])}  •  $members members',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white70, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  joined
+                      ? const Icon(Icons.check_circle_rounded,
+                          color: _goldLight)
+                      : FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _gold,
+                            foregroundColor: _deepPurple,
+                          ),
+                          onPressed: () => _join(context, d.id),
+                          child: const Text('Join'),
+                        ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// RANK
+// ---------------------------------------------------------------------------
+class RankScreen extends StatelessWidget {
+  const RankScreen({super.key});
+
+  static const List<Color> _medal = [
+    Color(0xFFFFD23F),
+    Color(0xFFCFD8DC),
+    Color(0xFFCD7F32),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return _Page(
+      title: 'Rank',
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance
+            .collection('users')
+            .orderBy(kRankField, descending: true)
+            .limit(50)
+            .snapshots(),
+        builder: (context, snap) => _list(
+          snap,
+          'No ranking yet.',
+          (d, i) {
+            final m = d.data();
+            final name = _userName(m);
+            final value = (m[kRankField] as num?)?.toInt() ?? 0;
+            final top = i < 3;
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: _cardBox(top
+                  ? const [Color(0xFFA67622), Color(0xFF66460F)]
+                  : const [Color(0xFF664815), Color(0xFF4A330B)]),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 36,
+                    child: top
+                        ? Icon(Icons.emoji_events_rounded,
+                            color: _medal[i], size: 30)
+                        : Text(
+                            '${i + 1}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: EdgeInsets.all(top ? 3 : 0),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: top ? _medal[i] : null,
+                      boxShadow: top
+                          ? [BoxShadow(color: _medal[i], blurRadius: 12)]
+                          : null,
+                    ),
+                    child: _Avatar(
+                        url: _userPhoto(m), name: name, radius: top ? 32 : 24),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.monetization_on_rounded,
+                      color: _goldLight, size: 18),
+                  const SizedBox(width: 4),
+                  Text(
+                    '$value',
+                    style: const TextStyle(
+                      color: _goldLight,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CP
+// ---------------------------------------------------------------------------
+class CpScreen extends StatelessWidget {
+  const CpScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return _Page(
+      title: 'CP',
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance
+            .collection('cp')
+            .orderBy('createdAt', descending: true)
+            .limit(50)
+            .snapshots(),
+        builder: (context, snap) => _list(
+          snap,
+          'No CP yet.',
+          (d, i) {
+            final m = d.data();
+            final n1 = _s(m['user1Name']);
+            final n2 = _s(m['user2Name']);
+            return Container(
+              padding: const EdgeInsets.all(14),
+              decoration:
+                  _cardBox(const [Color(0xFFD81B60), Color(0xFF5A0A2A)]),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _Avatar(
+                            url: _s(m['user1Photo']),
+                            name: n1,
+                            radius: 28),
+                        const SizedBox(height: 6),
+                        Text(
+                          n1.isEmpty ? 'User' : n1,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.favorite_rounded,
+                      color: _goldLight, size: 34),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _Avatar(
+                            url: _s(m['user2Photo']),
+                            name: n2,
+                            radius: 28),
+                        const SizedBox(height: 6),
+                        Text(
+                          n2.isEmpty ? 'User' : n2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
