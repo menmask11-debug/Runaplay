@@ -9,6 +9,8 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import 'account_login.dart';
+import 'bag_screen.dart';
+import 'store_screen.dart';
 import 'user_profile_view.dart';
 import 'vip_center.dart';
 import 'wallet_screen.dart';
@@ -400,8 +402,9 @@ class ProfileScreen extends StatelessWidget {
                 _tile(Icons.account_balance_wallet, 'Wallet',
                     () => _open(context, 'Wallet', page: const WalletScreen())),
                 _tile(Icons.storefront, 'Store',
-                    () => _open(context, 'Store')),
-                _tile(Icons.backpack, 'Bag', () => _open(context, 'Bag')),
+                    () => _open(context, 'Store', page: const StoreScreen())),
+                _tile(Icons.backpack, 'Bag',
+                    () => _open(context, 'Bag', page: const BagScreen())),
                 _tile(Icons.card_giftcard, 'Reward',
                     () => _open(context, 'Reward')),
               ],
