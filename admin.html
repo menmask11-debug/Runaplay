@@ -199,7 +199,7 @@ onAuthStateChanged(auth, async user => {
 
 /* ---------- tabs ---------- */
 const tabs = () => [["dash", "Dashboard"], ["users", "Users"], ["rooms", "Rooms"],
-  ...(isOwner() ? [["coins", "Coins"], ["vip", "VIP / SVIP"], ["setid", "Set ID"], ["banners", "Banners"], ["frames", "Frames"], ["sendframe", "Send Frame"], ["managers", "Managers"]] : [])];
+  ...(isOwner() ? [["coins", "Coins / Diamonds"], ["vip", "VIP / SVIP"], ["setid", "Set ID"], ["banners", "Banners"], ["frames", "Frames"], ["sendframe", "Send Frame"], ["managers", "Managers"]] : [])];
 function renderNav() {
   $("#nav").innerHTML = tabs().map(([k, l]) => `<button data-tab="${k}" class="${k === cur ? "on" : ""}">${l}</button>`).join("");
 }
@@ -322,24 +322,32 @@ async function vRooms() {
   };
 }
 
-/* ---------- coins (owner): wallet / coin seller portal ---------- */
+/* ---------- coins & diamonds (owner): add / remove ---------- */
 /*
-  Wallet target:
-    users/{uid}.coins += amount
-    users/{uid}/coin_records/{auto}  { amount, note, createdAt }
-  Coin seller portal target:
-    users/{uid}.sellerCoins += amount , users/{uid}.isCoinSeller = true
-    users/{uid}/seller_records/{auto} { amount, note, createdAt }
+  Wallet coins:      users/{uid}.coins        (+ users/{uid}/coin_records)
+  Wallet diamonds:   users/{uid}.diamonds     (+ users/{uid}/diamond_records, best effort)
+  Coin seller portal: users/{uid}.sellerCoins (+ users/{uid}/seller_records)
+  Remove: balance se zyada nahi kat'ta (error aata hai).
 */
 async function vCoins() {
   if (!isOwner()) { view.innerHTML = '<p class="err">Owner only.</p>'; return; }
   view.innerHTML = `<div class="card">
-    <b style="font-size:18px">Create coins</b>
-    <div class="muted">Put coins in a user's wallet or in a coin seller's portal.</div>
-    <label>Send to</label>
+    <b style="font-size:18px">Coins &amp; diamonds</b>
+    <div class="muted">Add or remove coins / diamonds. Seller portal supports coins only.</div>
+    <label>Action</label>
+    <select id="c_act">
+      <option value="add">Add</option>
+      <option value="remove">Remove</option>
+    </select>
+    <label>Where</label>
     <select id="c_target">
       <option value="wallet">User wallet</option>
       <option value="seller">Coin seller portal</option>
+    </select>
+    <label>What</label>
+    <select id="c_cur">
+      <option value="coins">Coins</option>
+      <option value="diamonds">Diamonds</option>
     </select>
     <label>User ID</label>
     <div class="bar" style="margin:0">
@@ -347,16 +355,26 @@ async function vCoins() {
       <button class="ghost" id="c_check" type="button">Check</button>
     </div>
     <div id="c_info" class="muted" style="margin-top:8px"></div>
-    <label>Amount (negative number removes coins)</label>
+    <label>Amount (whole number, bigger than 0)</label>
     <input id="c_amt" type="number" inputmode="numeric" placeholder="e.g. 100000">
     <label>Note (optional)</label>
-    <input id="c_note" maxlength="60" placeholder="e.g. Seller stock / Gift">
+    <input id="c_note" maxlength="60" placeholder="e.g. Seller stock / Gift / Refund">
     <div id="c_msg" class="muted" style="margin-top:10px"></div>
-    <button class="full" id="c_go" type="button">Add coins</button>
+    <button class="full" id="c_go" type="button">Apply</button>
   </div>`;
 
   const msg = $("#c_msg"), info = $("#c_info");
   const setMsg = (t, cls) => { msg.className = cls || "muted"; msg.textContent = t; };
+
+  // seller portal mein sirf coins hote hain
+  $("#c_target").onchange = () => {
+    const seller = $("#c_target").value === "seller";
+    if (seller) $("#c_cur").value = "coins";
+    $("#c_cur").disabled = seller;
+  };
+  $("#c_act").onchange = () => {
+    $("#c_go").className = "full" + ($("#c_act").value === "remove" ? " danger" : "");
+  };
 
   const loadUser = async () => {
     const raw = $("#c_uid").value.trim();
@@ -365,7 +383,7 @@ async function vCoins() {
     const u = await findUser(raw);
     if (!u) { info.className = "err"; info.textContent = "User not found."; return null; }
     const d = u.data;
-    info.textContent = `${d.name || u.uid} (ID ${d.displayId ?? "-"}) · Wallet: 🪙 ${d.coins ?? 0} · Seller: 🪙 ${d.sellerCoins ?? 0}${d.isCoinSeller ? " (coin seller)" : ""}`;
+    info.textContent = `${d.name || u.uid} (ID ${d.displayId ?? "-"}) · Wallet: 🪙 ${d.coins ?? 0} · 💎 ${d.diamonds ?? 0} · Seller: 🪙 ${d.sellerCoins ?? 0}${d.isCoinSeller ? " (coin seller)" : ""}`;
     return u;
   };
 
@@ -375,37 +393,55 @@ async function vCoins() {
 
   $("#c_go").onclick = async () => {
     setMsg("");
+    const act = $("#c_act").value;
     const target = $("#c_target").value;
-    const amount = Number($("#c_amt").value);
+    const cur = target === "seller" ? "coins" : $("#c_cur").value;
+    const raw = Number($("#c_amt").value);
     const note = $("#c_note").value.trim();
-    if (!Number.isInteger(amount) || amount === 0) { setMsg("Enter a whole number (not 0).", "err"); return; }
-    if (Math.abs(amount) > 1000000000000) { setMsg("Amount is too large.", "err"); return; }
+    if (!Number.isInteger(raw) || raw <= 0) { setMsg("Enter a whole number bigger than 0.", "err"); return; }
+    if (raw > 1000000000000) { setMsg("Amount is too large.", "err"); return; }
+    const amount = act === "remove" ? -raw : raw;
+    const field = target === "seller" ? "sellerCoins" : (cur === "diamonds" ? "diamonds" : "coins");
+    const recCol = target === "seller" ? "seller_records" : "coin_records";
+    const what = cur === "diamonds" ? "diamonds" : "coins";
+    const where = target === "wallet" ? "wallet" : "coin seller portal";
     $("#c_go").disabled = true;
     try {
       const u = await loadUser();
       if (!u) { setMsg("Enter a valid user ID.", "err"); return; }
-      const label = target === "wallet" ? "wallet" : "coin seller portal";
-      if (!confirm(`${amount > 0 ? "Add" : "Remove"} ${Math.abs(amount)} coins ${amount > 0 ? "to" : "from"} ${u.data.name || u.uid}'s ${label}?`)) {
+      if (!confirm(`${act === "remove" ? "Remove" : "Add"} ${raw} ${what} ${act === "remove" ? "from" : "to"} ${u.data.name || u.uid}'s ${where}?`)) {
         return;
       }
       const userRef = doc(db, "users", u.uid);
-      const batch = writeBatch(db);
-      if (target === "wallet") {
-        batch.set(userRef, { coins: increment(amount) }, { merge: true });
-        batch.set(doc(collection(db, "users", u.uid, "coin_records")), {
-          amount, note: note || "Added by admin", createdAt: serverTimestamp()
-        });
-      } else {
-        batch.set(userRef, { sellerCoins: increment(amount), isCoinSeller: true }, { merge: true });
-        batch.set(doc(collection(db, "users", u.uid, "seller_records")), {
-          amount, note: note || "Added by admin", createdAt: serverTimestamp()
-        });
+      await runTransaction(db, async tx => {
+        const snap = await tx.get(userRef);
+        const bal = Number((snap.data() || {})[field]) || 0;
+        if (amount < 0 && bal < raw) {
+          throw new Error(`Not enough ${what}: the user has only ${bal}.`);
+        }
+        const upd = { [field]: increment(amount) };
+        if (target === "seller" && amount > 0) upd.isCoinSeller = true;
+        tx.set(userRef, upd, { merge: true });
+        if (cur !== "diamonds") {
+          tx.set(doc(collection(db, "users", u.uid, recCol)), {
+            amount, note: note || (amount > 0 ? "Added by admin" : "Removed by admin"),
+            createdAt: serverTimestamp()
+          });
+        }
+      });
+      if (cur === "diamonds") {
+        // diamonds ka record sirf log hai; fail ho to koi masla nahi
+        try {
+          await addDoc(collection(db, "users", u.uid, "diamond_records"), {
+            amount, note: note || (amount > 0 ? "Added by admin" : "Removed by admin"),
+            by: me.uid, createdAt: serverTimestamp()
+          });
+        } catch (_) { /* ignore */ }
       }
-      await batch.commit();
       await loadUser();
       $("#c_amt").value = "";
       $("#c_note").value = "";
-      setMsg("Done: " + (amount > 0 ? "+" : "") + amount + " coins (" + label + ").", "ok");
+      setMsg("Done: " + (amount > 0 ? "+" : "") + amount + " " + what + " (" + where + ").", "ok");
     } catch (er) {
       setMsg(er.code ? er.code + " " + er.message : er.message, "err");
     } finally {
