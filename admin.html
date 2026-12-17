@@ -199,7 +199,7 @@ onAuthStateChanged(auth, async user => {
 
 /* ---------- tabs ---------- */
 const tabs = () => [["dash", "Dashboard"], ["users", "Users"], ["rooms", "Rooms"],
-  ...(isOwner() ? [["coins", "Coins / Diamonds"], ["gifts", "Gifts"], ["vip", "VIP / SVIP"], ["setid", "Set ID"], ["banners", "Banners"], ["frames", "Frames"], ["sendframe", "Send Frame"], ["managers", "Managers"]] : [])];
+  ...(isOwner() ? [["coins", "Coins / Diamonds"], ["gifts", "Gifts"], ["vip", "VIP / SVIP"], ["setid", "Set ID"], ["banners", "Banners"], ["frames", "Frames"], ["sendframe", "Send Frame"], ["store", "Store"], ["giveitem", "Give Item"], ["managers", "Managers"]] : [])];
 function renderNav() {
   $("#nav").innerHTML = tabs().map(([k, l]) => `<button data-tab="${k}" class="${k === cur ? "on" : ""}">${l}</button>`).join("");
 }
@@ -935,6 +935,177 @@ async function vGifts() {
   };
 }
 
+/* ---------- store items (owner) ---------- */
+/*
+  Firestore: store_items/{auto}
+    name (string), type ("frame" | "entry" | "roomlock"), image (url),
+    price (coins), days (0 = hamesha), active (bool), createdAt
+  Ye wahi fields hain jo app ka store_screen / inventory_service parhta hai.
+*/
+const STORE_TYPES = [["frame", "Frame"], ["entry", "Entry"], ["roomlock", "Room Lock"]];
+let storeType = "frame";
+
+async function vStore() {
+  if (!isOwner()) { view.innerHTML = '<p class="err">Owner only.</p>'; return; }
+  const rows = (await getDocs(collection(db, "store_items"))).docs.map(d => ({ id: d.id, ...d.data() }));
+  const label = Object.fromEntries(STORE_TYPES);
+  const list = rows.filter(x => x.type === storeType).sort((a, b) => (a.price || 0) - (b.price || 0));
+  view.innerHTML = `
+    <div class="bar" style="flex-wrap:wrap" id="cats">${STORE_TYPES.map(([k, l]) =>
+      `<button class="${k === storeType ? "" : "ghost"}" data-cat="${k}">${l}</button>`).join("")}</div>
+    <div class="bar"><button id="add">+ New ${esc(label[storeType])}</button></div>
+    <div class="card" id="list">${list.length ? list.map(x => `
+      <div class="row">
+        ${x.image ? `<img class="thumb sq" src="${esc(x.image)}" referrerpolicy="no-referrer">` : ""}
+        <div class="grow">
+          <div class="t">${esc(x.name)}</div>
+          <div class="muted">🪙 ${fmtPrice(x.price)} · ${Number(x.days) > 0 ? x.days + " days" : "permanent"}</div>
+        </div>
+        <label class="chk" style="margin:0"><input type="checkbox" data-act="${esc(x.id)}" ${x.active !== false ? "checked" : ""}> On</label>
+        <button class="ghost" data-edit="${esc(x.id)}">Edit</button>
+        <button class="danger" data-del="${esc(x.id)}">X</button>
+      </div>`).join("") : '<p class="muted">No items in this category yet</p>'}</div>`;
+
+  const form = (x, cat) => {
+    x = x || {};
+    const c = x.type || cat;
+    return `
+      <label>Type</label>
+      <select id="si_t">${STORE_TYPES.map(([k, l]) => `<option value="${k}" ${k === c ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <label>Name</label><input id="si_n" value="${esc(x.name || "")}">
+      <label>Price (coins)</label><input id="si_p" type="number" inputmode="numeric" value="${esc(x.price ?? "")}">
+      <label>Days (0 = permanent)</label><input id="si_d" type="number" inputmode="numeric" value="${esc(x.days ?? 0)}">
+      <label>Picture (transparent PNG is best)</label>
+      <input id="si_file" type="file" accept="image/*">
+      <input id="si_i" type="hidden" value="${esc(x.image || "")}">
+      <img id="si_prev" class="prev sq" ${x.image ? `src="${esc(x.image)}"` : "hidden"} referrerpolicy="no-referrer">
+      <div id="si_st" class="muted"></div>`;
+  };
+  const bind = () => {
+    $("#si_file").onchange = () => {
+      const f = $("#si_file").files[0];
+      if (!f) return;
+      $("#si_prev").src = URL.createObjectURL(f);
+      $("#si_prev").hidden = false;
+    };
+  };
+  const collect = async old => {
+    const name = $("#si_n").value.trim();
+    const price = parseInt($("#si_p").value);
+    const days = parseInt($("#si_d").value) || 0;
+    const type = $("#si_t").value;
+    if (!name) throw new Error("Enter a name.");
+    if (!Number.isInteger(price) || price < 0) throw new Error("Enter a valid price.");
+    if (days < 0) throw new Error("Days cannot be negative.");
+    let image = $("#si_i").value.trim();
+    const f = $("#si_file").files[0];
+    if (f) { $("#si_st").textContent = "Uploading picture..."; image = await uploadImage(f); }
+    if (!image) throw new Error("Choose a picture.");
+    return { name, type, image, price, days, active: old ? old.active !== false : true };
+  };
+
+  $("#cats").onclick = e => {
+    const b = e.target.closest("button[data-cat]");
+    if (b) { storeType = b.dataset.cat; show("store"); }
+  };
+  $("#add").onclick = () => {
+    openModal("New store item", form(null, storeType), async () => {
+      const data = await collect(null);
+      storeType = data.type;
+      await addDoc(collection(db, "store_items"), { ...data, createdAt: serverTimestamp() });
+    });
+    bind();
+  };
+  $("#list").onclick = async e => {
+    const ed = e.target.closest("[data-edit]"), del = e.target.closest("[data-del]");
+    if (ed) {
+      const x = rows.find(r => r.id === ed.dataset.edit);
+      openModal("Edit store item", form(x, storeType), async () => {
+        const data = await collect(x);
+        storeType = data.type;
+        await setDoc(doc(db, "store_items", x.id), data, { merge: true });
+      });
+      bind();
+    } else if (del && confirm("Delete this item? (Users who already own it keep it.)")) {
+      await deleteDoc(doc(db, "store_items", del.dataset.del));
+      show("store");
+    }
+  };
+  $("#list").onchange = async e => {
+    const c = e.target.closest("[data-act]");
+    if (c) await setDoc(doc(db, "store_items", c.dataset.act), { active: c.checked }, { merge: true });
+  };
+}
+
+/* ---------- give a store item to a user's Bag (owner) ---------- */
+/*
+  Likhta hai: users/{uid}/bag/{itemId}
+    name, type, image, source:'admin', expiresAt (null = hamesha), acquiredAt
+*/
+async function vGiveItem() {
+  if (!isOwner()) { view.innerHTML = '<p class="err">Owner only.</p>'; return; }
+  const items = (await getDocs(collection(db, "store_items"))).docs.map(d => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => String(a.type).localeCompare(String(b.type)) || String(a.name).localeCompare(String(b.name)));
+  if (!items.length) {
+    view.innerHTML = '<p class="muted">First create an item in the Store tab.</p>';
+    return;
+  }
+  const typeLabel = Object.fromEntries(STORE_TYPES);
+  view.innerHTML = `<div class="card">
+    <b style="font-size:18px">Give item to user's Bag</b>
+    <div class="muted">Free gift from the owner. No coins are taken.</div>
+    <label>User ID</label>
+    <input id="gi_uid" autocapitalize="none" placeholder="User ID (e.g. 100001)">
+    <label>Item</label>
+    <select id="gi_item">${items.map(x => `<option value="${esc(x.id)}">${esc(typeLabel[x.type] || x.type)} - ${esc(x.name)}</option>`).join("")}</select>
+    <img id="gi_prev" class="prev sq" src="${esc(items[0].image || "")}" referrerpolicy="no-referrer">
+    <label>Days (0 = permanent)</label>
+    <input id="gi_days" type="number" inputmode="numeric" value="7">
+    <div id="gi_msg" class="muted" style="margin-top:10px"></div>
+    <button class="full" id="gi_go" type="button">Give</button>
+  </div>`;
+  const msg = $("#gi_msg");
+  const setMsg = (t, c) => { msg.className = c || "muted"; msg.textContent = t; };
+  $("#gi_item").onchange = () => {
+    const x = items.find(i => i.id === $("#gi_item").value);
+    $("#gi_prev").src = x.image || "";
+  };
+  $("#gi_go").onclick = async () => {
+    setMsg("");
+    const x = items.find(i => i.id === $("#gi_item").value);
+    const days = parseInt($("#gi_days").value);
+    if (!Number.isInteger(days) || days < 0 || days > 3650) { setMsg("Days must be a whole number from 0 to 3650.", "err"); return; }
+    if (!$("#gi_uid").value.trim()) { setMsg("Enter the user ID.", "err"); return; }
+    $("#gi_go").disabled = true;
+    try {
+      const u = await findUser($("#gi_uid").value);
+      if (!u) { setMsg("User not found.", "err"); return; }
+      if (!confirm(`Give "${x.name}" (${days > 0 ? days + " days" : "permanent"}) to ${u.data.name || u.uid}?`)) return;
+      const ref = doc(db, "users", u.uid, "bag", x.id);
+      const old = await getDoc(ref);
+      let expiresAt = null;
+      if (days > 0) {
+        let base = Date.now();
+        if (old.exists()) {
+          const e = old.data().expiresAt;
+          if (e === null || e === undefined) { setMsg("User already owns this item permanently.", "err"); return; }
+          if (e.toDate && e.toDate().getTime() > base) base = e.toDate().getTime();
+        }
+        expiresAt = new Date(base + days * 86400000);
+      }
+      await setDoc(ref, {
+        name: x.name, type: x.type, image: x.image,
+        source: "admin", expiresAt, acquiredAt: serverTimestamp()
+      });
+      setMsg("Sent to " + (u.data.name || u.uid) + (days > 0 ? " for " + days + " days." : " permanently."), "ok");
+    } catch (er) {
+      setMsg(er.code ? er.code + " " + er.message : er.message, "err");
+    } finally {
+      $("#gi_go").disabled = false;
+    }
+  };
+}
+
 /* ---------- managers (owner) ---------- */
 async function vManagers() {
   const rows = (await getDocs(collection(db, "admins"))).docs.map(d => ({ id: d.id, ...d.data() }));
@@ -971,7 +1142,7 @@ async function vManagers() {
   };
 }
 
-const VIEWS = { dash: vDash, users: vUsers, rooms: vRooms, coins: vCoins, gifts: vGifts, vip: vVip, setid: vSetId, banners: vBanners, frames: vFrames, sendframe: vSendFrame, managers: vManagers };
+const VIEWS = { dash: vDash, users: vUsers, rooms: vRooms, coins: vCoins, gifts: vGifts, vip: vVip, setid: vSetId, banners: vBanners, frames: vFrames, sendframe: vSendFrame, store: vStore, giveitem: vGiveItem, managers: vManagers };
 </script>
 </body>
 </html>
