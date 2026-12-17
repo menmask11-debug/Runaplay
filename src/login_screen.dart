@@ -28,16 +28,88 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   bool _agreed = false;
 
-  void _guard(VoidCallback? action) {
+  Future<void> _guard(VoidCallback? action) async {
     if (!_agreed) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please accept Terms of Service & Privacy Policy'),
-        ),
-      );
-      return;
+      final ok = await showDialog<bool>(context: context, builder: _tips);
+      if (ok != true || !mounted) return;
+      setState(() => _agreed = true);
     }
     action?.call();
+  }
+
+  Widget _tips(BuildContext ctx) {
+    const brown = Color(0xFF5A3A0A);
+    final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(40));
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      alignment: const Alignment(0, 0.45),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          Container(
+            margin: const EdgeInsets.only(top: 45),
+            padding: const EdgeInsets.fromLTRB(16, 56, 16, 20),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(32),
+              border: Border.all(color: Colors.white, width: 2),
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFFBE7B5), Color(0xFFFFFCF4)],
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Tips',
+                    style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: brown)),
+                const SizedBox(height: 18),
+                const Text(
+                  'By continuing you agree to the Terms of Service & Privacy Policy',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 15, color: brown),
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFF4DBB0),
+                          foregroundColor: brown,
+                          minimumSize: const Size.fromHeight(50),
+                          shape: pill,
+                        ),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFB57F14),
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(50),
+                          shape: pill,
+                        ),
+                        child: const Text('Confirm'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          ClipOval(child: Image.asset('icon.png', width: 90, height: 90)),
+        ],
+      ),
+    );
   }
 
   Widget _bubble(double size) {
@@ -47,7 +119,7 @@ class _LoginScreenState extends State<LoginScreen> {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: const RadialGradient(
-          colors: [Color(0x55C9A0FF), Color(0x0DC9A0FF)],
+          colors: [Color(0x55F3D9AC), Color(0x0DF3D9AC)],
         ),
         border: Border.all(color: const Color(0x33FFFFFF)),
       ),
@@ -64,7 +136,7 @@ class _LoginScreenState extends State<LoginScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF7A2FD6), Color(0xFF3B1480), Color(0xFF12062E)],
+            colors: [Color(0xFFFFF8E7), Color(0xFFFBE7B5), Color(0xFFE9C46A)],
           ),
         ),
         child: Stack(
@@ -81,54 +153,21 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   children: [
                     const Spacer(flex: 3),
-                    // Logo nishan
-                    Container(
-                      width: 140,
-                      height: 140,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xFFFFF3B8), Color(0xFFF0A010)],
-                        ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x88FFD23F),
-                            blurRadius: 40,
-                            spreadRadius: 4,
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.headphones_rounded,
-                        size: 78,
-                        color: Color(0xFF3B1480),
-                      ),
+                    // Logo
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(40),
+                      child: Image.asset('icon.png', width: 200, height: 200),
                     ),
-                    const SizedBox(height: 28),
-                    ShaderMask(
-                      shaderCallback: (r) => const LinearGradient(
-                        colors: [Color(0xFFFFF3B8), Color(0xFFFFB82E)],
-                      ).createShader(r),
-                      child: const Text(
-                        'RunaPlay',
-                        style: TextStyle(
-                          fontSize: 48,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
+                    const SizedBox(height: 20),
                     const SizedBox(height: 6),
                     const Text(
                       'Live voice rooms with friends',
-                      style: TextStyle(fontSize: 18, color: Colors.white),
+                      style: TextStyle(fontSize: 18, color: Color(0xFF5A3A0A)),
                     ),
                     const SizedBox(height: 6),
                     const Text(
                       'Join the room',
-                      style: TextStyle(fontSize: 15, color: Color(0xFFD9C2FF)),
+                      style: TextStyle(fontSize: 15, color: Color(0xFF5A3A0A)),
                     ),
                     const Spacer(flex: 4),
                     if (widget.error != null)
@@ -140,7 +179,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                              color: Color(0xFFFF8A80), fontSize: 12),
+                              color: Color(0xFFB00020), fontSize: 12),
                         ),
                       ),
                     // Google button
@@ -162,7 +201,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF2A0A5E),
+                            color: Color(0xFF5B3E0D),
                           ),
                         ),
                         style: ElevatedButton.styleFrom(
@@ -191,7 +230,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: const Color(0x66000000),
+                          backgroundColor: const Color(0xFF7A5210),
                           side: const BorderSide(color: Color(0x55FFFFFF)),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(40),
@@ -204,7 +243,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       onPressed: () {},
                       child: const Text(
                         "Can't Login?",
-                        style: TextStyle(color: Color(0xFFD9C2FF)),
+                        style: TextStyle(color: Color(0xFF5A3A0A)),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -214,8 +253,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         Checkbox(
                           value: _agreed,
                           activeColor: const Color(0xFFFFB82E),
-                          checkColor: const Color(0xFF3B1480),
-                          side: const BorderSide(color: Colors.white70),
+                          checkColor: const Color(0xFF664710),
+                          side: const BorderSide(color: Color(0xFF5A3A0A)),
                           onChanged: (v) =>
                               setState(() => _agreed = v ?? false),
                         ),
@@ -223,7 +262,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: Text(
                             'Login represents agreement to Terms of Service & Privacy Policy',
                             style: TextStyle(
-                                color: Colors.white70, fontSize: 12),
+                                color: Color(0xFF5A3A0A), fontSize: 12),
                           ),
                         ),
                       ],
