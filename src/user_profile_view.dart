@@ -69,7 +69,7 @@ Widget _avatar(String photo, String name, double radius) {
     height: radius * 2,
     child: CircleAvatar(
       radius: radius,
-      backgroundColor: Colors.deepPurple,
+      backgroundColor: const Color(0xFF8A5A0C),
       backgroundImage: has ? NetworkImage(photo) : null,
       child: has
           ? null
@@ -188,7 +188,7 @@ class UserCardSheet extends StatelessWidget {
                                   fontSize: 24,
                                   fontWeight: FontWeight.bold,
                                   color: tier == null
-                                      ? Colors.pinkAccent
+                                      ? const Color(0xFFE0A526)
                                       : Colors.white)),
                           const SizedBox(height: 4),
                           Wrap(spacing: 6, runSpacing: 4, children: [
@@ -198,9 +198,9 @@ class UserCardSheet extends StatelessWidget {
                               _chip(
                                 '${_flags[country] ?? '🌍'} $country',
                                 tier == null
-                                    ? const Color(0xFFEDE7F6)
+                                    ? const Color(0xFFF6F0E7)
                                     : const Color(0x33FFFFFF),
-                                tier == null ? Colors.deepPurple : Colors.white,
+                                tier == null ? const Color(0xFF8A5A0C) : Colors.white,
                               ),
                           ]),
                         ],
@@ -210,11 +210,11 @@ class UserCardSheet extends StatelessWidget {
                   const SizedBox(height: 16),
                   Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
                     _stat(_n(d, 'following'), 'Following',
-                        tier == null ? Colors.deepPurple : tier.accent, sub),
+                        tier == null ? const Color(0xFF8A5A0C) : tier.accent, sub),
                     _stat(_n(d, 'visitors'), 'Visitors',
-                        tier == null ? Colors.deepPurple : tier.accent, sub),
+                        tier == null ? const Color(0xFF8A5A0C) : tier.accent, sub),
                     _stat(_n(d, 'followers'), 'Followers',
-                        tier == null ? Colors.deepPurple : tier.accent, sub),
+                        tier == null ? const Color(0xFF8A5A0C) : tier.accent, sub),
                   ]),
                   const SizedBox(height: 16),
                   Row(children: [
@@ -222,7 +222,7 @@ class UserCardSheet extends StatelessWidget {
                       child: FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFFFFB82E),
-                          foregroundColor: const Color(0xFF3B1480),
+                          foregroundColor: const Color(0xFF664710),
                         ),
                         onPressed: () => _soon(context, 'Follow'),
                         child: const Text('Follow',
@@ -315,14 +315,14 @@ class UserFullProfilePage extends StatelessWidget {
                             style: const TextStyle(
                                 fontSize: 26,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.pinkAccent)),
+                                color: const Color(0xFFE0A526))),
                         const SizedBox(height: 8),
                         Wrap(spacing: 6, runSpacing: 4, children: [
                           _chip('ID ${d['displayId'] ?? '...'}', Colors.blue,
                               Colors.white),
                           if (country.isNotEmpty)
                             _chip('${_flags[country] ?? '🌍'} $country',
-                                const Color(0xFFEDE7F6), Colors.deepPurple),
+                                const Color(0xFFF6F0E7), const Color(0xFF8A5A0C)),
                           if (tier != null)
                             _chip(tier.label, tier.mid, tier.accent),
                         ]),
@@ -331,11 +331,11 @@ class UserFullProfilePage extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
                             children: [
                               _stat(_n(d, 'following'), 'Following',
-                                  Colors.deepPurple, Colors.grey),
+                                  const Color(0xFF8A5A0C), Colors.grey),
                               _stat(_n(d, 'visitors'), 'Visitors',
-                                  Colors.deepPurple, Colors.grey),
+                                  const Color(0xFF8A5A0C), Colors.grey),
                               _stat(_n(d, 'followers'), 'Followers',
-                                  Colors.deepPurple, Colors.grey),
+                                  const Color(0xFF8A5A0C), Colors.grey),
                             ]),
                         if (tier != null) ...[
                           const SizedBox(height: 20),
@@ -347,7 +347,7 @@ class UserFullProfilePage extends StatelessWidget {
                             child: FilledButton(
                               style: FilledButton.styleFrom(
                                 backgroundColor: const Color(0xFFFFB82E),
-                                foregroundColor: const Color(0xFF3B1480),
+                                foregroundColor: const Color(0xFF664710),
                                 minimumSize: const Size.fromHeight(48),
                               ),
                               onPressed: () => _soon(context, 'Follow'),
@@ -403,7 +403,7 @@ class UserFullProfilePage extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF3A1C8F), Color(0xFF7B4DFF)],
+            colors: [Color(0xFF725116), Color(0xFFE9B863)],
           ),
         ),
         child: Text(name.isNotEmpty ? name[0].toUpperCase() : '?',

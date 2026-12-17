@@ -183,7 +183,7 @@ class _SpeakingRingState extends State<_SpeakingRing> with SingleTickerProviderS
             color: widget.selected
                 ? Colors.amber
                 : widget.active
-                    ? Colors.purpleAccent.withOpacity(0.4 + 0.6 * _c.value)
+                    ? const Color(0xFFFFD15A).withOpacity(0.4 + 0.6 * _c.value)
                     : Colors.transparent,
             width: 2,
           ),

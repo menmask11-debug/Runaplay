@@ -201,7 +201,7 @@ class WheelPainter extends CustomPainter {
     final r = size.width / 2;
     final c = Offset(r, r);
     final sweep = 2 * pi / slots.length;
-    const colors = [Color(0xFF2E9E5B), Color(0xFF7B3FA0), Color(0xFFD7263D)];
+    const colors = [Color(0xFF2E9E5B), Color(0xFF806432), Color(0xFFD7263D)];
     for (var i = 0; i < slots.length; i++) {
       final start = -pi / 2 + i * sweep;
       canvas.drawArc(Rect.fromCircle(center: c, radius: r), start, sweep,

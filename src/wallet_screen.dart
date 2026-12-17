@@ -13,7 +13,7 @@ class WalletScreen extends StatelessWidget {
     final uid = FirebaseAuth.instance.currentUser?.uid;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF12062E),
+      backgroundColor: const Color(0xFF2E1F06),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -29,7 +29,7 @@ class WalletScreen extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF4A1A9A), Color(0xFF1E0B4A), Color(0xFF12062E)],
+            colors: [Color(0xFF7B5615), Color(0xFF4A330B), Color(0xFF2E1F06)],
           ),
         ),
         child: ListView(
@@ -62,7 +62,7 @@ class WalletScreen extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF5B2AB8), Color(0xFF2A0F66)],
+          colors: [Color(0xFF936A22), Color(0xFF66460F)],
         ),
         border: Border.all(color: const Color(0x88FFD23F), width: 1.5),
       ),
@@ -283,7 +283,7 @@ class WalletScreen extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF8E44FF), Color(0xFF3B1480), Color(0xFF6A1B9A)],
+          colors: [Color(0xFFE09A23), Color(0xFF664710), Color(0xFF7B5616)],
         ),
         border: Border.all(color: const Color(0xAAFFD23F), width: 2),
       ),
@@ -331,7 +331,7 @@ class WalletScreen extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(20),
-                      color: const Color(0xFF1E0B4A),
+                      color: const Color(0xFF4A330B),
                       border: Border.all(color: const Color(0xFFFFD23F)),
                     ),
                     child: const Text(
@@ -364,9 +364,9 @@ class _CoinRecordsScreen extends StatelessWidget {
     final uid = FirebaseAuth.instance.currentUser?.uid;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF12062E),
+      backgroundColor: const Color(0xFF2E1F06),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1E0B4A),
+        backgroundColor: const Color(0xFF4A330B),
         foregroundColor: Colors.white,
         centerTitle: true,
         title: const Text('Coin records'),

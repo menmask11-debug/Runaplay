@@ -407,7 +407,7 @@ class _VipCenterScreenState extends State<VipCenterScreen> {
                                       gradient: LinearGradient(
                                         colors: canTap
                                             ? const [
-                                                Color(0xFFFF4F9A),
+                                                Color(0xFFE9B965),
                                                 Color(0xFFFF9A3C)
                                               ]
                                             : const [

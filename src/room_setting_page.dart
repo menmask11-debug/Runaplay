@@ -22,8 +22,8 @@ class RoomSettings {
   });
 }
 
-const _purple = Color(0xFF7B1FC2);
-const _purpleSoft = Color(0xFFE9D4FF);
+const _purple = Color(0xFF9B6B19);
+const _purpleSoft = Color(0xFFFAEED9);
 
 class RoomSettingPage extends StatefulWidget {
   final RoomSettings settings;

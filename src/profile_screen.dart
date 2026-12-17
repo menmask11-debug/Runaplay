@@ -350,7 +350,7 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFFF4F1FA),
+      color: const Color(0xFFFAF7F1),
       child: DefaultTextStyle(
         style: const TextStyle(color: Colors.black87),
         child: ListView(
@@ -365,7 +365,7 @@ class ProfileScreen extends StatelessWidget {
                   child: _vipCard(
                     'VIP',
                     'VIP Center',
-                    const [Color(0xFF3A1C8F), Color(0xFF7B4DFF)],
+                    const [Color(0xFF725116), Color(0xFFE9B863)],
                     () => _open(context, 'VIP Center',
                         page: const VipScreen(svip: false)),
                     active: _on(vipUntil),
@@ -447,7 +447,7 @@ class ProfileScreen extends StatelessWidget {
       height: 76,
       child: CircleAvatar(
         radius: 38,
-        backgroundColor: Colors.deepPurple,
+        backgroundColor: const Color(0xFF8A5A0C),
         backgroundImage: hasPhoto ? NetworkImage(photoUrl!) : null,
         child: hasPhoto
             ? null
@@ -455,7 +455,7 @@ class ProfileScreen extends StatelessWidget {
                 style: const TextStyle(fontSize: 34, color: Colors.white)),
       ),
     );
-    final nameColor = tier == null ? Colors.pinkAccent : Colors.white;
+    final nameColor = tier == null ? const Color(0xFFE0A526) : Colors.white;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
@@ -506,9 +506,9 @@ class ProfileScreen extends StatelessWidget {
                   _badge(
                     '${_kRegionFlags[country] ?? '🌍'} $country',
                     tier == null
-                        ? const Color(0xFFEDE7F6)
+                        ? const Color(0xFFF6F0E7)
                         : const Color(0x33FFFFFF),
-                    tier == null ? Colors.deepPurple : Colors.white,
+                    tier == null ? const Color(0xFF8A5A0C) : Colors.white,
                   ),
                 if (tier != null) _badge(tier.label, tier.mid, tier.accent),
               ]),
@@ -552,7 +552,7 @@ class ProfileScreen extends StatelessWidget {
             style: TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.bold,
-                color: tier == null ? Colors.deepPurple : tier.accent)),
+                color: tier == null ? const Color(0xFF8A5A0C) : tier.accent)),
         Text(label,
             style: TextStyle(
                 color: tier == null ? Colors.grey : Colors.white70)),
@@ -599,7 +599,7 @@ class ProfileScreen extends StatelessWidget {
   Widget _tile(IconData icon, String label, VoidCallback onTap) => InkWell(
         onTap: onTap,
         child: Column(children: [
-          Icon(icon, size: 44, color: Colors.deepPurple),
+          Icon(icon, size: 44, color: const Color(0xFF8A5A0C)),
           const SizedBox(height: 6),
           Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
         ]),
@@ -615,7 +615,7 @@ class ProfileScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(14)),
           padding: const EdgeInsets.all(6),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 30, color: Colors.deepPurple),
+            Icon(icon, size: 30, color: const Color(0xFF8A5A0C)),
             const SizedBox(height: 6),
             Text(label,
                 textAlign: TextAlign.center,
@@ -805,7 +805,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 children: [
                   CircleAvatar(
                     radius: 56,
-                    backgroundColor: Colors.deepPurple,
+                    backgroundColor: const Color(0xFF8A5A0C),
                     backgroundImage: img,
                     child: img == null
                         ? Text(initial,
@@ -821,7 +821,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       decoration: const BoxDecoration(
                           shape: BoxShape.circle, color: Color(0xFFFFB82E)),
                       child: const Icon(Icons.camera_alt,
-                          size: 18, color: Color(0xFF3B1480)),
+                          size: 18, color: Color(0xFF664710)),
                     ),
                   ),
                 ],
@@ -984,7 +984,7 @@ class _VipScreenState extends State<VipScreen> {
       height: 72,
       child: CircleAvatar(
         radius: 36,
-        backgroundColor: Colors.deepPurple,
+        backgroundColor: const Color(0xFF8A5A0C),
         backgroundImage: photo.isNotEmpty ? NetworkImage(photo) : null,
         child: photo.isNotEmpty
             ? null
@@ -1028,7 +1028,7 @@ class _VipScreenState extends State<VipScreen> {
     final uid = FirebaseAuth.instance.currentUser?.uid;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF12062E),
+      backgroundColor: const Color(0xFF2E1F06),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -1178,7 +1178,7 @@ class _VipScreenState extends State<VipScreen> {
                       child: FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFFFFB82E),
-                          foregroundColor: const Color(0xFF3B1480),
+                          foregroundColor: const Color(0xFF664710),
                         ),
                         onPressed: _busy ? null : onTap,
                         child: _busy
@@ -1341,7 +1341,7 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
                   gradient: const LinearGradient(
-                      colors: [Color(0xFF3A1C8F), Color(0xFF7B4DFF)]),
+                      colors: [Color(0xFF725116), Color(0xFFE9B863)]),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1383,7 +1383,7 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
             child: FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFFFFB82E),
-                foregroundColor: const Color(0xFF3B1480),
+                foregroundColor: const Color(0xFF664710),
               ),
               onPressed: _busy ? null : _send,
               child: _busy

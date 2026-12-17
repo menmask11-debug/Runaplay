@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-const kRoyal = Color(0xFF5B159D);
-const kDeep = Color(0xFF300052);
-const kLilac = Color(0xFFD9A5FF);
-const kPink = Color(0xFFF45AC7);
+const kRoyal = Color(0xFF7D5512);
+const kDeep = Color(0xFF48310A);
+const kLilac = Color(0xFFF4DBB0);
+const kPink = Color(0xFFE9B965);
 const kGold = Color(0xFFFFD15A);
 const kDarkGold = Color(0xFFA96A16);
 

@@ -136,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
         decoration: const BoxDecoration(
           gradient: LinearGradient(colors: [kDeep, kRoyal, kDeep]),
           border: Border(top: BorderSide(color: kGold, width: 1.2)),
-          boxShadow: [BoxShadow(color: Color(0x88F45AC7), blurRadius: 14)],
+          boxShadow: [BoxShadow(color: Color(0x88E9B965), blurRadius: 14)],
         ),
         child: NavigationBar(
           selectedIndex: _tab,

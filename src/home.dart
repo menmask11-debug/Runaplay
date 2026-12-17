@@ -237,7 +237,7 @@ class _HomeTabState extends State<HomeTab> {
                   () => _soon('CP')),
               const SizedBox(width: 10),
               _Tile('Family', Icons.groups,
-                  const [Color(0xFF7B2FF7), Color(0xFF3A1670)],
+                  const [Color(0xFFCE8D1D), Color(0xFF5A3F12)],
                   () => _soon('Family')),
               const SizedBox(width: 10),
               _Tile('Rank', Icons.emoji_events,
@@ -326,7 +326,7 @@ class _HomeTabState extends State<HomeTab> {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF3A1670), Color(0xFF15101F)],
+          colors: [Color(0xFF5A3F12), Color(0xFF1F1A10)],
         ),
       ),
       child: CustomScrollView(
@@ -475,8 +475,8 @@ class _BannerCarouselState extends State<BannerCarousel> {
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(colors: [
-          hexColor('${m['color1'] ?? ''}', const Color(0xFF7B2FF7)),
-          hexColor('${m['color2'] ?? ''}', const Color(0xFFF107A3)),
+          hexColor('${m['color1'] ?? ''}', const Color(0xFFCE8D1D)),
+          hexColor('${m['color2'] ?? ''}', const Color(0xFFAE7719)),
         ]),
       ),
       padding: const EdgeInsets.all(18),
