@@ -21,6 +21,7 @@ jobs:
           flutter create app --org com.amir --project-name runaplay --platforms android
           cp src/pubspec.yaml app/pubspec.yaml
           cp src/*.dart app/lib/
+          cp src/*.png app/
           rm -rf app/test
       - name: Signing key
         run: |
@@ -78,7 +79,7 @@ jobs:
         working-directory: app
         run: |
           flutter pub get
-          flutter build apk --debug
+          flutter build apk --debug || flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
           name: Runaplay-apk
