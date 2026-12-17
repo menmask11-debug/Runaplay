@@ -8,6 +8,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
+import 'account_login.dart';
 import 'wallet_screen.dart';
 
 // ---------------------------------------------------------------------------
@@ -1452,7 +1453,16 @@ class SettingPage extends StatelessWidget {
       appBar: AppBar(title: const Text('Setting')),
       body: Padding(
         padding: const EdgeInsets.all(16),
-        child: OutlinedButton.icon(
+        child: Column(children: [
+          ListTile(
+            leading: const Icon(Icons.lock_outline),
+            title: const Text('Set ID password'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const SetPasswordScreen())),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
           icon: const Icon(Icons.logout),
           label: const Text('Sign out'),
           onPressed: () async {
@@ -1463,6 +1473,7 @@ class SettingPage extends StatelessWidget {
             }
           },
         ),
+        ]),
       ),
     );
   }

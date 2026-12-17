@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'account_login.dart';
 import 'home_tab.dart';
 import 'login_screen.dart';
 import 'profile_screen.dart';
@@ -102,6 +103,8 @@ class _LoginGateState extends State<LoginGate> {
   Widget build(BuildContext context) {
     return LoginScreen(
       onGoogle: _signIn,
+      onAccount: () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const AccountLoginScreen())),
       busy: _busy,
       error: _error,
     );
