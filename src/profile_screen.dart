@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import 'account_login.dart';
+import 'user_profile_view.dart';
 import 'vip_center.dart';
 import 'wallet_screen.dart';
 
@@ -485,9 +486,14 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(height: 12),
         ],
         Row(children: [
-          tier == null
-              ? avatar
-              : VipFrame(size: 72, tier: tier, child: avatar),
+          GestureDetector(
+            onTap: () => _open(context, 'Profile',
+                page: UserFullProfilePage(
+                    uid: FirebaseAuth.instance.currentUser!.uid)),
+            child: tier == null
+                ? avatar
+                : VipFrame(size: 72, tier: tier, child: avatar),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child:
