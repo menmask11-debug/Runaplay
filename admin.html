@@ -199,7 +199,7 @@ onAuthStateChanged(auth, async user => {
 
 /* ---------- tabs ---------- */
 const tabs = () => [["dash", "Dashboard"], ["users", "Users"], ["rooms", "Rooms"],
-  ...(isOwner() ? [["coins", "Coins"], ["setid", "Set ID"], ["banners", "Banners"], ["frames", "Frames"], ["sendframe", "Send Frame"], ["managers", "Managers"]] : [])];
+  ...(isOwner() ? [["coins", "Coins"], ["vip", "VIP / SVIP"], ["setid", "Set ID"], ["banners", "Banners"], ["frames", "Frames"], ["sendframe", "Send Frame"], ["managers", "Managers"]] : [])];
 function renderNav() {
   $("#nav").innerHTML = tabs().map(([k, l]) => `<button data-tab="${k}" class="${k === cur ? "on" : ""}">${l}</button>`).join("");
 }
@@ -639,6 +639,121 @@ async function vSendFrame() {
   };
 }
 
+/* ---------- VIP / SVIP (owner): free gift or remove ---------- */
+/*
+  App ke users/{uid} mein ye fields hain:
+    vipLevel (1-10)  + vipUntil  (timestamp)
+    svipLevel (1-10) + svipUntil (timestamp)
+  Give   => level set + muddat (same level active ho to muddat barh jati hai)
+  Remove => muddat khatam (vipUntil/svipUntil guzra hua waqt), level 0
+*/
+async function vVip() {
+  if (!isOwner()) { view.innerHTML = '<p class="err">Owner only.</p>'; return; }
+  view.innerHTML = `<div class="card">
+    <b style="font-size:18px">Give VIP / SVIP</b>
+    <div class="muted">Free gift from the owner. No coins are taken from the user.</div>
+    <label>User ID</label>
+    <div class="bar" style="margin:0">
+      <input id="v_uid" autocapitalize="none" placeholder="User ID (e.g. 100001)">
+      <button class="ghost" id="v_check" type="button">Check</button>
+    </div>
+    <div id="v_info" class="muted" style="margin-top:8px"></div>
+    <label>Type</label>
+    <select id="v_type"><option value="vip">VIP</option><option value="svip">SVIP</option></select>
+    <label>Level (1 - 10)</label>
+    <select id="v_lvl">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join("")}</select>
+    <label>Days</label>
+    <input id="v_days" type="number" inputmode="numeric" value="30">
+    <div id="v_msg" class="muted" style="margin-top:10px"></div>
+    <button class="full" id="v_give" type="button">Give</button>
+    <button class="full danger" id="v_rm" type="button">Remove selected type</button>
+  </div>`;
+
+  const msg = $("#v_msg"), info = $("#v_info");
+  const setMsg = (t, c) => { msg.className = c || "muted"; msg.textContent = t; };
+  const toMs = t => (t && t.toDate) ? t.toDate().getTime() : 0;
+  const status = (d, k) => {
+    const ms = toMs(d[k + "Until"]);
+    return ms > Date.now()
+      ? `${k.toUpperCase()}${d[k + "Level"] || 1} until ${new Date(ms).toLocaleDateString()}`
+      : `no ${k.toUpperCase()}`;
+  };
+  const setBusy = b => { $("#v_give").disabled = b; $("#v_rm").disabled = b; };
+
+  const loadUser = async () => {
+    const raw = $("#v_uid").value.trim();
+    info.className = "muted";
+    if (!raw) { info.textContent = ""; return null; }
+    const u = await findUser(raw);
+    if (!u) { info.className = "err"; info.textContent = "User not found."; return null; }
+    const d = u.data;
+    info.textContent = `${d.name || u.uid} (ID ${d.displayId ?? "-"}) · ${status(d, "vip")} · ${status(d, "svip")}`;
+    return u;
+  };
+
+  const logIt = async (uid, note) => {
+    // sirf record; fail ho jaye to koi masla nahi
+    try {
+      await addDoc(collection(db, "users", uid, "vip_records"), {
+        note, by: me.uid, createdAt: serverTimestamp()
+      });
+    } catch (_) { /* ignore */ }
+  };
+
+  $("#v_check").onclick = async () => {
+    try { await loadUser(); } catch (er) { info.className = "err"; info.textContent = er.message; }
+  };
+
+  $("#v_give").onclick = async () => {
+    setMsg("");
+    const t = $("#v_type").value, lvl = Number($("#v_lvl").value), days = parseInt($("#v_days").value);
+    if (!Number.isInteger(days) || days < 1 || days > 3650) { setMsg("Days must be a whole number from 1 to 3650.", "err"); return; }
+    setBusy(true);
+    try {
+      const u = await loadUser();
+      if (!u) { setMsg("Enter a valid user ID.", "err"); return; }
+      const label = t.toUpperCase() + lvl;
+      if (!confirm(`Give ${label} for ${days} days to ${u.data.name || u.uid}?`)) return;
+      const oldMs = toMs(u.data[t + "Until"]);
+      const sameActive = oldMs > Date.now() && Number(u.data[t + "Level"]) === lvl;
+      const base = sameActive ? oldMs : Date.now();   // same level active ho to muddat barhao
+      await setDoc(doc(db, "users", u.uid), {
+        [t + "Level"]: lvl,
+        [t + "Until"]: new Date(base + days * 86400000)
+      }, { merge: true });
+      await logIt(u.uid, `${label} ${days} days (given by owner)`);
+      await loadUser();
+      setMsg(`Done: ${label} for ${days} days${sameActive ? " (added to the current time)" : ""}.`, "ok");
+    } catch (er) {
+      setMsg(er.code ? er.code + " " + er.message : er.message, "err");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  $("#v_rm").onclick = async () => {
+    setMsg("");
+    const t = $("#v_type").value;
+    setBusy(true);
+    try {
+      const u = await loadUser();
+      if (!u) { setMsg("Enter a valid user ID.", "err"); return; }
+      if (!confirm(`Remove ${t.toUpperCase()} from ${u.data.name || u.uid}?`)) return;
+      await setDoc(doc(db, "users", u.uid), {
+        [t + "Level"]: 0,
+        [t + "Until"]: new Date(Date.now() - 1000)
+      }, { merge: true });
+      await logIt(u.uid, `${t.toUpperCase()} removed by owner`);
+      await loadUser();
+      setMsg(`${t.toUpperCase()} removed.`, "ok");
+    } catch (er) {
+      setMsg(er.code ? er.code + " " + er.message : er.message, "err");
+    } finally {
+      setBusy(false);
+    }
+  };
+}
+
 /* ---------- managers (owner) ---------- */
 async function vManagers() {
   const rows = (await getDocs(collection(db, "admins"))).docs.map(d => ({ id: d.id, ...d.data() }));
@@ -675,7 +790,7 @@ async function vManagers() {
   };
 }
 
-const VIEWS = { dash: vDash, users: vUsers, rooms: vRooms, coins: vCoins, setid: vSetId, banners: vBanners, frames: vFrames, sendframe: vSendFrame, managers: vManagers };
+const VIEWS = { dash: vDash, users: vUsers, rooms: vRooms, coins: vCoins, vip: vVip, setid: vSetId, banners: vBanners, frames: vFrames, sendframe: vSendFrame, managers: vManagers };
 </script>
 </body>
 </html>
