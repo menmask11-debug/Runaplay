@@ -8,28 +8,50 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import 'fruit_wheel.dart';
 import 'mic_seat_grid.dart';
 import 'room_setting_page.dart';
 
 const String kAgoraAppId = '817fea9739a84f8da66f6a8ae74ba5cb';
 const int kSeatCount = 10;
 
+/// Gift categories, in the same order as the admin panel's "Gifts" tab.
+const List<List<String>> kGiftTabs = [
+  ['gift', 'Gift'],
+  ['cp', 'CP'],
+  ['lucky', 'Lucky'],
+  ['exclusive', 'Exclusive'],
+];
+
 class Gift {
+  final String id;
   final String name;
   final String emoji;
   final int price;
-  const Gift(this.name, this.emoji, this.price);
-}
+  final String category;
+  final String? imageUrl;
+  const Gift(
+    this.name,
+    this.emoji,
+    this.price, {
+    this.id = '',
+    this.category = 'gift',
+    this.imageUrl,
+  });
 
-const List<Gift> kGifts = [
-  Gift('Rose', '🌹', 10),
-  Gift('Heart', '💖', 50),
-  Gift('Cake', '🎂', 100),
-  Gift('Car', '🏎️', 300),
-  Gift('Crown', '👑', 500),
-  Gift('Rocket', '🚀', 1000),
-];
+  /// Builds a gift from a document of the Firestore `gifts` collection.
+  factory Gift.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> d) {
+    final m = d.data();
+    final img = (m['imageUrl'] ?? '') as String;
+    return Gift(
+      (m['name'] ?? '') as String,
+      '',
+      ((m['price'] ?? 0) as num).toInt(),
+      id: d.id,
+      category: (m['category'] ?? 'gift') as String,
+      imageUrl: img.isEmpty ? null : img,
+    );
+  }
+}
 
 class RoomScreen extends StatefulWidget {
   final String roomId;
@@ -57,6 +79,11 @@ class _RoomScreenState extends State<RoomScreen> {
   String? _status;
   String? _uploadedCover;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _meSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _giftSub;
+  Timer? _fxTimer;
+  String? _fxImage;
+  String? _fxEmoji;
+  String? _fxText;
   late String _target;
 
   bool get _isHost => _user.uid == widget.hostId;
@@ -67,12 +94,56 @@ class _RoomScreenState extends State<RoomScreen> {
 
   late final _roomStream = _room.snapshots();
   late final _membersStream = _room.collection('members').snapshots();
+  late final _giftsStream =
+      _db.collection('gifts').where('active', isEqualTo: true).snapshots();
 
   @override
   void initState() {
     super.initState();
     _target = widget.hostId;
+    _listenGiftEffects();
     _join();
+  }
+
+  /// Shows a big gift animation for every new gift sent in the room.
+  void _listenGiftEffects() {
+    var first = true;
+    _giftSub = _room
+        .collection('messages')
+        .orderBy('createdAt', descending: true)
+        .limit(1)
+        .snapshots()
+        .listen((s) {
+      if (first) {
+        first = false; // ignore the message that was already there
+        return;
+      }
+      for (final c in s.docChanges) {
+        if (c.type != DocumentChangeType.added) continue;
+        final m = c.doc.data();
+        if (m != null && m['type'] == 'gift') _showEffect(m);
+      }
+    });
+  }
+
+  void _showEffect(Map<String, dynamic> m) {
+    if (!mounted) return;
+    final img = (m['giftImage'] ?? '') as String;
+    setState(() {
+      _fxImage = img.isEmpty ? null : img;
+      _fxEmoji = (m['giftEmoji'] ?? '🎁') as String;
+      _fxText = '${m['name']}: ${m['text']}';
+    });
+    _fxTimer?.cancel();
+    _fxTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) {
+        setState(() {
+          _fxImage = null;
+          _fxEmoji = null;
+          _fxText = null;
+        });
+      }
+    });
   }
 
   Future<void> _join() async {
@@ -380,11 +451,15 @@ class _RoomScreenState extends State<RoomScreen> {
             {'diamonds': FieldValue.increment((gift.price * 0.5).floor())},
             SetOptions(merge: true));
       });
+      final icon = gift.emoji.isEmpty ? '🎁' : gift.emoji;
       await _room.collection('messages').add({
         'type': 'gift',
         'uid': _user.uid,
         'name': _user.displayName ?? 'User',
-        'text': '${gift.emoji} sent ${gift.name} to $targetName',
+        'text': '$icon sent ${gift.name} to $targetName',
+        'giftEmoji': icon,
+        'giftImage': gift.imageUrl ?? '',
+        'giftCategory': gift.category,
         'createdAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {
@@ -397,40 +472,131 @@ class _RoomScreenState extends State<RoomScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
   }
 
+  Widget _giftTile(Gift g, BuildContext sheet, String targetName) {
+    return InkWell(
+      onTap: () {
+        Navigator.pop(sheet);
+        _sendGift(g, targetName);
+      },
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (g.imageUrl != null)
+            Image.network(
+              g.imageUrl!,
+              width: 48,
+              height: 48,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) =>
+                  const Text('🎁', style: TextStyle(fontSize: 36)),
+            )
+          else
+            Text(g.emoji.isEmpty ? '🎁' : g.emoji,
+                style: const TextStyle(fontSize: 36)),
+          const SizedBox(height: 4),
+          Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text('🪙 ${g.price}'),
+        ],
+      ),
+    );
+  }
+
   Future<void> _openGifts(String targetName) async {
     await showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       builder: (c) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
+        child: SizedBox(
+          height: 420,
+          child: DefaultTabController(
+            length: kGiftTabs.length,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                  child: Text('Gift to $targetName',
+                      style: const TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.bold)),
+                ),
+                TabBar(tabs: [for (final t in kGiftTabs) Tab(text: t[1])]),
+                Expanded(
+                  child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: _giftsStream,
+                    builder: (context, snap) {
+                      final remote = (snap.data?.docs ?? [])
+                          .map(Gift.fromDoc)
+                          .toList();
+                      final orders = <String, num>{
+                        for (final d in snap.data?.docs ?? [])
+                          d.id: (d.data()['order'] ?? 0) as num,
+                      };
+                      remote.sort((a, b) => (orders[a.id] ?? 0)
+                          .compareTo(orders[b.id] ?? 0));
+                      return TabBarView(
+                        children: [
+                          for (final t in kGiftTabs)
+                            Builder(builder: (_) {
+                              final list = <Gift>[
+                                ...remote.where((g) => g.category == t[0]),
+                              ];
+                              if (list.isEmpty) {
+                                return const Center(
+                                    child: Text('No gifts yet'));
+                              }
+                              return GridView.count(
+                                crossAxisCount: 3,
+                                padding: const EdgeInsets.all(8),
+                                children: [
+                                  for (final g in list)
+                                    _giftTile(g, c, targetName),
+                                ],
+                              );
+                            }),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _giftEffect() {
+    if (_fxText == null) return const SizedBox.shrink();
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: Container(
+          color: Colors.black45,
+          alignment: Alignment.center,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Gift to $targetName',
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold)),
+              if (_fxImage != null)
+                Image.network(
+                  _fxImage!,
+                  width: 180,
+                  height: 180,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => Text(_fxEmoji ?? '🎁',
+                      style: const TextStyle(fontSize: 110)),
+                )
+              else
+                Text(_fxEmoji ?? '🎁', style: const TextStyle(fontSize: 110)),
               const SizedBox(height: 12),
-              GridView.count(
-                crossAxisCount: 3,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  for (final g in kGifts)
-                    InkWell(
-                      onTap: () {
-                        Navigator.pop(c);
-                        _sendGift(g, targetName);
-                      },
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(g.emoji, style: const TextStyle(fontSize: 36)),
-                          Text(g.name),
-                          Text('🪙 ${g.price}'),
-                        ],
-                      ),
-                    ),
-                ],
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  _fxText!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      color: Colors.amber,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
@@ -442,6 +608,8 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   void dispose() {
     _meSub?.cancel();
+    _giftSub?.cancel();
+    _fxTimer?.cancel();
     _msgCtrl.dispose();
     final engine = _engine;
     if (engine != null) {
@@ -472,11 +640,6 @@ class _RoomScreenState extends State<RoomScreen> {
               Text((snap.data?.data()?['title'] ?? widget.title) as String),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Fruit Wheel',
-            onPressed: () => openFruitWheel(context),
-            icon: const Icon(Icons.casino),
-          ),
           if (_isHost)
             IconButton(
               tooltip: 'Room Setting',
@@ -485,158 +648,168 @@ class _RoomScreenState extends State<RoomScreen> {
             ),
         ],
       ),
-      body: Column(
+      body: Stack(
         children: [
-          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-            stream: _roomStream,
-            builder: (context, roomSnap) {
-              final room = roomSnap.data?.data() ?? {};
-              final locked = ((room['lockedSeats'] ?? const []) as List)
-                  .map((e) => (e as num).toInt())
-                  .toSet();
-              final announcement = (room['announcement'] ?? '') as String;
+          Column(
+            children: [
+              StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                stream: _roomStream,
+                builder: (context, roomSnap) {
+                  final room = roomSnap.data?.data() ?? {};
+                  final locked = ((room['lockedSeats'] ?? const []) as List)
+                      .map((e) => (e as num).toInt())
+                      .toSet();
+                  final announcement = (room['announcement'] ?? '') as String;
 
-              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                stream: _membersStream,
-                builder: (context, snap) {
-                  final docs = snap.data?.docs ?? [];
-                  final seats = emptySeats(kSeatCount);
-                  for (final n in locked) {
-                    if (n >= 1 && n <= kSeatCount) seats[n - 1].locked = true;
-                  }
-                  var onMicCount = 0;
-                  for (final d in docs) {
-                    final m = d.data();
-                    final n = (m['seat'] as num?)?.toInt();
-                    if (m['onMic'] == true &&
-                        n != null &&
-                        n >= 1 &&
-                        n <= kSeatCount) {
-                      final seat = seats[n - 1];
-                      final photo = (m['photo'] ?? '') as String;
-                      seat.userId = d.id;
-                      seat.userName = (m['name'] ?? '') as String;
-                      seat.avatarUrl = photo.isEmpty ? null : photo;
-                      seat.muted = m['muted'] == true;
-                      onMicCount++;
-                    }
-                  }
+                  return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: _membersStream,
+                    builder: (context, snap) {
+                      final docs = snap.data?.docs ?? [];
+                      final seats = emptySeats(kSeatCount);
+                      for (final n in locked) {
+                        if (n >= 1 && n <= kSeatCount) {
+                          seats[n - 1].locked = true;
+                        }
+                      }
+                      var onMicCount = 0;
+                      for (final d in docs) {
+                        final m = d.data();
+                        final n = (m['seat'] as num?)?.toInt();
+                        if (m['onMic'] == true &&
+                            n != null &&
+                            n >= 1 &&
+                            n <= kSeatCount) {
+                          final seat = seats[n - 1];
+                          final photo = (m['photo'] ?? '') as String;
+                          seat.userId = d.id;
+                          seat.userName = (m['name'] ?? '') as String;
+                          seat.avatarUrl = photo.isEmpty ? null : photo;
+                          seat.muted = m['muted'] == true;
+                          onMicCount++;
+                        }
+                      }
 
-                  return Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    color: Colors.white10,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                            'On mic: $onMicCount  •  In room: ${docs.length}'),
-                        if (announcement.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text('📢 $announcement',
-                                style: const TextStyle(
-                                    fontSize: 12, color: Colors.amber)),
-                          ),
-                        const SizedBox(height: 8),
-                        MicSeatGrid(
-                          seats: seats,
-                          selectedUserId: _target,
-                          onTapSeat: _onTapSeat,
-                          onLongPressSeat: _onLongPressSeat,
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        color: Colors.white10,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                                'On mic: $onMicCount  •  In room: ${docs.length}'),
+                            if (announcement.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text('📢 $announcement',
+                                    style: const TextStyle(
+                                        fontSize: 12, color: Colors.amber)),
+                              ),
+                            const SizedBox(height: 8),
+                            MicSeatGrid(
+                              seats: seats,
+                              selectedUserId: _target,
+                              onTapSeat: _onTapSeat,
+                              onLongPressSeat: _onLongPressSeat,
+                            ),
+                            if (onMicCount > 0)
+                              const Padding(
+                                padding: EdgeInsets.only(top: 6),
+                                child: Text(
+                                    'Tap a speaker to choose who gets your gift',
+                                    style: TextStyle(
+                                        fontSize: 11, color: Colors.grey)),
+                              ),
+                          ],
                         ),
-                        if (onMicCount > 0)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 6),
-                            child: Text(
-                                'Tap a speaker to choose who gets your gift',
-                                style: TextStyle(
-                                    fontSize: 11, color: Colors.grey)),
-                          ),
-                      ],
-                    ),
+                      );
+                    },
                   );
                 },
-              );
-            },
-          ),
-          if (_status != null)
-            Container(
-              width: double.infinity,
-              color: Colors.red.shade900,
-              padding: const EdgeInsets.all(8),
-              child: Text(_status!),
-            ),
-          Expanded(
-            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: msgStream,
-              builder: (context, snap) {
-                final docs = snap.data?.docs ?? [];
-                return ListView.builder(
-                  reverse: true,
-                  padding: const EdgeInsets.all(12),
-                  itemCount: docs.length,
-                  itemBuilder: (context, i) {
-                    final m = docs[i].data();
-                    final gift = m['type'] == 'gift';
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: gift
-                          ? Text('${m['name']}: ${m['text']}',
-                              style: const TextStyle(
-                                  color: Colors.amber,
-                                  fontWeight: FontWeight.bold))
-                          : Text('${m['name']}: ${m['text']}'),
+              ),
+              if (_status != null)
+                Container(
+                  width: double.infinity,
+                  color: Colors.red.shade900,
+                  padding: const EdgeInsets.all(8),
+                  child: Text(_status!),
+                ),
+              Expanded(
+                child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: msgStream,
+                  builder: (context, snap) {
+                    final docs = snap.data?.docs ?? [];
+                    return ListView.builder(
+                      reverse: true,
+                      padding: const EdgeInsets.all(12),
+                      itemCount: docs.length,
+                      itemBuilder: (context, i) {
+                        final m = docs[i].data();
+                        final gift = m['type'] == 'gift';
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: gift
+                              ? Text('${m['name']}: ${m['text']}',
+                                  style: const TextStyle(
+                                      color: Colors.amber,
+                                      fontWeight: FontWeight.bold))
+                              : Text('${m['name']}: ${m['text']}'),
+                        );
+                      },
                     );
                   },
-                );
-              },
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: _onMic ? 'Leave mic' : 'Take mic',
-                    onPressed: _onMic ? _leaveMic : () => _takeSeat(),
-                    icon: Icon(_onMic ? Icons.mic_off : Icons.mic_none),
-                  ),
-                  if (_onMic)
-                    IconButton(
-                      tooltip: 'Mute',
-                      onPressed: _toggleMute,
-                      icon: Icon(_muted ? Icons.volume_off : Icons.volume_up),
-                    ),
-                  Expanded(
-                    child: TextField(
-                      controller: _msgCtrl,
-                      onSubmitted: (_) => _sendText(),
-                      decoration: const InputDecoration(
-                        hintText: 'Say something...',
-                        isDense: true,
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                      onPressed: _sendText, icon: const Icon(Icons.send)),
-                  IconButton(
-                    onPressed: () async {
-                      final snap =
-                          await _room.collection('members').doc(_target).get();
-                      final name = snap.data()?['name'] ??
-                          (_target == widget.hostId ? 'Host' : 'User');
-                      await _openGifts(name);
-                    },
-                    icon: const Text('🎁', style: TextStyle(fontSize: 24)),
-                  ),
-                ],
+                ),
               ),
-            ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: _onMic ? 'Leave mic' : 'Take mic',
+                        onPressed: _onMic ? _leaveMic : () => _takeSeat(),
+                        icon: Icon(_onMic ? Icons.mic_off : Icons.mic_none),
+                      ),
+                      if (_onMic)
+                        IconButton(
+                          tooltip: 'Mute',
+                          onPressed: _toggleMute,
+                          icon: Icon(
+                              _muted ? Icons.volume_off : Icons.volume_up),
+                        ),
+                      Expanded(
+                        child: TextField(
+                          controller: _msgCtrl,
+                          onSubmitted: (_) => _sendText(),
+                          decoration: const InputDecoration(
+                            hintText: 'Say something...',
+                            isDense: true,
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                          onPressed: _sendText, icon: const Icon(Icons.send)),
+                      IconButton(
+                        onPressed: () async {
+                          final snap = await _room
+                              .collection('members')
+                              .doc(_target)
+                              .get();
+                          final name = snap.data()?['name'] ??
+                              (_target == widget.hostId ? 'Host' : 'User');
+                          await _openGifts(name);
+                        },
+                        icon: const Text('🎁', style: TextStyle(fontSize: 24)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
+          _giftEffect(),
         ],
       ),
     );
