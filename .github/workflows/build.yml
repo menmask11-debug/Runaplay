@@ -71,7 +71,7 @@ jobs:
         working-directory: app
         run: |
           cp ../icon.png icon.png
-          flutter pub add --dev flutter_launcher_icons
+          flutter pub add --dev flutter_launcher_icons:0.14.4
           printf '\nflutter_launcher_icons:\n  android: true\n  ios: false\n  image_path: "icon.png"\n' >> pubspec.yaml
           dart run flutter_launcher_icons
       - name: Build
