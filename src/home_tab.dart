@@ -10,7 +10,7 @@ import 'room.dart';
 import 'theme.dart';
 
 const List<Map<String, String>> _kCountries = [
-  {'name': '🌍', 'flag': 'All'},
+  {'name': 'ALL', 'flag': '🌍'},
   {'name': 'Pakistan', 'flag': '🇵🇰'},
   {'name': 'India', 'flag': '🇮🇳'},
   {'name': 'Bangladesh', 'flag': '🇧🇩'},
@@ -198,17 +198,33 @@ class _HomeTabState extends State<HomeTab> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF2E1F06),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFFFFB82E),
-        foregroundColor: const Color(0xFF664710),
-        onPressed: _openMyRoom,
-        child: _opening
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              )
-            : const Icon(Icons.mic_rounded, size: 28),
+      floatingActionButton: GestureDetector(
+        onTap: _openMyRoom,
+        child: SizedBox(
+          width: 76,
+          height: 76,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Image.asset(
+                'mic_button.png',
+                width: 76,
+                height: 76,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
+              ),
+              if (_opening)
+                const SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    color: Colors.white,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
       body: Container(
         decoration: const BoxDecoration(
@@ -806,99 +822,100 @@ class _RoomCard extends StatelessWidget {
           boxShadow: const [BoxShadow(color: Color(0x77E9B965), blurRadius: 10)],
         ),
         child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            imageUrl.isEmpty
-                ? _fallback(g)
-                : Image.network(
-                    imageUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _fallback(g),
+          borderRadius: BorderRadius.circular(18),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              imageUrl.isEmpty
+                  ? _fallback(g)
+                  : Image.network(
+                      imageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => _fallback(g),
+                    ),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x00000000), Color(0xCC000000)],
+                    stops: [0.5, 1.0],
                   ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x00000000), Color(0xCC000000)],
-                  stops: [0.5, 1.0],
                 ),
               ),
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0x66000000),
-                  borderRadius: BorderRadius.circular(12),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0x66000000),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.local_fire_department_rounded,
+                          size: 15, color: Color(0xFFFF8A3D)),
+                      const SizedBox(width: 3),
+                      Text(
+                        '$listeners',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Row(
+              ),
+              Positioned(
+                left: 10,
+                right: 10,
+                bottom: 10,
+                child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.local_fire_department_rounded,
-                        size: 15, color: Color(0xFFFF8A3D)),
-                    const SizedBox(width: 3),
                     Text(
-                      '$listeners',
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
                       ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${_flagOf(country)}  ID: ${roomId.length > 6 ? roomId.substring(0, 6) : roomId}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 12),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18, vertical: 4),
+                      decoration: BoxDecoration(
+                        gradient:
+                            const LinearGradient(colors: [kGold, kDarkGold]),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Text('Join',
+                          style: TextStyle(
+                              color: kDeep, fontWeight: FontWeight.w800)),
                     ),
                   ],
                 ),
               ),
-            ),
-            Positioned(
-              left: 10,
-              right: 10,
-              bottom: 10,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${_flagOf(country)}  ID: ${roomId.length > 6 ? roomId.substring(0, 6) : roomId}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-                    decoration: BoxDecoration(
-                      gradient:
-                          const LinearGradient(colors: [kGold, kDarkGold]),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Text('Join',
-                        style: TextStyle(
-                            color: kDeep, fontWeight: FontWeight.w800)),
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
