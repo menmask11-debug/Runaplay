@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -16,6 +17,15 @@ import 'room_tools_sheet.dart';
 
 const String kAgoraAppId = '817fea9739a84f8da66f6a8ae74ba5cb';
 const int kSeatCount = 10;
+
+/// روم میں داخل ہونے پر چیٹ کے سب سے اوپر دکھنے والا ویلکم پیغام۔
+const String kWelcomeText = "Welcome everyone! Let's chat and have fun together.";
+
+// روم کے رنگ (ریفرنس اسکرین شاٹ کے مطابق)
+const Color _kPink = Color(0xFFFF6FC3);
+const Color _kGold = Color(0xFFFFC94D);
+const Color _kLavender = Color(0xFFD9C2FF);
+const Color _kBox = Color(0x663B1F8F);
 
 /// Gift categories, in the same order as the admin panel's "Gifts" tab.
 const List<List<String>> kGiftTabs = [
@@ -79,6 +89,9 @@ class _RoomScreenState extends State<RoomScreen> {
   bool _onMic = false;
   bool _muted = false;
   bool _noiseOn = false;
+  bool _speakerOff = false;
+  int _tab = 0; // 0 = All, 1 = Chat, 2 = Gift
+  bool _chatOpen = true;
   int? _mySeat;
   String? _status;
   String? _uploadedCover;
@@ -98,6 +111,11 @@ class _RoomScreenState extends State<RoomScreen> {
 
   late final _roomStream = _room.snapshots();
   late final _membersStream = _room.collection('members').snapshots();
+  late final _msgStream = _room
+      .collection('messages')
+      .orderBy('createdAt', descending: true)
+      .limit(50)
+      .snapshots();
   late final _giftsStream =
       _db.collection('gifts').where('active', isEqualTo: true).snapshots();
 
@@ -121,6 +139,7 @@ class _RoomScreenState extends State<RoomScreen> {
   void initState() {
     super.initState();
     _target = widget.hostId;
+    _watchUser(widget.hostId);
     _enter();
   }
 
@@ -543,8 +562,50 @@ class _RoomScreenState extends State<RoomScreen> {
     if (mounted) setState(() => _muted = next);
   }
 
+  /// روم کی آواز (سپیکر) بند / چالو
+  Future<void> _toggleSpeaker() async {
+    final next = !_speakerOff;
+    try {
+      await _engine?.muteAllRemoteAudioStreams(next);
+    } catch (_) {}
+    if (mounted) setState(() => _speakerOff = next);
+  }
+
+  /// اپنی سیٹ پر ٹیپ: مائیک بند/چالو یا مائیک چھوڑنا
+  Future<void> _ownSeatSheet() async {
+    final a = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(_muted ? Icons.mic : Icons.mic_off),
+              title: Text(_muted ? 'Unmute' : 'Mute'),
+              onTap: () => Navigator.pop(c, 'mute'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Leave mic'),
+              onTap: () => Navigator.pop(c, 'leave'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (a == 'mute') {
+      _toggleMute();
+    } else if (a == 'leave') {
+      _leaveMic();
+    }
+  }
+
   void _onTapSeat(MicSeat s) {
     if (!s.isEmpty) {
+      if (s.userId == _user.uid) {
+        _ownSeatSheet();
+        return;
+      }
       setState(() => _target = s.userId!);
       return;
     }
@@ -662,6 +723,56 @@ class _RoomScreenState extends State<RoomScreen> {
       'text': text,
       'createdAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  /// چیٹ لکھنے کی شیٹ (نیچے والے پہلے بٹن سے کھلتی ہے)
+  Future<void> _openChatInput() async {
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF3B1F8F),
+      builder: (c) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(c).viewInsets.bottom),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _msgCtrl,
+                    autofocus: true,
+                    style: const TextStyle(color: Colors.white),
+                    onSubmitted: (_) {
+                      Navigator.pop(c);
+                      _sendText();
+                    },
+                    decoration: InputDecoration(
+                      hintText: 'Say something...',
+                      hintStyle: const TextStyle(color: Colors.white54),
+                      isDense: true,
+                      filled: true,
+                      fillColor: const Color(0x33FFFFFF),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.send, color: _kGold),
+                  onPressed: () {
+                    Navigator.pop(c);
+                    _sendText();
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _sendGift(Gift gift, String targetName) async {
@@ -858,227 +969,758 @@ class _RoomScreenState extends State<RoomScreen> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final msgStream = _room
-        .collection('messages')
-        .orderBy('createdAt', descending: true)
-        .limit(50)
-        .snapshots();
+  // ---------------------------------------------------------------------
+  // UI: ریفرنس اسکرین شاٹ جیسا روم
+  // ---------------------------------------------------------------------
 
-    return Scaffold(
-      appBar: AppBar(
-        title: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: _roomStream,
-          builder: (context, snap) =>
-              Text((snap.data?.data()?['title'] ?? widget.title) as String),
+  /// چمکدار گول بٹن (سنہری کنارہ + گلو)
+  Widget _bubble({
+    required Widget child,
+    double size = 36,
+    VoidCallback? onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const RadialGradient(
+            colors: [Color(0x99FFFFFF), Color(0x55D9C2FF), Color(0x33B38CFF)],
+          ),
+          border: Border.all(color: const Color(0xFFFFE9A8), width: 2),
+          boxShadow: const [
+            BoxShadow(color: Color(0x99FFE9A8), blurRadius: 10),
+          ],
         ),
-        actions: [
-          if (_isHost)
-            IconButton(
-              tooltip: 'Room Setting',
-              onPressed: _openSettings,
-              icon: const Icon(Icons.settings),
-            ),
-        ],
+        child: child,
       ),
-      body: Stack(
+    );
+  }
+
+  Widget _avatar(String url, String name, double radius) {
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: const Color(0x44FFFFFF),
+      backgroundImage: url.isEmpty ? null : NetworkImage(url),
+      child: url.isEmpty
+          ? Text(
+              name.isEmpty ? '?' : name[0].toUpperCase(),
+              style: const TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.w800),
+            )
+          : null,
+    );
+  }
+
+  Widget _topBar(Map<String, dynamic> room, int memberCount) {
+    final hu = _userCache[widget.hostId] ?? <String, dynamic>{};
+    final savedName = (hu['name'] ?? '').toString().trim();
+    final name =
+        savedName.isNotEmpty ? savedName : (room['hostName'] ?? 'Host').toString();
+    final photo = (hu['photoUrl'] ?? '').toString().trim();
+    final id = hu['displayId'] != null
+        ? hu['displayId'].toString()
+        : (widget.roomId.length > 6
+            ? widget.roomId.substring(0, 6)
+            : widget.roomId);
+    final score = (room['score'] ?? 0).toString();
+
+    Widget icon(Widget w, VoidCallback onTap) => Padding(
+          padding: const EdgeInsets.only(left: 14),
+          child: GestureDetector(onTap: onTap, child: w),
+        );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Column(
         children: [
-          Column(
+          Row(
             children: [
-              StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                stream: _roomStream,
-                builder: (context, roomSnap) {
-                  final room = roomSnap.data?.data() ?? {};
-                  final locked = ((room['lockedSeats'] ?? const []) as List)
-                      .map((e) => (e as num).toInt())
-                      .toSet();
-                  final announcement = (room['announcement'] ?? '') as String;
-
-                  return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                    stream: _membersStream,
-                    builder: (context, snap) {
-                      final docs = snap.data?.docs ?? [];
-                      final seats = emptySeats(kSeatCount);
-                      for (final n in locked) {
-                        if (n >= 1 && n <= kSeatCount) {
-                          seats[n - 1].locked = true;
-                        }
-                      }
-                      var onMicCount = 0;
-                      for (final d in docs) {
-                        final m = d.data();
-                        final n = (m['seat'] as num?)?.toInt();
-                        if (m['onMic'] == true &&
-                            n != null &&
-                            n >= 1 &&
-                            n <= kSeatCount) {
-                          final seat = seats[n - 1];
-
-                          // users/{uid} سے تازہ نام، تصویر اور فریم
-                          _watchUser(d.id);
-                          final u = _userCache[d.id] ?? {};
-                          final savedPhoto =
-                              ((u['photoUrl'] ?? '') as String).trim();
-                          final savedName =
-                              ((u['name'] ?? '') as String).trim();
-                          final photo = savedPhoto.isNotEmpty
-                              ? savedPhoto
-                              : (m['photo'] ?? '') as String;
-
-                          seat.userId = d.id;
-                          seat.userName = savedName.isNotEmpty
-                              ? savedName
-                              : (m['name'] ?? '') as String;
-                          seat.avatarUrl = photo.isEmpty ? null : photo;
-                          seat.frameUrl = frameUrlFrom(u);
-                          seat.displayId = u['displayId'];
-                          seat.muted = m['muted'] == true;
-                          onMicCount++;
-                        }
-                      }
-
-                      return Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        color: Colors.white10,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                                'On mic: $onMicCount  •  In room: ${docs.length}'),
-                            if (announcement.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text('📢 $announcement',
-                                    style: const TextStyle(
-                                        fontSize: 12, color: Colors.amber)),
-                              ),
-                            const SizedBox(height: 8),
-                            MicSeatGrid(
-                              seats: seats,
-                              selectedUserId: _target,
-                              onTapSeat: _onTapSeat,
-                              onLongPressSeat: _onLongPressSeat,
+              // ہوسٹ کی گلابی گولی
+              Container(
+                padding: const EdgeInsets.fromLTRB(4, 4, 18, 4),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(30),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFE040FB), Color(0xAAB052E8)],
+                  ),
+                  border: Border.all(color: const Color(0xFFFF2DD1), width: 2),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x88FF2DD1), blurRadius: 8),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _avatar(photo, name, 22),
+                    const SizedBox(width: 10),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 110),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
                             ),
-                            if (onMicCount > 0)
-                              const Padding(
-                                padding: EdgeInsets.only(top: 6),
-                                child: Text(
-                                    'Tap a speaker to choose who gets your gift',
-                                    style: TextStyle(
-                                        fontSize: 11, color: Colors.grey)),
-                              ),
-                          ],
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
-              if (_status != null)
-                Container(
-                  width: double.infinity,
-                  color: Colors.red.shade900,
-                  padding: const EdgeInsets.all(8),
-                  child: Text(_status!),
-                ),
-              Expanded(
-                child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                  stream: msgStream,
-                  builder: (context, snap) {
-                    final docs = snap.data?.docs ?? [];
-                    return ListView.builder(
-                      reverse: true,
-                      padding: const EdgeInsets.all(12),
-                      itemCount: docs.length,
-                      itemBuilder: (context, i) {
-                        final m = docs[i].data();
-                        final gift = m['type'] == 'gift';
-                        final uid = (m['uid'] ?? '') as String;
-                        if (uid.isNotEmpty) _watchUser(uid);
-                        final special =
-                            isSpecialId(_userCache[uid]?['displayId']);
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: gift
-                              ? Text('${m['name']}: ${m['text']}',
-                                  style: const TextStyle(
-                                      color: Colors.amber,
-                                      fontWeight: FontWeight.bold))
-                              : Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Flexible(
-                                      child: RainbowText('${m['name']}',
-                                          enabled: special),
-                                    ),
-                                    Expanded(child: Text(': ${m['text']}')),
-                                  ],
-                                ),
-                        );
-                      },
-                    );
-                  },
-                ),
-              ),
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: _onMic ? 'Leave mic' : 'Take mic',
-                        onPressed: _onMic ? _leaveMic : () => _takeSeat(),
-                        icon: Icon(_onMic ? Icons.mic_off : Icons.mic_none),
-                      ),
-                      if (_onMic)
-                        IconButton(
-                          tooltip: 'Mute',
-                          onPressed: _toggleMute,
-                          icon: Icon(
-                              _muted ? Icons.volume_off : Icons.volume_up),
-                        ),
-                      Expanded(
-                        child: TextField(
-                          controller: _msgCtrl,
-                          onSubmitted: (_) => _sendText(),
-                          decoration: const InputDecoration(
-                            hintText: 'Say something...',
-                            isDense: true,
-                            border: OutlineInputBorder(),
                           ),
-                        ),
+                          Text(
+                            'ID:$id',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 14),
+                          ),
+                        ],
                       ),
-                      IconButton(
-                          onPressed: _sendText, icon: const Icon(Icons.send)),
-                      IconButton(
-                        onPressed: () async {
-                          final snap = await _room
-                              .collection('members')
-                              .doc(_target)
-                              .get();
-                          final name = snap.data()?['name'] ??
-                              (_target == widget.hostId ? 'Host' : 'User');
-                          await _openGifts(name);
-                        },
-                        icon: const Text('🎁', style: TextStyle(fontSize: 24)),
-                      ),
-                      IconButton(
-                        tooltip: 'Room tools',
-                        onPressed: _openTools,
-                        icon: const Icon(Icons.apps),
-                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              icon(
+                Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.diagonal3Values(-1, 1, 1),
+                  child: const Icon(Icons.reply_outlined,
+                      color: Colors.white, size: 32),
+                ),
+                () => _toast('Share coming soon'),
+              ),
+              icon(
+                const Icon(Icons.warning_amber_rounded,
+                    color: Colors.white, size: 32),
+                () => _toast('Report coming soon'),
+              ),
+              icon(
+                const Icon(Icons.power_settings_new_rounded,
+                    color: Colors.white, size: 32),
+                () => Navigator.of(context).maybePop(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              // ٹرافی والی گولی
+              GestureDetector(
+                onTap: () => _toast('Coming soon'),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0x553B1F8F),
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('🏆', style: TextStyle(fontSize: 22)),
+                      const SizedBox(width: 4),
+                      Text(score,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600)),
+                      const Icon(Icons.chevron_right,
+                          color: Colors.white, size: 24),
                     ],
                   ),
                 ),
               ),
+              const Spacer(),
+              _avatar(photo, name, 16),
+              const SizedBox(width: 10),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Color(0x663B1F8F),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text('🔥', style: TextStyle(fontSize: 17)),
+                    Text('$memberCount',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _seatCell(MicSeat s) {
+    final empty = s.isEmpty;
+    final sel = !empty && s.userId == _target;
+    final av = (s.avatarUrl ?? '').toString();
+    final frame = (s.frameUrl ?? '').toString();
+    final name = (s.userName ?? '').toString();
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _onTapSeat(s),
+      onLongPress: () => _onLongPressSeat(s),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final d = c.maxWidth * 0.56;
+          final box = d * 1.3;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: box,
+                height: box,
+                child: Stack(
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: d,
+                      height: d,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFF4A2480),
+                        border: Border.all(
+                          color: sel
+                              ? const Color(0xFFFFD23F)
+                              : const Color(0xFFD9A7F5),
+                          width: sel ? 2.5 : 1.5,
+                        ),
+                      ),
+                      child: empty
+                          ? (s.locked
+                              ? Icon(Icons.lock_rounded,
+                                  color: Colors.white70, size: d * 0.45)
+                              : Padding(
+                                  padding: EdgeInsets.all(d * 0.12),
+                                  child: Image.asset(
+                                    'mic_seat.png',
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, __, ___) => Icon(
+                                        Icons.mic_rounded,
+                                        color: _kGold,
+                                        size: d * 0.5),
+                                  ),
+                                ))
+                          : ClipOval(
+                              child: av.isEmpty
+                                  ? Center(
+                                      child: Text(
+                                        name.isEmpty
+                                            ? '?'
+                                            : name[0].toUpperCase(),
+                                        style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w800),
+                                      ),
+                                    )
+                                  : Image.network(
+                                      av,
+                                      width: d,
+                                      height: d,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) =>
+                                          const SizedBox.shrink(),
+                                    ),
+                            ),
+                    ),
+                    if (!empty && frame.isNotEmpty)
+                      IgnorePointer(
+                        child: Image.network(
+                          frame,
+                          width: box,
+                          height: box,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    if (!empty && s.muted == true)
+                      Positioned(
+                        right: box * 0.08,
+                        bottom: box * 0.08,
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.mic_off,
+                              size: 12, color: Colors.white),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Text(
+                empty ? 'No.${s.number}' : (name.isEmpty ? 'User' : name),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: empty ? _kLavender : Colors.white,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _seatsGrid(List<MicSeat> seats) {
+    Widget row(int from) => Row(
+          children: [
+            for (var i = from; i < from + 5; i++)
+              Expanded(child: _seatCell(seats[i])),
+          ],
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 18, 8, 0),
+      child: Column(
+        children: [
+          row(0),
+          const SizedBox(height: 16),
+          row(5),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabsRow() {
+    Widget tab(int i, String label) {
+      final on = _tab == i;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _tab = i),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 26),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                  color: on ? Colors.white : const Color(0xAAD9C2FF),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Container(
+                width: 20,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: on ? _kPink : Colors.transparent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: () => setState(() => _chatOpen = !_chatOpen),
+            child: Icon(
+              _chatOpen
+                  ? Icons.keyboard_arrow_up_rounded
+                  : Icons.keyboard_arrow_down_rounded,
+              color: Colors.white,
+              size: 30,
+            ),
+          ),
+          const SizedBox(width: 4),
+          tab(0, 'All'),
+          tab(1, 'Chat'),
+          tab(2, 'Gift'),
+        ],
+      ),
+    );
+  }
+
+  /// چیٹ کا ڈبہ: جامنی دھندلا پس منظر
+  Widget _msgBox(Widget child) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.78,
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: _kBox,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _chatList(String announcement) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _msgStream,
+      builder: (context, snap) {
+        var docs = snap.data?.docs ?? [];
+        if (_tab == 1) {
+          docs = docs.where((d) => d.data()['type'] != 'gift').toList();
+        } else if (_tab == 2) {
+          docs = docs.where((d) => d.data()['type'] == 'gift').toList();
+        }
+
+        // سب سے اوپر کے مستقل پیغامات (ویلکم + اعلان)
+        final heads = <Widget>[
+          if (_tab == 0)
+            _msgBox(const Text(
+              kWelcomeText,
+              style: TextStyle(color: _kPink, fontSize: 18, height: 1.3),
+            )),
+          if (_tab == 0 && announcement.isNotEmpty)
+            _msgBox(Text(
+              '📢 $announcement',
+              style: const TextStyle(color: Color(0xFFFFD23F), fontSize: 15),
+            )),
+        ];
+
+        return ListView.builder(
+          reverse: true,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          itemCount: docs.length + heads.length,
+          itemBuilder: (context, i) {
+            // لسٹ الٹی ہے، اس لیے آخری انڈیکس سب سے اوپر ہے
+            if (i >= docs.length) {
+              return heads[heads.length - 1 - (i - docs.length)];
+            }
+            final m = docs[i].data();
+            final isGift = m['type'] == 'gift';
+            final uid = (m['uid'] ?? '').toString();
+            if (uid.isNotEmpty) _watchUser(uid);
+
+            if (isGift) {
+              return _msgBox(Text(
+                '${m['name']}: ${m['text']}',
+                style: const TextStyle(
+                    color: Color(0xFFFFD23F),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15),
+              ));
+            }
+
+            final special = isSpecialId(_userCache[uid]?['displayId']);
+            if (special) {
+              return _msgBox(Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Flexible(
+                    child: RainbowText('${m['name']}', enabled: true),
+                  ),
+                  Flexible(
+                    child: Text(
+                      ': ${m['text']}',
+                      style:
+                          const TextStyle(color: Colors.white, fontSize: 16),
+                    ),
+                  ),
+                ],
+              ));
+            }
+            return _msgBox(Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '${m['name']}',
+                    style: const TextStyle(color: _kPink),
+                  ),
+                  TextSpan(
+                    text: ': ${m['text']}',
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ],
+              ),
+              style: const TextStyle(fontSize: 16),
+            ));
+          },
+        );
+      },
+    );
+  }
+
+  /// تصویر والا بٹن (PNG نہ ملے تو پرانا آئیکن والا بٹن دکھتا ہے)
+  Widget _imgBtn(
+    String asset,
+    double size,
+    VoidCallback onTap, {
+    required IconData icon,
+    double opacity = 1,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Opacity(
+        opacity: opacity,
+        child: Image.asset(
+          asset,
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (_, __, ___) => _bubble(
+            size: size,
+            child: Icon(icon, color: _kGold, size: size * 0.5),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bottomBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          _imgBtn('btn_chat.png', 42, _openChatInput,
+              icon: Icons.chat_bubble_rounded),
+          _imgBtn('btn_emoji.png', 42, () => _toast('Emoji coming soon'),
+              icon: Icons.sentiment_satisfied_alt_rounded),
+          _imgBtn('btn_speaker.png', 42, _toggleSpeaker,
+              icon: Icons.volume_up_rounded,
+              opacity: _speakerOff ? 0.45 : 1),
+          _imgBtn(
+            'btn_gift.png',
+            60,
+            () async {
+              final snap =
+                  await _room.collection('members').doc(_target).get();
+              final name = (snap.data()?['name'] ??
+                      (_target == widget.hostId ? 'Host' : 'User'))
+                  .toString();
+              await _openGifts(name);
+            },
+            icon: Icons.card_giftcard_rounded,
+          ),
+          _imgBtn('btn_mic.png', 42, () => _onMic ? _toggleMute() : _takeSeat(),
+              icon: Icons.mic_rounded,
+              opacity: (_onMic && _muted) ? 0.45 : 1),
+          _imgBtn('btn_mail.png', 42, () => _toast('Messages coming soon'),
+              icon: Icons.mail_rounded),
+          _imgBtn('btn_apps.png', 42, _openTools, icon: Icons.apps_rounded),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      resizeToAvoidBottomInset: false,
+      backgroundColor: const Color(0xFF5B22B8),
+      body: Stack(
+        children: [
+          const Positioned.fill(child: _RoomBackground()),
+          SafeArea(
+            child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              stream: _roomStream,
+              builder: (context, roomSnap) {
+                final room = roomSnap.data?.data() ?? <String, dynamic>{};
+                final locked = ((room['lockedSeats'] ?? const []) as List)
+                    .map((e) => (e as num).toInt())
+                    .toSet();
+                final announcement = (room['announcement'] ?? '') as String;
+
+                return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: _membersStream,
+                  builder: (context, snap) {
+                    final docs = snap.data?.docs ?? [];
+                    final seats = emptySeats(kSeatCount);
+                    for (final n in locked) {
+                      if (n >= 1 && n <= kSeatCount) {
+                        seats[n - 1].locked = true;
+                      }
+                    }
+                    for (final d in docs) {
+                      final m = d.data();
+                      final n = (m['seat'] as num?)?.toInt();
+                      if (m['onMic'] == true &&
+                          n != null &&
+                          n >= 1 &&
+                          n <= kSeatCount) {
+                        final seat = seats[n - 1];
+
+                        // users/{uid} سے تازہ نام، تصویر اور فریم
+                        _watchUser(d.id);
+                        final u = _userCache[d.id] ?? {};
+                        final savedPhoto =
+                            ((u['photoUrl'] ?? '') as String).trim();
+                        final savedName = ((u['name'] ?? '') as String).trim();
+                        final photo = savedPhoto.isNotEmpty
+                            ? savedPhoto
+                            : (m['photo'] ?? '') as String;
+
+                        seat.userId = d.id;
+                        seat.userName = savedName.isNotEmpty
+                            ? savedName
+                            : (m['name'] ?? '') as String;
+                        seat.avatarUrl = photo.isEmpty ? null : photo;
+                        seat.frameUrl = frameUrlFrom(u);
+                        seat.displayId = u['displayId'];
+                        seat.muted = m['muted'] == true;
+                      }
+                    }
+
+                    return Stack(
+                      children: [
+                        Column(
+                          children: [
+                            _topBar(room, docs.length),
+                            if (_status != null)
+                              Container(
+                                width: double.infinity,
+                                margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Colors.red.shade900,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(_status!,
+                                    style: const TextStyle(color: Colors.white)),
+                              ),
+                            _seatsGrid(seats),
+                            _tabsRow(),
+                            Expanded(
+                              child: _chatOpen
+                                  ? _chatList(announcement)
+                                  : const SizedBox.shrink(),
+                            ),
+                            _bottomBar(),
+                          ],
+                        ),
+                        // دائیں طرف تیرتے بٹن
+                        Positioned(
+                          right: 8,
+                          bottom: 150,
+                          child: _imgBtn(
+                            'fab_rocket.png',
+                            56,
+                            () => _toast('Coming soon'),
+                            icon: Icons.rocket_launch_rounded,
+                          ),
+                        ),
+                        Positioned(
+                          right: 8,
+                          bottom: 82,
+                          child: _imgBtn(
+                            'fab_game.png',
+                            56,
+                            () => _toast('Games coming soon'),
+                            icon: Icons.sports_esports_rounded,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                );
+              },
+            ),
           ),
           _giftEffect(),
         ],
       ),
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// جامنی ستاروں والا پس منظر
+// ---------------------------------------------------------------------------
+class _RoomBackground extends StatelessWidget {
+  const _RoomBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    return const DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFFCB7CEB),
+            Color(0xFF9A63F2),
+            Color(0xFF7A3FE0),
+            Color(0xFF5B22B8),
+          ],
+          stops: [0.0, 0.3, 0.6, 1.0],
+        ),
+      ),
+      child: CustomPaint(painter: _StarsPainter(), size: Size.infinite),
+    );
+  }
+}
+
+class _StarsPainter extends CustomPainter {
+  const _StarsPainter();
+
+  void _sparkle(Canvas c, Offset o, double s, Paint p) {
+    final path = Path()
+      ..moveTo(o.dx, o.dy - s)
+      ..quadraticBezierTo(o.dx, o.dy, o.dx + s, o.dy)
+      ..quadraticBezierTo(o.dx, o.dy, o.dx, o.dy + s)
+      ..quadraticBezierTo(o.dx, o.dy, o.dx - s, o.dy)
+      ..quadraticBezierTo(o.dx, o.dy, o.dx, o.dy - s)
+      ..close();
+    c.drawPath(path, p);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = math.Random(7);
+    final p = Paint();
+    for (var i = 0; i < 110; i++) {
+      p.color = Colors.white.withOpacity(0.25 + r.nextDouble() * 0.6);
+      canvas.drawCircle(
+        Offset(r.nextDouble() * size.width, r.nextDouble() * size.height),
+        0.6 + r.nextDouble() * 1.6,
+        p,
+      );
+    }
+    p.color = Colors.white.withOpacity(0.9);
+    for (var i = 0; i < 7; i++) {
+      _sparkle(
+        canvas,
+        Offset(r.nextDouble() * size.width, r.nextDouble() * size.height),
+        6 + r.nextDouble() * 10,
+        p,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
