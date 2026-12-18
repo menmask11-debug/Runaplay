@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'equipped_frame.dart';
 import 'level_pill.dart';
 import 'profile_screen.dart';
 
@@ -54,6 +55,15 @@ VipTier? _tierOf(Map<String, dynamic> d) {
   if (on('svipUntil')) return VipTier(lv('svipLevel'), true);
   if (on('vipUntil')) return VipTier(lv('vipLevel'), false);
   return null;
+}
+
+/// بیگ والا فریم پہلے، ورنہ VIP فریم، ورنہ سادہ اوتار۔
+Widget _framed(
+    Map<String, dynamic> d, VipTier? tier, double size, Widget avatar) {
+  final f = frameUrlFrom(d);
+  if (f != null) return EquippedFrame(size: size, frameUrl: f, child: avatar);
+  if (tier != null) return VipFrame(size: size, tier: tier, child: avatar);
+  return avatar;
 }
 
 String _s(Map<String, dynamic> d, String k) => ((d[k] ?? '') as String).trim();
@@ -210,9 +220,7 @@ class UserCardSheet extends StatelessWidget {
                   TierBanner(tier: tier),
                   const SizedBox(height: 12),
                 ],
-                tier == null
-                    ? avatar
-                    : VipFrame(size: 76, tier: tier, child: avatar),
+                _framed(d, tier, 76, avatar),
                 const SizedBox(height: 8),
                 Text(name,
                     style: TextStyle(
@@ -278,6 +286,7 @@ class _UserFullProfilePageState extends State<UserFullProfilePage> {
           final photo = _s(d, 'photoUrl');
           final tier = _tierOf(d);
           final small = _avatar(photo, name, 30);
+          final frame = frameUrlFrom(d);
 
           return Scaffold(
             backgroundColor: Colors.white,
@@ -325,9 +334,7 @@ class _UserFullProfilePageState extends State<UserFullProfilePage> {
                                     fontWeight: FontWeight.bold,
                                     color: _pink)),
                           ),
-                          tier == null
-                              ? small
-                              : VipFrame(size: 60, tier: tier, child: small),
+                          _framed(d, tier, 60, small),
                         ]),
                         const SizedBox(height: 10),
                         Wrap(spacing: 6, runSpacing: 6, children: _chips(d)),
@@ -351,7 +358,17 @@ class _UserFullProfilePageState extends State<UserFullProfilePage> {
                               Icons.handshake, photo, name),
                           _relation('Sister', const Color(0xFF0B2C8A),
                               Icons.diamond, photo, name),
-                        ] else if (_tab == 1 && tier != null)
+                        ] else if (_tab == 1 && frame != null)
+                          Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: EquippedFrame(
+                                  size: 90,
+                                  frameUrl: frame,
+                                  child: _avatar(photo, name, 45)),
+                            ),
+                          )
+                        else if (_tab == 1 && tier != null)
                           Center(
                             child: Padding(
                               padding: const EdgeInsets.all(24),
