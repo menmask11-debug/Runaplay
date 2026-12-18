@@ -14,6 +14,7 @@ import 'equipped_frame.dart';
 import 'store_screen.dart';
 import 'user_profile_view.dart';
 import 'vip_center.dart';
+import 'rainbow_text.dart';
 import 'wallet_screen.dart';
 
 // ---------------------------------------------------------------------------
@@ -457,6 +458,7 @@ class ProfileScreen extends StatelessWidget {
 
   Widget _header(BuildContext context) {
     final tier = _tier;
+    final special = isSpecialId(userId); // short ID (1 - 99999) => rang badalta
     final hasPhoto = (photoUrl ?? '').isNotEmpty;
     final hasFrame = (frameUrl ?? '').isNotEmpty;
     final avatar = SizedBox(
@@ -511,9 +513,8 @@ class ProfileScreen extends StatelessWidget {
           Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              RainbowText(name,
+                  enabled: special,
                   style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.bold,
@@ -524,9 +525,10 @@ class ProfileScreen extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                      color: Colors.blue,
+                      color: special ? Colors.black87 : Colors.blue,
                       borderRadius: BorderRadius.circular(12)),
-                  child: Text('ID $userId',
+                  child: RainbowText('ID $userId',
+                      enabled: special,
                       style: const TextStyle(color: Colors.white)),
                 ),
                 if (country.isNotEmpty)
