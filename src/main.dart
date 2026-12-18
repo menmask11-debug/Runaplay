@@ -111,6 +111,9 @@ class _LoginGateState extends State<LoginGate> {
   }
 }
 
+/// Neeche ki bar ka PNG icon (nav_home.png, nav_moment.png, ...).
+Widget _navIcon(String asset) => Image.asset(asset, width: 26, height: 26);
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -144,13 +147,14 @@ class _HomeScreenState extends State<HomeScreen> {
         child: NavigationBar(
           selectedIndex: _tab,
           onDestinationSelected: (i) => setState(() => _tab = i),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
+          destinations: [
             NavigationDestination(
-                icon: Icon(Icons.auto_awesome), label: 'Moment'),
+                icon: _navIcon('nav_home.png'), label: 'Home'),
             NavigationDestination(
-                icon: Icon(Icons.chat_bubble_rounded), label: 'Chat'),
-            NavigationDestination(icon: Icon(Icons.person), label: 'Me'),
+                icon: _navIcon('nav_moment.png'), label: 'Moment'),
+            NavigationDestination(
+                icon: _navIcon('nav_chat.png'), label: 'Chat'),
+            NavigationDestination(icon: _navIcon('nav_me.png'), label: 'Me'),
           ],
         ),
       ),
