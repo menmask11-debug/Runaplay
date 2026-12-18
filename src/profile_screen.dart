@@ -419,13 +419,17 @@ class ProfileScreen extends StatelessWidget {
                     style:
                         TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
-                GridView.count(
-                  crossAxisCount: 4,
+                // FIX: childAspectRatio ki jagah muqarrar unchai (mainAxisExtent)
+                // taake kisi bhi phone par lable overflow na ho.
+                GridView(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 0.9,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    mainAxisExtent: 112,
+                  ),
                   children: [
                     for (final t in [
                       ..._tools,
@@ -630,10 +634,14 @@ class ProfileScreen extends StatelessWidget {
         child: Column(children: [
           Image.asset(asset, width: 48, height: 48),
           const SizedBox(height: 6),
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600)),
         ]),
       );
 
+  /// FIX: Flexible + ellipsis + muqarrar text scale => overflow nahi hoga.
   Widget _gridItem(String asset, String label, VoidCallback onTap) =>
       InkWell(
         onTap: onTap,
@@ -642,14 +650,19 @@ class ProfileScreen extends StatelessWidget {
           decoration: BoxDecoration(
               color: const Color(0xFFF1F1F4),
               borderRadius: BorderRadius.circular(14)),
-          padding: const EdgeInsets.all(6),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Image.asset(asset, width: 36, height: 36),
-            const SizedBox(height: 6),
-            Text(label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            const SizedBox(height: 4),
+            Flexible(
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textScaler: const TextScaler.linear(1.0),
+                  style: const TextStyle(
+                      fontSize: 12, height: 1.15, color: Colors.black54)),
+            ),
           ]),
         ),
       );
