@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'account_login.dart';
 import 'bag_screen.dart';
+import 'equipped_frame.dart';
 import 'store_screen.dart';
 import 'user_profile_view.dart';
 import 'vip_center.dart';
@@ -290,6 +291,7 @@ class _MeTabState extends State<MeTab> {
           svipLevel: n('svipLevel'),
           isCoinSeller: d['isCoinSeller'] == true,
           sellerCoins: n('sellerCoins'),
+          frameUrl: frameUrlFrom(d), // بیگ سے لگایا ہوا فریم
         );
       },
     );
@@ -311,6 +313,7 @@ class ProfileScreen extends StatelessWidget {
   final int svipLevel;
   final bool isCoinSeller;
   final int sellerCoins;
+  final String? frameUrl;
 
   const ProfileScreen({
     super.key,
@@ -328,6 +331,7 @@ class ProfileScreen extends StatelessWidget {
     this.svipLevel = 0,
     this.isCoinSeller = false,
     this.sellerCoins = 0,
+    this.frameUrl,
   });
 
   void _open(BuildContext context, String title, {Widget? page}) {
@@ -454,6 +458,7 @@ class ProfileScreen extends StatelessWidget {
   Widget _header(BuildContext context) {
     final tier = _tier;
     final hasPhoto = (photoUrl ?? '').isNotEmpty;
+    final hasFrame = (frameUrl ?? '').isNotEmpty;
     final avatar = SizedBox(
       width: 76,
       height: 76,
@@ -468,6 +473,13 @@ class ProfileScreen extends StatelessWidget {
       ),
     );
     final nameColor = tier == null ? const Color(0xFFE0A526) : Colors.white;
+
+    // بیگ والا فریم پہلے، ورنہ VIP فریم، ورنہ سادہ اوتار
+    final Widget framedAvatar = hasFrame
+        ? EquippedFrame(size: 76, frameUrl: frameUrl, child: avatar)
+        : (tier == null
+            ? avatar
+            : VipFrame(size: 72, tier: tier, child: avatar));
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
@@ -493,9 +505,7 @@ class ProfileScreen extends StatelessWidget {
             onTap: () => _open(context, 'Profile',
                 page: UserFullProfilePage(
                     uid: FirebaseAuth.instance.currentUser!.uid)),
-            child: tier == null
-                ? avatar
-                : VipFrame(size: 72, tier: tier, child: avatar),
+            child: framedAvatar,
           ),
           const SizedBox(width: 10),
           Expanded(
