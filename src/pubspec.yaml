@@ -29,6 +29,7 @@ flutter:
     - family.png
     - rank.png
     - mic_seat.png
+    - mic_button.png
     - lv_heart_bar.png
     - lv_gem_bar.png
     - lv_game_bar.png
