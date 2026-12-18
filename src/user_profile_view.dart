@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'equipped_frame.dart';
 import 'level_pill.dart';
 import 'profile_screen.dart';
+import 'rainbow_text.dart';
 
 // Pehla tap   -> showUserCard(context, uid)  (chota card)
 // Card par tap -> UserFullProfilePage        (poora profile)
@@ -222,11 +223,14 @@ class UserCardSheet extends StatelessWidget {
                 ],
                 _framed(d, tier, 76, avatar),
                 const SizedBox(height: 8),
-                Text(name,
-                    style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: tier == null ? _pink : Colors.white)),
+                RainbowText(
+                  name,
+                  enabled: isSpecialId(d['displayId']),
+                  style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: tier == null ? _pink : Colors.white),
+                ),
                 const SizedBox(height: 8),
                 Wrap(spacing: 6, runSpacing: 4, children: _chips(d)),
                 const SizedBox(height: 14),
@@ -328,11 +332,14 @@ class _UserFullProfilePageState extends State<UserFullProfilePage> {
                       children: [
                         Row(children: [
                           Expanded(
-                            child: Text(name,
-                                style: const TextStyle(
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.bold,
-                                    color: _pink)),
+                            child: RainbowText(
+                              name,
+                              enabled: isSpecialId(d['displayId']),
+                              style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.bold,
+                                  color: _pink),
+                            ),
                           ),
                           _framed(d, tier, 60, small),
                         ]),
