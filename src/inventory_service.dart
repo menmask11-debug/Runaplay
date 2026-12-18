@@ -52,24 +52,26 @@ class InventoryService {
         final bag = await tx.get(bagRef);
 
         final data = item.data();
-        if (data == null || data['active'] != true) throw 'یہ آئٹم دستیاب نہیں';
+        if (data == null || data['active'] != true) {
+          throw 'This item is not available';
+        }
 
         final price = (data['price'] as num?)?.toInt() ?? 0;
         final days = (data['days'] as num?)?.toInt() ?? 0;
         final coins = (user.data()?['coins'] as num?)?.toInt() ?? 0;
-        if (coins < price) throw 'کوائنز ناکافی ہیں';
+        if (coins < price) throw 'Not enough coins';
 
         Timestamp? expires;
         if (days > 0) {
           var base = DateTime.now();
           if (bag.exists) {
             final e = bag.data()?['expiresAt'];
-            if (e == null) throw 'یہ آئٹم آپ کے پاس پہلے سے موجود ہے';
+            if (e == null) throw 'You already own this item';
             if (e is Timestamp && e.toDate().isAfter(base)) base = e.toDate();
           }
           expires = Timestamp.fromDate(base.add(Duration(days: days)));
         } else if (bag.exists && bag.data()?['expiresAt'] == null) {
-          throw 'یہ آئٹم آپ کے پاس پہلے سے موجود ہے';
+          throw 'You already own this item';
         }
 
         tx.update(userRef, {'coins': coins - price});
@@ -84,7 +86,7 @@ class InventoryService {
       });
       return null;
     } catch (e) {
-      return e is String ? e : 'خریداری ناکام رہی، دوبارہ کوشش کریں';
+      return e is String ? e : 'Purchase failed, please try again';
     }
   }
 
