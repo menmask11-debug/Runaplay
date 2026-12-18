@@ -51,7 +51,9 @@ class MicSeatGrid extends StatelessWidget {
         crossAxisCount: 5,
         mainAxisSpacing: 10,
         crossAxisSpacing: 4,
-        childAspectRatio: 0.78,
+        // مقررہ اونچائی: اسکرین کی چوڑائی بدلنے سے خانہ چھوٹا نہیں ہوتا،
+        // اس لیے نیچے نام کی لکھائی کٹتی نہیں اور overflow نہیں آتا۔
+        mainAxisExtent: 94,
       ),
       itemBuilder: (_, i) => _SeatTile(
         seat: seats[i],
