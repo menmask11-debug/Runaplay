@@ -48,6 +48,7 @@ main{padding:0 16px 40px;max-width:900px;margin:0 auto}
 .bar{display:flex;gap:8px;margin:8px 0 12px}
 .bar input{flex:1}
 .idline{font-size:12px;color:var(--muted);word-break:break-all;user-select:all}
+.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:20px;border:1px solid var(--line);margin-right:6px;color:var(--text)}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
 #modal .card{width:100%;max-width:420px;max-height:90vh;overflow:auto}
 .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
@@ -109,6 +110,7 @@ const DOMAIN = "@runaplay-admin.com";            // username "owner" => owner@ru
 const OWNER_EMAIL = "owner" + DOMAIN;             // the super admin login
 const REGIONS = ["Pakistan", "India", "Bangladesh", "Philippines", "Myanmar", "Arab"];
 const IMGBB_KEY = "05eb2872f0765f4264024d516f718455"; // ImgBB API key for banner images
+const MAX_ENTRY_SEC = 16;                         // entry video max length (seconds)
 /* ============================================== */
 
 const app = initializeApp(firebaseConfig);
@@ -821,6 +823,47 @@ async function uploadVideo(file) {
   throw new Error((j.error && j.error.message) || "Video upload failed.");
 }
 
+/* video ki lambai (seconds) upload se pehle parh lo */
+function videoLength(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    v.preload = "metadata";
+    v.muted = true;
+    v.onloadedmetadata = () => { const d = v.duration; URL.revokeObjectURL(url); resolve(d); };
+    v.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Could not read this video file.")); };
+    v.src = url;
+  });
+}
+
+/* video ka pehla frame tasveer bana lo (cover ke liye) */
+function videoCover(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    const fail = () => { URL.revokeObjectURL(url); reject(new Error("Could not make a cover picture. Please choose a picture yourself.")); };
+    v.onerror = fail;
+    v.onloadeddata = () => { v.currentTime = Math.min(0.5, (v.duration || 1) / 2); };
+    v.onseeked = () => {
+      try {
+        const w = Math.min(480, v.videoWidth || 480);
+        const h = Math.round(w * (v.videoHeight || 480) / (v.videoWidth || 480));
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        c.getContext("2d").drawImage(v, 0, 0, w, h);
+        c.toBlob(b => {
+          URL.revokeObjectURL(url);
+          if (b) resolve(new File([b], "cover.jpg", { type: "image/jpeg" })); else fail();
+        }, "image/jpeg", 0.85);
+      } catch (_) { fail(); }
+    };
+    v.src = url;
+  });
+}
+
 async function vGifts() {
   const rows = (await getDocs(collection(db, "gifts"))).docs.map(d => ({ id: d.id, ...d.data() }));
   const catLabel = Object.fromEntries(GIFT_CATS);
@@ -940,26 +983,40 @@ async function vGifts() {
   Firestore: store_items/{auto}
     name (string), type ("frame" | "entry" | "roomlock"), image (url),
     price (coins), days (0 = hamesha), active (bool), createdAt
-  Ye wahi fields hain jo app ka store_screen / inventory_service parhta hai.
+  Naye fields:
+    frameKind ("gif" | "template" | "picture")  - sirf type "frame" ke liye, baqi mein ""
+    videoUrl  (MP4 link)                        - sirf type "entry" ke liye, baqi mein ""
+    duration  (seconds, max 16)                 - sirf type "entry" ke liye, baqi mein 0
+  Room Lock: user apne room ko lock kare to koi doosra user us room mein enter nahi kar sakta
+  (ye check app ke andar hoti hai; yahan sirf store ka item banta hai).
 */
 const STORE_TYPES = [["frame", "Frame"], ["entry", "Entry"], ["roomlock", "Room Lock"]];
+const FRAME_KINDS = [["gif", "GIF"], ["template", "Template"], ["picture", "Picture"]];
+const kindLabel = Object.fromEntries(FRAME_KINDS);
+const kindOf = x => x.frameKind || "picture";     // purane frames bina frameKind ke hain => Picture
 let storeType = "frame";
+let frameFilter = "all";
 
 async function vStore() {
   if (!isOwner()) { view.innerHTML = '<p class="err">Owner only.</p>'; return; }
   const rows = (await getDocs(collection(db, "store_items"))).docs.map(d => ({ id: d.id, ...d.data() }));
   const label = Object.fromEntries(STORE_TYPES);
-  const list = rows.filter(x => x.type === storeType).sort((a, b) => (a.price || 0) - (b.price || 0));
+  const list = rows.filter(x => x.type === storeType)
+    .filter(x => storeType !== "frame" || frameFilter === "all" || kindOf(x) === frameFilter)
+    .sort((a, b) => (a.price || 0) - (b.price || 0));
+  const addName = storeType === "frame" && frameFilter !== "all" ? kindLabel[frameFilter] + " frame" : label[storeType];
   view.innerHTML = `
     <div class="bar" style="flex-wrap:wrap" id="cats">${STORE_TYPES.map(([k, l]) =>
       `<button class="${k === storeType ? "" : "ghost"}" data-cat="${k}">${l}</button>`).join("")}</div>
-    <div class="bar"><button id="add">+ New ${esc(label[storeType])}</button></div>
+    ${storeType === "frame" ? `<div class="bar" style="flex-wrap:wrap" id="kinds">${[["all", "All"], ...FRAME_KINDS].map(([k, l]) =>
+      `<button class="${k === frameFilter ? "" : "ghost"}" data-kind="${k}">${l}</button>`).join("")}</div>` : ""}
+    <div class="bar"><button id="add">+ New ${esc(addName)}</button></div>
     <div class="card" id="list">${list.length ? list.map(x => `
       <div class="row">
         ${x.image ? `<img class="thumb sq" src="${esc(x.image)}" referrerpolicy="no-referrer">` : ""}
         <div class="grow">
           <div class="t">${esc(x.name)}</div>
-          <div class="muted">🪙 ${fmtPrice(x.price)} · ${Number(x.days) > 0 ? x.days + " days" : "permanent"}</div>
+          <div class="muted">${x.type === "frame" ? `<span class="tag">${esc(kindLabel[kindOf(x)] || "Picture")}</span>` : ""}🪙 ${fmtPrice(x.price)} · ${Number(x.days) > 0 ? x.days + " days" : "permanent"}${x.type === "entry" && x.videoUrl ? " · 🎬 " + (x.duration ? x.duration + "s" : "video") : ""}</div>
         </div>
         <label class="chk" style="margin:0"><input type="checkbox" data-act="${esc(x.id)}" ${x.active !== false ? "checked" : ""}> On</label>
         <button class="ghost" data-edit="${esc(x.id)}">Edit</button>
@@ -969,24 +1026,62 @@ async function vStore() {
   const form = (x, cat) => {
     x = x || {};
     const c = x.type || cat;
+    const k = x.frameKind || (frameFilter !== "all" ? frameFilter : "picture");
     return `
       <label>Type</label>
-      <select id="si_t">${STORE_TYPES.map(([k, l]) => `<option value="${k}" ${k === c ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <select id="si_t">${STORE_TYPES.map(([v, l]) => `<option value="${v}" ${v === c ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <div id="si_kbox">
+        <label>Frame kind</label>
+        <select id="si_k">${FRAME_KINDS.map(([v, l]) => `<option value="${v}" ${v === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+      </div>
       <label>Name</label><input id="si_n" value="${esc(x.name || "")}">
       <label>Price (coins)</label><input id="si_p" type="number" inputmode="numeric" value="${esc(x.price ?? "")}">
       <label>Days (0 = permanent)</label><input id="si_d" type="number" inputmode="numeric" value="${esc(x.days ?? 0)}">
-      <label>Picture (transparent PNG is best)</label>
+      <label id="si_plabel">Picture (transparent PNG is best)</label>
       <input id="si_file" type="file" accept="image/*">
       <input id="si_i" type="hidden" value="${esc(x.image || "")}">
       <img id="si_prev" class="prev sq" ${x.image ? `src="${esc(x.image)}"` : "hidden"} referrerpolicy="no-referrer">
+      <div id="si_vbox">
+        <label>Entry video (MP4, max ${MAX_ENTRY_SEC} seconds, max 30 MB)</label>
+        <input id="si_vfile" type="file" accept="video/mp4,video/*">
+        <input id="si_v" type="hidden" value="${esc(x.videoUrl || "")}">
+        <input id="si_vd" type="hidden" value="${esc(x.duration || 0)}">
+        <div class="muted" id="si_vnow">${x.videoUrl ? "A video is already set. Choose a file only to replace it." : ""}</div>
+      </div>
       <div id="si_st" class="muted"></div>`;
   };
   const bind = () => {
+    const sync = () => {
+      const t = $("#si_t").value, gif = t === "frame" && $("#si_k").value === "gif";
+      $("#si_kbox").hidden = t !== "frame";
+      $("#si_vbox").hidden = t !== "entry";
+      $("#si_plabel").textContent = t === "entry" ? "Cover picture (optional: made from the video if empty)"
+        : gif ? "GIF file (.gif)" : "Picture (transparent PNG is best)";
+      $("#si_file").accept = gif ? "image/gif" : "image/*";
+    };
+    sync();
+    $("#si_t").onchange = sync;
+    $("#si_k").onchange = sync;
     $("#si_file").onchange = () => {
       const f = $("#si_file").files[0];
       if (!f) return;
       $("#si_prev").src = URL.createObjectURL(f);
       $("#si_prev").hidden = false;
+    };
+    $("#si_vfile").onchange = async () => {
+      const f = $("#si_vfile").files[0], now = $("#si_vnow");
+      if (!f) return;
+      now.className = "muted";
+      now.textContent = "Checking video...";
+      try {
+        const d = await videoLength(f);
+        if (d > MAX_ENTRY_SEC + 0.5) {
+          now.className = "err";
+          now.textContent = `This video is ${d.toFixed(1)} seconds. Maximum is ${MAX_ENTRY_SEC} seconds.`;
+        } else {
+          now.textContent = `Selected: ${f.name} (${d.toFixed(1)} s). Uploads when you press Save.`;
+        }
+      } catch (er) { now.className = "err"; now.textContent = er.message; }
     };
   };
   const collect = async old => {
@@ -997,16 +1092,46 @@ async function vStore() {
     if (!name) throw new Error("Enter a name.");
     if (!Number.isInteger(price) || price < 0) throw new Error("Enter a valid price.");
     if (days < 0) throw new Error("Days cannot be negative.");
-    let image = $("#si_i").value.trim();
+
+    const frameKind = type === "frame" ? $("#si_k").value : "";
     const f = $("#si_file").files[0];
+    if (frameKind === "gif" && f && f.type !== "image/gif") throw new Error("For a GIF frame, choose a .gif file.");
+
+    // entry: pehle video check karo (upload se pehle)
+    let videoUrl = "", duration = 0, vf = null;
+    if (type === "entry") {
+      videoUrl = $("#si_v").value.trim();
+      duration = Number($("#si_vd").value) || 0;
+      vf = $("#si_vfile").files[0] || null;
+      if (vf) {
+        const d = await videoLength(vf);
+        if (d > MAX_ENTRY_SEC + 0.5) throw new Error(`Video is ${d.toFixed(1)} seconds. Maximum is ${MAX_ENTRY_SEC} seconds.`);
+        duration = Math.round(d * 10) / 10;
+      } else if (!videoUrl) {
+        throw new Error("Choose a video (MP4) for an entry.");
+      }
+    }
+
+    let image = $("#si_i").value.trim();
     if (f) { $("#si_st").textContent = "Uploading picture..."; image = await uploadImage(f); }
+    else if (!image && type === "entry" && vf) {
+      $("#si_st").textContent = "Making cover picture...";
+      image = await uploadImage(await videoCover(vf));
+    }
     if (!image) throw new Error("Choose a picture.");
-    return { name, type, image, price, days, active: old ? old.active !== false : true };
+
+    if (vf) { $("#si_st").textContent = "Uploading video... (please wait)"; videoUrl = await uploadVideo(vf); }
+
+    return { name, type, image, price, days, frameKind, videoUrl, duration, active: old ? old.active !== false : true };
   };
 
   $("#cats").onclick = e => {
     const b = e.target.closest("button[data-cat]");
     if (b) { storeType = b.dataset.cat; show("store"); }
+  };
+  if ($("#kinds")) $("#kinds").onclick = e => {
+    const b = e.target.closest("button[data-kind]");
+    if (b) { frameFilter = b.dataset.kind; show("store"); }
   };
   $("#add").onclick = () => {
     openModal("New store item", form(null, storeType), async () => {
@@ -1040,7 +1165,8 @@ async function vStore() {
 /* ---------- give a store item to a user's Bag (owner) ---------- */
 /*
   Likhta hai: users/{uid}/bag/{itemId}
-    name, type, image, source:'admin', expiresAt (null = hamesha), acquiredAt
+    name, type, image, frameKind, videoUrl, duration,
+    source:'admin', expiresAt (null = hamesha), acquiredAt
 */
 async function vGiveItem() {
   if (!isOwner()) { view.innerHTML = '<p class="err">Owner only.</p>'; return; }
@@ -1051,13 +1177,14 @@ async function vGiveItem() {
     return;
   }
   const typeLabel = Object.fromEntries(STORE_TYPES);
+  const itemLabel = x => (typeLabel[x.type] || x.type) + (x.type === "frame" ? " (" + (kindLabel[kindOf(x)] || "Picture") + ")" : "") + " - " + x.name;
   view.innerHTML = `<div class="card">
     <b style="font-size:18px">Give item to user's Bag</b>
     <div class="muted">Free gift from the owner. No coins are taken.</div>
     <label>User ID</label>
     <input id="gi_uid" autocapitalize="none" placeholder="User ID (e.g. 100001)">
     <label>Item</label>
-    <select id="gi_item">${items.map(x => `<option value="${esc(x.id)}">${esc(typeLabel[x.type] || x.type)} - ${esc(x.name)}</option>`).join("")}</select>
+    <select id="gi_item">${items.map(x => `<option value="${esc(x.id)}">${esc(itemLabel(x))}</option>`).join("")}</select>
     <img id="gi_prev" class="prev sq" src="${esc(items[0].image || "")}" referrerpolicy="no-referrer">
     <label>Days (0 = permanent)</label>
     <input id="gi_days" type="number" inputmode="numeric" value="7">
@@ -1095,6 +1222,8 @@ async function vGiveItem() {
       }
       await setDoc(ref, {
         name: x.name, type: x.type, image: x.image,
+        frameKind: x.type === "frame" ? kindOf(x) : "",
+        videoUrl: x.videoUrl || "", duration: x.duration || 0,
         source: "admin", expiresAt, acquiredAt: serverTimestamp()
       });
       setMsg("Sent to " + (u.data.name || u.uid) + (days > 0 ? " for " + days + " days." : " permanently."), "ok");
