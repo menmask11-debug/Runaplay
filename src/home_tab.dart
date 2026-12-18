@@ -521,10 +521,17 @@ class _BannerSliderState extends State<_BannerSlider> {
         _count = items.length;
         if (_page >= items.length) _page = 0;
 
+        // بینر کا سائز 720×200 (چوڑائی : اونچائی = 3.6 : 1)
+        // اسکرین کی چوڑائی کے حساب سے اونچائی خود نکلتی ہے، تاکہ ہر فون پر
+        // تصویر کا تناسب ٹھیک رہے۔
+        final screenW = MediaQuery.of(context).size.width;
+        final innerW = screenW * 0.94 - 10 - 6; // viewport - side padding - border
+        final sliderH = innerW * 200 / 720 + 6 + 12; // image + border + vertical padding
+
         return Column(
           children: [
             SizedBox(
-              height: 140,
+              height: sliderH,
               child: PageView.builder(
                 controller: _ctrl,
                 clipBehavior: Clip.none,
