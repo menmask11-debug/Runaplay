@@ -2,102 +2,100 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>RunaPlay Admin</title>
 <style>
-:root{--bg:#f4f1fa;--card:#fff;--text:#1d1b24;--muted:#6b6878;--primary:#7b2ff7;--danger:#d32f2f;--line:#e4e0ee}
-@media (prefers-color-scheme:dark){:root{--bg:#15101f;--card:#211a31;--text:#f1eefa;--muted:#a49fb8;--line:#332a4a}}
-*{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+:root{--bg:#0d0a09;--card:#181210;--line:#2e231c;--gold:#dcb764;--txt:#f3ece2;--mut:#9a8d80;--red:#8e1230;--ok:#5fe08a;--bad:#e0506a;box-sizing:border-box}
+*{box-sizing:inherit;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--txt);font:15px/1.4 "Segoe UI",Roboto,system-ui,sans-serif;padding-top:env(safe-area-inset-top,0)}
 [hidden]{display:none!important}
-.center{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
-.card{background:var(--card);border-radius:16px;padding:16px;border:1px solid var(--line)}
-.login{width:100%;max-width:380px}
-h1{margin:0 0 4px;font-size:24px}
-.muted{color:var(--muted);font-size:14px}
-.err{color:var(--danger);font-size:14px}
-.ok{color:#2e7d32;font-size:14px}
-label{display:block;margin:12px 0 4px;font-size:13px;color:var(--muted)}
-input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:16px}
-input[type=checkbox]{width:auto}
-.chk{display:flex;align-items:center;gap:8px;color:var(--text);font-size:15px}
-button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--primary);color:#fff;font-weight:600}
-button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
-button.danger{background:var(--danger)}
-button.full{width:100%;margin-top:16px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
 button:disabled{opacity:.5}
-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-header b{font-size:18px}
-.badge{font-size:12px;padding:2px 8px;border-radius:20px;background:var(--primary);color:#fff;margin-left:8px}
-nav{display:flex;gap:8px;overflow-x:auto;padding:12px 16px}
-nav button{background:var(--card);color:var(--text);border:1px solid var(--line);white-space:nowrap}
-nav button.on{background:var(--primary);color:#fff;border-color:var(--primary)}
-main{padding:0 16px 40px;max-width:900px;margin:0 auto}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.stat b{display:block;font-size:30px}
-.row{display:flex;align-items:center;gap:12px;padding:12px;border-bottom:1px solid var(--line)}
-.row:last-child{border-bottom:0}
-.row .grow{flex:1;min-width:0}
-.row .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.av{width:42px;height:42px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden;flex:none}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.center{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+.login{width:100%;max-width:380px;display:grid;gap:10px}
+.login h1{text-align:center}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
+.top h1{flex:1;font-size:17px}
+.ic{width:38px;height:38px;border:1px solid var(--line);border-radius:50%;color:var(--gold);font-size:17px}
+main{max-width:600px;margin:0 auto;padding:14px 14px 100px}
+.field{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;outline:0;font-size:16px}
+.field:focus{border-color:var(--gold)}
+label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
+.bar{display:flex;gap:8px;margin-bottom:12px}
+.sub,.muted{color:var(--mut);font-size:12.5px}
+.err{color:var(--bad);font-size:13px;min-height:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat b{display:block;font-size:28px;color:var(--gold)}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px;margin-bottom:8px}
+.row .t{flex:1;min-width:0}.row b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.go{color:var(--gold)}
+.av{width:46px;height:46px;border-radius:8px;background:#a33a18;display:grid;place-items:center;font-weight:700;font-size:20px;overflow:hidden;flex:none}
 .av img{width:100%;height:100%;object-fit:cover}
-.thumb{width:64px;height:40px;border-radius:8px;object-fit:cover;flex:none;background:var(--line)}
-.thumb.sq{width:56px;height:56px;object-fit:contain}
-.prev{width:100%;max-height:150px;object-fit:cover;border-radius:10px;margin-top:8px}
-.prev.sq{object-fit:contain;max-height:120px}
-.bar{display:flex;gap:8px;margin:8px 0 12px}
-.bar input{flex:1}
-.idline{font-size:12px;color:var(--muted);word-break:break-all;user-select:all}
-.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:20px;border:1px solid var(--line);margin-right:6px;color:var(--text)}
-#modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
-#modal .card{width:100%;max-width:420px;max-height:90vh;overflow:auto}
-.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.head{display:flex;gap:14px;align-items:center;margin:4px 0 14px}
+.head .av{width:68px;height:68px;border-radius:50%;font-size:28px}
+.pill{display:inline-block;font-size:12px;padding:2px 10px;border-radius:99px;border:1px solid var(--ok);color:var(--ok);background:#12301c}
+.pill.bad{border-color:var(--bad);color:var(--bad);background:#33121a}
+.tabs{display:flex;border-bottom:1px solid var(--line);margin-bottom:6px}
+.tabs button{flex:1;padding:11px 0;color:var(--mut);border-bottom:2px solid transparent}
+.tabs button.on{color:var(--gold);border-color:var(--gold)}
+.grp{color:var(--gold);font-size:13px;margin:16px 0 4px;font-weight:600}
+.line{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:13px 2px;border-bottom:1px solid var(--line)}
+.line .t{flex:1;min-width:0}.line b{display:block;font-weight:500}.line .v{color:var(--mut);text-align:right}
+.line.bad b{color:var(--bad)}
+.dock{position:fixed;left:0;right:0;bottom:0;display:flex;max-width:600px;margin:auto;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0));background:linear-gradient(transparent,var(--bg) 30%)}
+.give{flex:1;padding:14px;border-radius:10px;background:var(--red);border:1px solid #a3254a;font-weight:600}
+.scrim{position:fixed;inset:0;background:#000b;display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{width:100%;max-width:600px;max-height:90%;overflow:auto;background:#150f0d;border:1px solid var(--line);border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0))}
+.sheet h2{text-align:center;font-size:17px}.sheet>.sub{text-align:center;margin-bottom:8px}
+.drawer{justify-content:flex-start;align-items:stretch}
+.drw{width:78%;max-width:300px;background:#150f0d;border-right:1px solid var(--line);padding:calc(16px + env(safe-area-inset-top,0)) 12px 16px;overflow:auto}
+.drw h2{font-size:18px;color:var(--gold)}.drw .sub{margin-bottom:14px}
+.drw button,.drw a{display:block;width:100%;text-align:left;padding:12px;border-radius:8px;color:var(--txt);text-decoration:none;margin-bottom:4px}
+.drw .on{background:#2a1d14;color:var(--gold)}
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;max-height:230px;overflow:auto}
+.it{padding:8px 4px;border:1px solid var(--line);border-radius:8px;text-align:center;font-size:12px;color:var(--mut)}
+.it img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+.it.on{border-color:var(--gold);color:var(--txt)}
+.two{display:flex;gap:10px}.two input:last-child{max-width:90px}
+.pri{width:100%;padding:13px;border-radius:10px;background:#7b6234;color:#fff;font-weight:600;margin-top:12px}
+.pri.bad{background:#7b1d2e}
+.sec{width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);margin-top:8px}
+.rainbow{font-weight:700;background:linear-gradient(90deg,#ff3b3b,#ffb02e,#f4e842,#3be06b,#38a8ff,#b45cff,#ff3b3b);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:rb 3s linear infinite}
+@keyframes rb{to{background-position:200% center}}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2b2118;border:1px solid var(--gold);padding:10px 16px;border-radius:10px;z-index:40;max-width:90%}
+@media (prefers-reduced-motion:reduce){.rainbow{animation:none;color:var(--gold);background:none}}
 </style>
 </head>
 <body>
 
 <div id="login" class="center">
-  <form id="lform" class="card login">
+  <form id="lform" class="login">
     <h1>RunaPlay Admin</h1>
-    <div class="muted">Sign in to manage the app</div>
-    <label>Username</label>
-    <input id="lu" autocomplete="username" autocapitalize="none" required>
-    <label>Password</label>
-    <input id="lp" type="password" autocomplete="current-password" required>
-    <div id="lerr" class="err" style="margin-top:10px"></div>
-    <button class="full" type="submit">Login</button>
+    <input class="field" id="lu" placeholder="Username" autocomplete="username" autocapitalize="none" required>
+    <input class="field" id="lp" type="password" placeholder="Password" autocomplete="current-password" required>
+    <div id="lerr" class="err"></div>
+    <button class="pri" type="submit">Login</button>
   </form>
 </div>
 
 <div id="app" hidden>
-  <header>
-    <div><b>RunaPlay Admin</b><span id="who" class="badge"></span></div>
-    <button class="ghost" id="logout">Logout</button>
-  </header>
-  <nav id="nav"></nav>
+  <div class="top"><button class="ic" id="mn" aria-label="Menu">☰</button><h1 id="ttl">Dashboard</h1><button class="ic" id="lo" aria-label="Logout">⎋</button></div>
   <main id="view"></main>
+  <div class="dock" id="dock" hidden><button class="give" id="gv">🎁 Give Item</button></div>
 </div>
-
-<div id="modal" hidden>
-  <div class="card">
-    <b id="mtitle" style="font-size:18px"></b>
-    <div id="mbody"></div>
-    <div class="acts">
-      <button class="ghost" id="mcancel">Cancel</button>
-      <button id="msave">Save</button>
-    </div>
-  </div>
-</div>
+<div id="drawer" class="scrim drawer" hidden><nav class="drw" id="nav"></nav></div>
+<div id="host"></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword }
-  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, where, orderBy, limit,
-  increment, serverTimestamp, getCountFromServer, writeBatch, runTransaction }
-  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, where, orderBy, limit, increment, serverTimestamp, getCountFromServer, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-/* ====== SETTINGS (change here if needed) ====== */
+/* ====== SETTINGS ====== */
 const firebaseConfig = {
   apiKey: "AIzaSyCiYGrvpBSjHNmYDUJxZGmm6aALyXUhVa4",
   authDomain: "runaplay-a79a2.firebaseapp.com",
@@ -106,134 +104,82 @@ const firebaseConfig = {
   messagingSenderId: "1035634115889",
   appId: "1:1035634115889:android:43f0243a78248ec6ee5c10"
 };
-const DOMAIN = "@runaplay-admin.com";            // username "owner" => owner@runaplay-admin.com
-const OWNER_EMAIL = "owner" + DOMAIN;             // the super admin login
+const DOMAIN = "@runaplay-admin.com";
+const OWNER_EMAIL = "owner" + DOMAIN;
 const REGIONS = ["Pakistan", "India", "Bangladesh", "Philippines", "Myanmar", "Arab"];
-const IMGBB_KEY = "05eb2872f0765f4264024d516f718455"; // ImgBB API key for banner images
-const MAX_ENTRY_SEC = 16;                         // entry video max length (seconds)
-/* ============================================== */
+const OLD_PANEL = "admin-old.html";   // old file, used for Banners / Frames / Gifts / Store
+/* ====================== */
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
-
-const $ = s => document.querySelector(s);
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
+const $ = s => document.querySelector(s), view = $("#view");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const view = $("#view");
-let me = null, cur = "dash";
-const isOwner = () => me && me.role === "owner";
+let me = null, page = "dash", U = null, tab = "Overview", users = [];
+const owner = () => me && me.role === "owner";
+const rid = v => (v !== undefined && v !== null && v !== "") ? `<span class="rainbow">${esc(v)}</span>` : "-";
+const toast = m => { const t = document.createElement("div"); t.className = "toast"; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2600); };
+const errText = e => e.code ? e.code + " " + e.message : e.message;
+const regionOptions = sel => `<option value="">None</option>` + REGIONS.map(r => `<option ${r === sel ? "selected" : ""}>${r}</option>`).join("");
+const avatar = u => `<div class="av">${u.photo ? `<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : esc((u.name || "?")[0])}</div>`;
 
-/* ---------- image upload (ImgBB) ---------- */
-async function uploadImage(file) {
-  if (file.size > 30 * 1024 * 1024) throw new Error("Image is too big (max 30 MB).");
-  try {
-    const fd = new FormData();
-    fd.append("image", file);
-    const r = await fetch("https://api.imgbb.com/1/upload?key=" + IMGBB_KEY,
-      { method: "POST", body: fd, signal: AbortSignal.timeout(20000) });
-    const j = await r.json();
-    if (j.success) return j.data.url;
-    console.warn("ImgBB rejected", j);
-  } catch (e) {
-    console.warn("ImgBB failed", e);
-  }
-  // ImgBB fail ho to Cloudinary (app ki profile photos wala account)
-  const fd2 = new FormData();
-  fd2.append("file", file);
-  fd2.append("upload_preset", "runaplay_profiles");
-  const r2 = await fetch("https://api.cloudinary.com/v1_1/umohbbwi/image/upload",
-    { method: "POST", body: fd2 });
-  const j2 = await r2.json();
-  if (j2.secure_url) return j2.secure_url;
-  throw new Error((j2.error && j2.error.message) || "Image upload failed.");
+function sheet(html) {
+  const s = document.createElement("div");
+  s.className = "scrim";
+  s.innerHTML = `<div class="sheet" role="dialog">${html}</div>`;
+  s.onclick = e => { if (e.target === s) s.remove(); };
+  $("#host").append(s);
+  s.close = () => s.remove();
+  s.q = x => s.querySelector(x);
+  return s;
 }
 
-/* ---------- login / logout ---------- */
+/* ---------- login ---------- */
 $("#lform").onsubmit = async e => {
   e.preventDefault();
   $("#lerr").textContent = "";
   const u = $("#lu").value.trim().toLowerCase();
-  const email = u.includes("@") ? u : u + DOMAIN;
-  try {
-    await signInWithEmailAndPassword(auth, email, $("#lp").value);
-  } catch (er) {
-    const m = {
-      "auth/invalid-credential": "Wrong username or password.",
-      "auth/user-not-found": "Wrong username or password.",
-      "auth/wrong-password": "Wrong username or password.",
-      "auth/operation-not-allowed": "Email/Password sign-in is not enabled in Firebase.",
-      "auth/too-many-requests": "Too many attempts. Try again later."
-    };
-    $("#lerr").textContent = m[er.code] || (er.code + " " + er.message);
+  try { await signInWithEmailAndPassword(auth, u.includes("@") ? u : u + DOMAIN, $("#lp").value); }
+  catch (er) {
+    const m = { "auth/invalid-credential": "Wrong username or password.", "auth/user-not-found": "Wrong username or password.", "auth/wrong-password": "Wrong username or password.", "auth/operation-not-allowed": "Email/Password sign-in is not enabled in Firebase.", "auth/too-many-requests": "Too many attempts. Try again later." };
+    $("#lerr").textContent = m[er.code] || errText(er);
   }
 };
-$("#logout").onclick = () => signOut(auth);
+$("#lo").onclick = () => signOut(auth);
 
 onAuthStateChanged(auth, async user => {
-  if (!user) {
-    me = null;
-    $("#app").hidden = true;
-    $("#login").hidden = false;
-    return;
-  }
+  if (!user) { me = null; $("#app").hidden = true; $("#login").hidden = false; return; }
   try {
-    if ((user.email || "").toLowerCase() === OWNER_EMAIL) {
-      me = { role: "owner", region: "", uid: user.uid };
-    } else {
+    if ((user.email || "").toLowerCase() === OWNER_EMAIL) me = { role: "owner", region: "", uid: user.uid };
+    else {
       const s = await getDoc(doc(db, "admins", user.uid));
-      if (!s.exists() || s.data().role !== "manager") {
-        await signOut(auth);
-        $("#lerr").textContent = "This account has no panel access.";
-        return;
-      }
+      if (!s.exists() || s.data().role !== "manager") { await signOut(auth); $("#lerr").textContent = "This account has no panel access."; return; }
       me = { role: "manager", region: s.data().region || "", uid: user.uid };
     }
-  } catch (er) {
-    await signOut(auth);
-    $("#lerr").textContent = er.message;
-    return;
-  }
-  $("#login").hidden = true;
-  $("#app").hidden = false;
-  $("#who").textContent = isOwner() ? "Owner" : "Manager: " + (me.region || "-");
-  show("dash");
+  } catch (er) { await signOut(auth); $("#lerr").textContent = er.message; return; }
+  $("#login").hidden = true; $("#app").hidden = false;
+  go("dash");
 });
 
-/* ---------- tabs ---------- */
-const tabs = () => [["dash", "Dashboard"], ["users", "Users"], ["rooms", "Rooms"],
-  ...(isOwner() ? [["coins", "Coins / Diamonds"], ["gifts", "Gifts"], ["vip", "VIP / SVIP"], ["setid", "Set ID"], ["banners", "Banners"], ["frames", "Frames"], ["sendframe", "Send Frame"], ["store", "Store"], ["giveitem", "Give Item"], ["managers", "Managers"]] : [])];
-function renderNav() {
-  $("#nav").innerHTML = tabs().map(([k, l]) => `<button data-tab="${k}" class="${k === cur ? "on" : ""}">${l}</button>`).join("");
-}
-$("#nav").onclick = e => { const b = e.target.closest("button[data-tab]"); if (b) show(b.dataset.tab); };
-async function show(t) {
-  cur = t;
-  renderNav();
-  view.innerHTML = '<p class="muted">Loading...</p>';
-  try { await VIEWS[t](); }
-  catch (er) {
-    view.innerHTML = `<p class="err">${esc(er.code || "")} ${esc(er.message)}</p>
-      <p class="muted">If this mentions "permission", the Firestore rules must allow the admin panel.</p>`;
-  }
+/* ---------- menu / pages ---------- */
+const PAGES = () => [["dash", "Dashboard"], ["users", "Users"], ["rooms", "Rooms"], ...(owner() ? [["managers", "Managers"]] : [])];
+$("#mn").onclick = () => {
+  $("#nav").innerHTML = `<h2>RunaPlay</h2><div class="sub">${owner() ? "Owner" : "Manager: " + esc(me.region || "-")}</div>` +
+    PAGES().map(([k, l]) => `<button data-p="${k}" class="${k === page ? "on" : ""}">${l}</button>`).join("") +
+    (owner() ? `<a href="${OLD_PANEL}">Banners, Frames, Gifts, Store</a>` : "");
+  $("#drawer").hidden = false;
+};
+$("#drawer").onclick = e => { const b = e.target.closest("[data-p]"); if (b) go(b.dataset.p); if (b || e.target.id === "drawer") $("#drawer").hidden = true; };
+
+const VIEWS = { dash: vDash, users: vUsers, rooms: vRooms, managers: vManagers };
+async function go(p) {
+  page = p; U = null;
+  $("#dock").hidden = true;
+  $("#ttl").textContent = Object.fromEntries(PAGES())[p] || "";
+  view.innerHTML = '<p class="sub">Loading...</p>';
+  try { await VIEWS[p](); }
+  catch (er) { view.innerHTML = `<p class="err">${esc(errText(er))}</p><p class="sub">If this mentions "permission", the Firestore rules must allow the admin panel.</p>`; }
 }
 
-/* ---------- modal ---------- */
-function openModal(title, body, onSave) {
-  $("#mtitle").textContent = title;
-  $("#mbody").innerHTML = body;
-  $("#modal").hidden = false;
-  $("#msave").onclick = async () => {
-    $("#msave").disabled = true;
-    try { await onSave(); $("#modal").hidden = true; show(cur); }
-    catch (er) { alert(er.message); }
-    $("#msave").disabled = false;
-  };
-}
-$("#mcancel").onclick = () => { $("#modal").hidden = true; };
-const regionOptions = sel => `<option value="">None</option>` +
-  REGIONS.map(r => `<option ${r === sel ? "selected" : ""}>${r}</option>`).join("");
-
-/* ---------- find a user by display ID (100001) or long Firestore ID ---------- */
+/* ---------- find user by displayId (100001) or long ID ---------- */
 async function findUser(input) {
   const raw = String(input || "").trim();
   if (!raw) return null;
@@ -246,1108 +192,277 @@ async function findUser(input) {
 }
 
 /* ---------- dashboard ---------- */
-const card = (l, n) => `<div class="card stat"><span class="muted">${l}</span><b>${n}</b></div>`;
+const stat = (l, n) => `<div class="card stat"><span class="muted">${l}</span><b>${n}</b></div>`;
 const cnt = async (name, ...c) => (await getCountFromServer(query(collection(db, name), ...c))).data().count;
 async function vDash() {
-  const sc = isOwner() ? [] : [where("region", "==", me.region)];
-  let html = card("Users", await cnt("users", ...sc)) + card("Rooms", await cnt("rooms", ...sc));
-  if (isOwner()) {
-    html += card("Managers", await cnt("admins")) + card("Blocked users", await cnt("users", where("banned", "==", true)));
-  }
-  view.innerHTML = `<div class="grid">${html}</div>`;
+  const sc = owner() ? [] : [where("region", "==", me.region)];
+  let h = stat("Users", await cnt("users", ...sc)) + stat("Rooms", await cnt("rooms", ...sc));
+  if (owner()) h += stat("Managers", await cnt("admins")) + stat("Blocked users", await cnt("users", where("banned", "==", true)));
+  view.innerHTML = `<div class="grid">${h}</div>`;
 }
 
-/* ---------- users ---------- */
+/* ---------- users list ---------- */
 async function vUsers() {
   const col = collection(db, "users");
-  const q = isOwner() ? query(col, orderBy("diamonds", "desc"), limit(300))
-                      : query(col, where("region", "==", me.region), limit(300));
-  const rows = (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
-  view.innerHTML = `<div class="bar"><input id="q" placeholder="Search name or ID"></div><div class="card" id="list"></div>`;
+  const q = owner() ? query(col, orderBy("diamonds", "desc"), limit(300)) : query(col, where("region", "==", me.region), limit(300));
+  users = (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
+  view.innerHTML = `<div class="bar"><input class="field" id="q" placeholder="Search name or ID" inputmode="search"><button class="ic" id="fd" aria-label="Find exact ID" style="flex:none">⌕</button></div><div id="ul"></div>`;
   const draw = () => {
     const t = $("#q").value.trim().toLowerCase();
-    const list = rows.filter(u => String(u.name || "").toLowerCase().includes(t) || u.id.toLowerCase().includes(t) || String(u.displayId ?? "").includes(t));
-    $("#list").innerHTML = list.length ? list.map(u => `
-      <div class="row">
-        <div class="av">${u.photo ? `<img src="${esc(u.photo)}" referrerpolicy="no-referrer">` : esc((u.name || "?")[0])}</div>
-        <div class="grow">
-          <div class="t">${esc(u.name)}${u.banned ? " (blocked)" : ""}</div>
-          <div class="muted">${esc(u.region || "No region")} · 🪙 ${u.coins ?? 0} · 💎 ${u.diamonds ?? 0}</div>
-          <div class="idline">ID: ${esc(u.displayId ?? "-")} · ${esc(u.id)}</div>
-        </div>
-        <button class="ghost" data-id="${esc(u.id)}">Edit</button>
-      </div>`).join("") : '<p class="muted">No users</p>';
+    const l = users.filter(u => String(u.name || "").toLowerCase().includes(t) || u.id.toLowerCase().includes(t) || String(u.displayId ?? "").includes(t));
+    $("#ul").innerHTML = l.length ? l.map(u => `<button class="row" data-id="${esc(u.id)}">${avatar(u)}<span class="t"><b>${esc(u.name || "No name")}${u.banned ? " (blocked)" : ""}</b><small class="sub">${rid(u.displayId)} / ${esc(u.region || "-")}</small></span><span class="go">›</span></button>`).join("") : '<p class="sub">No users match. Use ⌕ to find an exact ID.</p>';
   };
-  $("#q").oninput = draw;
-  $("#list").onclick = e => {
-    const b = e.target.closest("button[data-id]");
-    if (!b) return;
-    const u = rows.find(x => x.id === b.dataset.id);
-    const owner = isOwner();
-    openModal(u.name || "User", `
-      ${owner ? `
-      <label>Country / Region</label><select id="f_region">${regionOptions(u.region)}</select>
-      <label>Add coins (negative to remove)</label><input id="f_coins" type="number" value="0">
-      <label>Add diamonds (negative to remove)</label><input id="f_dia" type="number" value="0">` : ""}
-      <label class="chk" style="margin-top:14px"><input id="f_ban" type="checkbox" ${u.banned ? "checked" : ""}> Blocked</label>`,
-      async () => {
-        const data = { banned: $("#f_ban").checked };
-        if (owner) {
-          data.region = $("#f_region").value;
-          const c = parseInt($("#f_coins").value) || 0, d = parseInt($("#f_dia").value) || 0;
-          if (c) data.coins = increment(c);
-          if (d) data.diamonds = increment(d);
-        }
-        await setDoc(doc(db, "users", u.id), data, { merge: true });
+  $("#q").oninput = draw; draw();
+  $("#fd").onclick = async () => {
+    try {
+      const u = await findUser($("#q").value);
+      if (!u) return toast("User not found.");
+      if (!owner() && u.data.region !== me.region) return toast("This user is not in your region.");
+      openUser(u.uid);
+    } catch (er) { toast(errText(er)); }
+  };
+  view.onclick = e => { const b = e.target.closest("[data-id]"); if (b) openUser(b.dataset.id); };
+}
+
+/* ---------- user detail ---------- */
+async function loadUser(id) {
+  const s = await getDoc(doc(db, "users", id));
+  if (!s.exists()) throw new Error("User not found.");
+  U = { id, ...s.data() };
+}
+async function openUser(id) {
+  tab = "Overview";
+  try { await loadUser(id); await renderDetail(); } catch (er) { toast(errText(er)); }
+}
+async function refresh() { await loadUser(U.id); await renderDetail(); }
+
+async function renderDetail() {
+  const d = U, ts = t => t?.toDate ? t.toDate() : null;
+  const vipTxt = k => { const t = ts(d[k + "Until"]); return t && t > new Date() ? `${k.toUpperCase()}${d[k + "Level"] || 1} until ${t.toLocaleDateString()}` : "None"; };
+  const L = (ic, t, v) => `<div class="line"><span>${ic}</span><span class="t"><b>${t}</b></span><span class="v">${v}</span></div>`;
+  const C = (ic, t, s, key, cls = "") => `<button class="line ${cls}" data-a="${key}"><span>${ic}</span><span class="t"><b>${t}</b><small class="sub">${s}</small></span><span class="v">›</span></button>`;
+  let body = "";
+  if (tab === "Overview") body = L("🛡", "Account status", d.banned ? '<span class="pill bad">Blocked</span>' : '<span class="pill">Normal</span>') + L("🌍", "Region", esc(d.region || "-")) + L("🪙", "Coins", d.coins ?? 0) + L("💎", "Diamonds", d.diamonds ?? 0) + L("👑", "VIP", vipTxt("vip")) + L("💠", "SVIP", vipTxt("svip")) + L("🆔", "Long ID", `<small>${esc(d.id)}</small>`);
+  if (tab === "Controls") body = `<div class="grp">Access controls</div>${C("⛔", d.banned ? "Unblock user" : "Block user", "Disable login access", "ban", "bad")}` +
+    (owner() ? `<div class="grp">User actions</div>${C("🌍", "Change region", esc(d.region || "None"), "region")}${C("✚", "Set short ID", "Give an ID from 1 to 99999", "setid")}${C("🪙", "Coins & diamonds", "Add or remove", "coins")}` : "");
+  if (tab === "Props") {
+    let bag = [];
+    try { bag = (await getDocs(collection(db, "users", d.id, "bag"))).docs.map(x => ({ id: x.id, ...x.data() })); } catch {}
+    body = bag.length ? bag.map(b => { const e = ts(b.expiresAt); return `<div class="line"><span class="t"><b>${esc(b.name)}</b><small class="sub">${esc(b.type)}${b.frameKind ? " · " + esc(b.frameKind) : ""}</small></span><span class="v">${e ? "until " + e.toLocaleDateString() : "forever"}</span>${owner() ? `<button class="go" data-rm="${esc(b.id)}" aria-label="Remove">✕</button>` : ""}</div>`; }).join("") : '<p class="sub" style="padding:16px 2px">No items in the Bag yet.</p>';
+  }
+  if (tab === "Identity") body = `<div class="grp">Identity</div>${L("🌍", "Region", esc(d.region || "-"))}${L("🪙", "Coin seller", d.isCoinSeller ? "Yes" : "No")}${L("💰", "Seller coins", d.sellerCoins ?? 0)}` + (owner() ? `<div class="grp">Management</div>${C("🪙", d.isCoinSeller ? "Remove coin seller" : "Make coin seller", "Seller portal access", "seller")}` : "");
+
+  $("#ttl").textContent = "User Detail";
+  $("#dock").hidden = !owner();
+  view.innerHTML = `<div class="head">${avatar(d)}<div><b style="font-size:18px">${esc(d.name || "No name")}</b><div class="sub">ID: ${rid(d.displayId)} · ${esc(d.region || "-")}</div></div></div>
+    <div class="tabs">${["Overview", "Controls", "Props", "Identity"].map(t => `<button data-t="${t}" class="${t === tab ? "on" : ""}">${t}</button>`).join("")}</div>${body}`;
+  view.onclick = async e => {
+    const t = e.target.closest("[data-t]"), a = e.target.closest("[data-a]"), r = e.target.closest("[data-rm]");
+    if (t) { tab = t.dataset.t; renderDetail(); }
+    else if (a) { try { await act(a.dataset.a); } catch (er) { toast(errText(er)); } }
+    else if (r && confirm("Remove this item from the Bag?")) { await deleteDoc(doc(db, "users", U.id, "bag", r.dataset.rm)); renderDetail(); }
+  };
+}
+$("#gv").onclick = () => giveMenu();
+
+async function act(a) {
+  const ref = doc(db, "users", U.id);
+  if (a === "ban") { await setDoc(ref, { banned: !U.banned }, { merge: true }); await refresh(); toast("Saved"); }
+  else if (a === "seller") { await setDoc(ref, { isCoinSeller: !U.isCoinSeller }, { merge: true }); await refresh(); toast("Saved"); }
+  else if (a === "region") {
+    const s = sheet(`<h2>Change region</h2><select class="field" id="rg" style="margin-top:12px">${regionOptions(U.region)}</select><button class="pri" id="ok">Save</button>`);
+    s.q("#ok").onclick = async () => { await setDoc(ref, { region: s.q("#rg").value }, { merge: true }); s.close(); await refresh(); toast("Saved"); };
+  }
+  else if (a === "setid") setIdSheet();
+  else if (a === "coins") coinSheet();
+}
+
+/* ---------- set short ID ---------- */
+function setIdSheet() {
+  const s = sheet(`<h2>Set short ID</h2><p class="sub">${esc(U.name || U.id)} · now ${esc(U.displayId ?? "-")}</p><input class="field" id="ni" type="number" inputmode="numeric" placeholder="New ID (1 - 99999)"><div class="err" id="nm"></div><button class="pri" id="ok">Set ID</button>`);
+  s.q("#ok").onclick = async () => {
+    const newId = Number(s.q("#ni").value), msg = t => s.q("#nm").textContent = t;
+    if (!Number.isInteger(newId) || newId < 1 || newId > 99999) return msg("ID must be a whole number from 1 to 99999.");
+    s.q("#ok").disabled = true;
+    try {
+      const taken = await findUser(String(newId));
+      if (taken && taken.uid !== U.id) { msg("This ID is already taken."); s.q("#ok").disabled = false; return; }
+      if (!confirm(`Set ID ${newId} for ${U.name || U.id}?`)) { s.q("#ok").disabled = false; return; }
+      await runTransaction(db, async tx => {
+        const idRef = doc(db, "displayIds", String(newId)), userRef = doc(db, "users", U.id);
+        const idSnap = await tx.get(idRef), userSnap = await tx.get(userRef);
+        if (idSnap.exists() && idSnap.data().uid !== U.id) throw new Error("This ID is already taken.");
+        const old = userSnap.data().displayId;
+        if (old !== undefined && old !== null && String(old) !== String(newId)) tx.delete(doc(db, "displayIds", String(old)));
+        tx.set(idRef, { uid: U.id, at: serverTimestamp() });
+        tx.update(userRef, { displayId: newId });
       });
+      s.close(); await refresh(); toast("ID changed");
+    } catch (er) { msg(errText(er)); s.q("#ok").disabled = false; }
   };
-  draw();
+}
+
+/* ---------- coins & diamonds ---------- */
+function coinSheet() {
+  const s = sheet(`<h2>Coins &amp; diamonds</h2><p class="sub">${esc(U.name || U.id)} · 🪙 ${U.coins ?? 0} · 💎 ${U.diamonds ?? 0} · Seller 🪙 ${U.sellerCoins ?? 0}</p>
+    <label>Action</label><select class="field" id="ca"><option value="add">Add</option><option value="remove">Remove</option></select>
+    <label>Where</label><select class="field" id="ct"><option value="wallet">User wallet</option><option value="seller">Coin seller portal</option></select>
+    <label>What</label><select class="field" id="cc"><option value="coins">Coins</option><option value="diamonds">Diamonds</option></select>
+    <label>Amount (whole number)</label><input class="field" id="cm" type="number" inputmode="numeric">
+    <label>Note (optional)</label><input class="field" id="cn" maxlength="60">
+    <div class="err" id="cx"></div><button class="pri" id="cg">Apply</button>`);
+  s.q("#ct").onchange = () => { const sl = s.q("#ct").value === "seller"; if (sl) s.q("#cc").value = "coins"; s.q("#cc").disabled = sl; };
+  s.q("#cg").onclick = async () => {
+    const msg = t => s.q("#cx").textContent = t;
+    const act = s.q("#ca").value, target = s.q("#ct").value, cur = target === "seller" ? "coins" : s.q("#cc").value;
+    const raw = Number(s.q("#cm").value), note = s.q("#cn").value.trim();
+    if (!Number.isInteger(raw) || raw <= 0 || raw > 1e12) return msg("Enter a whole number bigger than 0.");
+    const amount = act === "remove" ? -raw : raw, field = target === "seller" ? "sellerCoins" : cur, recCol = target === "seller" ? "seller_records" : "coin_records";
+    const n = note || (amount > 0 ? "Added by admin" : "Removed by admin");
+    if (!confirm(`${act === "remove" ? "Remove" : "Add"} ${raw} ${cur} ${act === "remove" ? "from" : "to"} ${U.name || U.id}?`)) return;
+    s.q("#cg").disabled = true;
+    try {
+      const ref = doc(db, "users", U.id);
+      await runTransaction(db, async tx => {
+        const bal = Number(((await tx.get(ref)).data() || {})[field]) || 0;
+        if (amount < 0 && bal < raw) throw new Error(`Not enough ${cur}: the user has only ${bal}.`);
+        const up = { [field]: increment(amount) };
+        if (target === "seller" && amount > 0) up.isCoinSeller = true;
+        tx.set(ref, up, { merge: true });
+        if (cur !== "diamonds") tx.set(doc(collection(db, "users", U.id, recCol)), { amount, note: n, createdAt: serverTimestamp() });
+      });
+      if (cur === "diamonds") { try { await addDoc(collection(db, "users", U.id, "diamond_records"), { amount, note: n, by: me.uid, createdAt: serverTimestamp() }); } catch (_) {} }
+      s.close(); await refresh(); toast("Done");
+    } catch (er) { msg(errText(er)); s.q("#cg").disabled = false; }
+  };
+}
+
+/* ---------- Give Item ---------- */
+function giveMenu() {
+  const rows = [["frame", "🖼", "Send Frame", "From the Frames list"], ["store", "🎁", "Send Store Item", "Frame, Entry or Room Lock"], ["vip", "👑", "Give VIP / SVIP", "Level and days"], ["coins", "🪙", "Coins & diamonds", "Add or remove"]];
+  const s = sheet(`<h2>Give item</h2><p class="sub">To ${esc(U.name || U.id)}</p>` + rows.map(r => `<button class="line" data-g="${r[0]}"><span>${r[1]}</span><span class="t"><b>${r[2]}</b><small class="sub">${r[3]}</small></span><span class="v">›</span></button>`).join(""));
+  s.onclick = e => {
+    if (e.target === s) return s.close();
+    const b = e.target.closest("[data-g]"); if (!b) return;
+    s.close();
+    const g = b.dataset.g;
+    if (g === "frame") picker("Send Frame", "frames", x => x.imageUrl, (x, days) => grantBag(x.id, { name: x.name, type: "frame", image: x.imageUrl || "", fileUrl: x.fileUrl || "", frameKind: x.kind || "picture" }, days));
+    else if (g === "store") picker("Send Store Item", "store_items", x => x.image, (x, days) => grantBag(x.id, { name: x.name, type: x.type, image: x.image, frameKind: x.type === "frame" ? (x.frameKind || "picture") : "", videoUrl: x.videoUrl || "", duration: x.duration || 0 }, days));
+    else if (g === "vip") vipSheet();
+    else coinSheet();
+  };
+}
+
+async function grantBag(itemId, payload, days) {
+  const ref = doc(db, "users", U.id, "bag", itemId), old = await getDoc(ref);
+  let expiresAt = null;
+  if (days > 0) {
+    let base = Date.now();
+    if (old.exists()) {
+      const e = old.data().expiresAt;
+      if (e === null || e === undefined) throw new Error("User already has this item forever.");
+      if (e.toDate && e.toDate().getTime() > base) base = e.toDate().getTime();
+    }
+    expiresAt = new Date(base + days * 864e5);
+  }
+  await setDoc(ref, { ...payload, source: "admin", expiresAt, acquiredAt: serverTimestamp() });
+}
+
+async function picker(title, col, imgOf, give) {
+  const s = sheet(`<h2>${esc(title)}</h2><p class="sub">To ${esc(U.name || U.id)}</p>
+    <input class="field" id="ps" placeholder="Search"><div class="picks" id="pg"><p class="sub">Loading items...</p></div>
+    <div class="two"><input class="field" id="pk" placeholder="Select an item above" readonly><input class="field" id="pd" type="number" min="0" value="7" aria-label="Days"></div>
+    <p class="sub" style="text-align:left">Days (0 = forever)</p><div class="err" id="pm"></div>
+    <button class="pri" id="pgo">Give</button><button class="sec" id="pc">Cancel</button>`);
+  let items = [], pick = null;
+  try { items = (await getDocs(collection(db, col))).docs.map(d => ({ id: d.id, ...d.data() })); } catch (er) { s.q("#pm").textContent = errText(er); }
+  const draw = () => {
+    const k = s.q("#ps").value.trim().toLowerCase(), l = items.filter(i => !k || String(i.name).toLowerCase().includes(k));
+    s.q("#pg").innerHTML = l.length ? l.map(i => `<button class="it ${pick?.id === i.id ? "on" : ""}" data-i="${esc(i.id)}">${imgOf(i) ? `<img src="${esc(imgOf(i))}" alt="" referrerpolicy="no-referrer">` : ""}${esc(i.name)}</button>`).join("") : '<p class="sub">No items found.</p>';
+  };
+  s.q("#pg").onclick = e => { const b = e.target.closest("[data-i]"); if (b) { pick = items.find(i => i.id === b.dataset.i); s.q("#pk").value = pick.name; draw(); } };
+  s.q("#ps").oninput = draw; draw();
+  s.q("#pc").onclick = () => s.close();
+  s.q("#pgo").onclick = async () => {
+    const days = parseInt(s.q("#pd").value, 10);
+    if (!pick) return s.q("#pm").textContent = "Pick an item first.";
+    if (!Number.isInteger(days) || days < 0 || days > 3650) return s.q("#pm").textContent = "Days must be from 0 to 3650.";
+    if (!confirm(`Give "${pick.name}" (${days > 0 ? days + " days" : "forever"}) to ${U.name || U.id}?`)) return;
+    s.q("#pgo").disabled = true;
+    try { await give(pick, days); s.close(); toast("Item given"); if (tab === "Props") renderDetail(); }
+    catch (er) { s.q("#pm").textContent = errText(er); s.q("#pgo").disabled = false; }
+  };
+}
+
+function vipSheet() {
+  const s = sheet(`<h2>Give VIP / SVIP</h2><p class="sub">Free gift. No coins are taken.</p>
+    <label>Type</label><select class="field" id="vt"><option value="vip">VIP</option><option value="svip">SVIP</option></select>
+    <label>Level (1 - 10)</label><select class="field" id="vl">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join("")}</select>
+    <label>Days</label><input class="field" id="vd" type="number" inputmode="numeric" value="30">
+    <div class="err" id="vm"></div><button class="pri" id="vg">Give</button><button class="pri bad" id="vr">Remove selected type</button>`);
+  const log = async note => { try { await addDoc(collection(db, "users", U.id, "vip_records"), { note, by: me.uid, createdAt: serverTimestamp() }); } catch (_) {} };
+  s.q("#vg").onclick = async () => {
+    const t = s.q("#vt").value, lvl = Number(s.q("#vl").value), days = parseInt(s.q("#vd").value, 10), msg = x => s.q("#vm").textContent = x;
+    if (!Number.isInteger(days) || days < 1 || days > 3650) return msg("Days must be from 1 to 3650.");
+    const label = t.toUpperCase() + lvl;
+    if (!confirm(`Give ${label} for ${days} days to ${U.name || U.id}?`)) return;
+    try {
+      const oldMs = U[t + "Until"]?.toDate ? U[t + "Until"].toDate().getTime() : 0;
+      const base = (oldMs > Date.now() && Number(U[t + "Level"]) === lvl) ? oldMs : Date.now();
+      await setDoc(doc(db, "users", U.id), { [t + "Level"]: lvl, [t + "Until"]: new Date(base + days * 864e5) }, { merge: true });
+      await log(`${label} ${days} days (given by owner)`);
+      s.close(); await refresh(); toast("Done");
+    } catch (er) { msg(errText(er)); }
+  };
+  s.q("#vr").onclick = async () => {
+    const t = s.q("#vt").value;
+    if (!confirm(`Remove ${t.toUpperCase()} from ${U.name || U.id}?`)) return;
+    try {
+      await setDoc(doc(db, "users", U.id), { [t + "Level"]: 0, [t + "Until"]: new Date(Date.now() - 1000) }, { merge: true });
+      await log(`${t.toUpperCase()} removed by owner`);
+      s.close(); await refresh(); toast("Removed");
+    } catch (er) { s.q("#vm").textContent = errText(er); }
+  };
 }
 
 /* ---------- rooms ---------- */
 async function vRooms() {
   const col = collection(db, "rooms");
-  const q = isOwner() ? query(col, orderBy("createdAt", "desc"), limit(200))
-                      : query(col, where("region", "==", me.region), limit(200));
+  const q = owner() ? query(col, orderBy("createdAt", "desc"), limit(200)) : query(col, where("region", "==", me.region), limit(200));
   const rows = (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
-  view.innerHTML = `<div class="card" id="list">${rows.length ? rows.map(r => `
-    <div class="row">
-      <div class="grow"><div class="t">${esc(r.title)}</div>
-      <div class="muted">Host: ${esc(r.hostName)} · ${esc(r.region || "-")}</div></div>
-      <button class="danger" data-id="${esc(r.id)}">Delete</button>
-    </div>`).join("") : '<p class="muted">No rooms</p>'}</div>`;
-  $("#list").onclick = async e => {
-    const b = e.target.closest("button[data-id]");
+  view.innerHTML = rows.length ? rows.map(r => `<div class="row"><div class="t"><b>${esc(r.title)}</b><small class="sub">Host: ${esc(r.hostName)} · ${esc(r.region || "-")}</small></div><button class="go" data-del="${esc(r.id)}">Delete</button></div>`).join("") : '<p class="sub">No rooms</p>';
+  view.onclick = async e => {
+    const b = e.target.closest("[data-del]");
     if (!b || !confirm("Delete this room?")) return;
-    await deleteDoc(doc(db, "rooms", b.dataset.id));
-    show("rooms");
+    await deleteDoc(doc(db, "rooms", b.dataset.del)); go("rooms");
   };
 }
 
-/* ---------- coins & diamonds (owner): add / remove ---------- */
-/*
-  Wallet coins:      users/{uid}.coins        (+ users/{uid}/coin_records)
-  Wallet diamonds:   users/{uid}.diamonds     (+ users/{uid}/diamond_records, best effort)
-  Coin seller portal: users/{uid}.sellerCoins (+ users/{uid}/seller_records)
-  Remove: balance se zyada nahi kat'ta (error aata hai).
-*/
-async function vCoins() {
-  if (!isOwner()) { view.innerHTML = '<p class="err">Owner only.</p>'; return; }
-  view.innerHTML = `<div class="card">
-    <b style="font-size:18px">Coins &amp; diamonds</b>
-    <div class="muted">Add or remove coins / diamonds. Seller portal supports coins only.</div>
-    <label>Action</label>
-    <select id="c_act">
-      <option value="add">Add</option>
-      <option value="remove">Remove</option>
-    </select>
-    <label>Where</label>
-    <select id="c_target">
-      <option value="wallet">User wallet</option>
-      <option value="seller">Coin seller portal</option>
-    </select>
-    <label>What</label>
-    <select id="c_cur">
-      <option value="coins">Coins</option>
-      <option value="diamonds">Diamonds</option>
-    </select>
-    <label>User ID</label>
-    <div class="bar" style="margin:0">
-      <input id="c_uid" autocapitalize="none" placeholder="User ID (e.g. 100001)">
-      <button class="ghost" id="c_check" type="button">Check</button>
-    </div>
-    <div id="c_info" class="muted" style="margin-top:8px"></div>
-    <label>Amount (whole number, bigger than 0)</label>
-    <input id="c_amt" type="number" inputmode="numeric" placeholder="e.g. 100000">
-    <label>Note (optional)</label>
-    <input id="c_note" maxlength="60" placeholder="e.g. Seller stock / Gift / Refund">
-    <div id="c_msg" class="muted" style="margin-top:10px"></div>
-    <button class="full" id="c_go" type="button">Apply</button>
-  </div>`;
-
-  const msg = $("#c_msg"), info = $("#c_info");
-  const setMsg = (t, cls) => { msg.className = cls || "muted"; msg.textContent = t; };
-
-  // seller portal mein sirf coins hote hain
-  $("#c_target").onchange = () => {
-    const seller = $("#c_target").value === "seller";
-    if (seller) $("#c_cur").value = "coins";
-    $("#c_cur").disabled = seller;
-  };
-  $("#c_act").onchange = () => {
-    $("#c_go").className = "full" + ($("#c_act").value === "remove" ? " danger" : "");
-  };
-
-  const loadUser = async () => {
-    const raw = $("#c_uid").value.trim();
-    info.className = "muted";
-    if (!raw) { info.textContent = ""; return null; }
-    const u = await findUser(raw);
-    if (!u) { info.className = "err"; info.textContent = "User not found."; return null; }
-    const d = u.data;
-    info.textContent = `${d.name || u.uid} (ID ${d.displayId ?? "-"}) · Wallet: 🪙 ${d.coins ?? 0} · 💎 ${d.diamonds ?? 0} · Seller: 🪙 ${d.sellerCoins ?? 0}${d.isCoinSeller ? " (coin seller)" : ""}`;
-    return u;
-  };
-
-  $("#c_check").onclick = async () => {
-    try { await loadUser(); } catch (er) { info.className = "err"; info.textContent = er.message; }
-  };
-
-  $("#c_go").onclick = async () => {
-    setMsg("");
-    const act = $("#c_act").value;
-    const target = $("#c_target").value;
-    const cur = target === "seller" ? "coins" : $("#c_cur").value;
-    const raw = Number($("#c_amt").value);
-    const note = $("#c_note").value.trim();
-    if (!Number.isInteger(raw) || raw <= 0) { setMsg("Enter a whole number bigger than 0.", "err"); return; }
-    if (raw > 1000000000000) { setMsg("Amount is too large.", "err"); return; }
-    const amount = act === "remove" ? -raw : raw;
-    const field = target === "seller" ? "sellerCoins" : (cur === "diamonds" ? "diamonds" : "coins");
-    const recCol = target === "seller" ? "seller_records" : "coin_records";
-    const what = cur === "diamonds" ? "diamonds" : "coins";
-    const where = target === "wallet" ? "wallet" : "coin seller portal";
-    $("#c_go").disabled = true;
-    try {
-      const u = await loadUser();
-      if (!u) { setMsg("Enter a valid user ID.", "err"); return; }
-      if (!confirm(`${act === "remove" ? "Remove" : "Add"} ${raw} ${what} ${act === "remove" ? "from" : "to"} ${u.data.name || u.uid}'s ${where}?`)) {
-        return;
-      }
-      const userRef = doc(db, "users", u.uid);
-      await runTransaction(db, async tx => {
-        const snap = await tx.get(userRef);
-        const bal = Number((snap.data() || {})[field]) || 0;
-        if (amount < 0 && bal < raw) {
-          throw new Error(`Not enough ${what}: the user has only ${bal}.`);
-        }
-        const upd = { [field]: increment(amount) };
-        if (target === "seller" && amount > 0) upd.isCoinSeller = true;
-        tx.set(userRef, upd, { merge: true });
-        if (cur !== "diamonds") {
-          tx.set(doc(collection(db, "users", u.uid, recCol)), {
-            amount, note: note || (amount > 0 ? "Added by admin" : "Removed by admin"),
-            createdAt: serverTimestamp()
-          });
-        }
-      });
-      if (cur === "diamonds") {
-        // diamonds ka record sirf log hai; fail ho to koi masla nahi
-        try {
-          await addDoc(collection(db, "users", u.uid, "diamond_records"), {
-            amount, note: note || (amount > 0 ? "Added by admin" : "Removed by admin"),
-            by: me.uid, createdAt: serverTimestamp()
-          });
-        } catch (_) { /* ignore */ }
-      }
-      await loadUser();
-      $("#c_amt").value = "";
-      $("#c_note").value = "";
-      setMsg("Done: " + (amount > 0 ? "+" : "") + amount + " " + what + " (" + where + ").", "ok");
-    } catch (er) {
-      setMsg(er.code ? er.code + " " + er.message : er.message, "err");
-    } finally {
-      $("#c_go").disabled = false;
-    }
-  };
-}
-
-/* ---------- set short ID (owner) ---------- */
-async function vSetId() {
-  if (!isOwner()) { view.innerHTML = '<p class="err">Owner only.</p>'; return; }
-  view.innerHTML = `<div class="card">
-    <b style="font-size:18px">Set short user ID</b>
-    <div class="muted">Give a user a short ID (1 to 99999).</div>
-    <label>User (current ID or long ID)</label>
-    <input id="s_user" autocapitalize="none" placeholder="e.g. 100523">
-    <label>New ID (1 - 99999)</label>
-    <input id="s_new" type="number" inputmode="numeric" placeholder="e.g. 7">
-    <div id="s_msg" class="muted" style="margin-top:10px"></div>
-    <button class="full" id="s_go" type="button">Set ID</button>
-  </div>`;
-  const msg = $("#s_msg");
-  const setMsg = (t, c) => { msg.className = c || "muted"; msg.textContent = t; };
-
-  $("#s_go").onclick = async () => {
-    setMsg("");
-    const newId = Number($("#s_new").value);
-    if (!Number.isInteger(newId) || newId < 1 || newId > 99999) {
-      setMsg("ID must be a whole number from 1 to 99999.", "err"); return;
-    }
-    $("#s_go").disabled = true;
-    try {
-      const u = await findUser($("#s_user").value);
-      if (!u) { setMsg("User not found.", "err"); return; }
-      const taken = await findUser(String(newId));
-      if (taken && taken.uid !== u.uid) { setMsg("This ID is already taken.", "err"); return; }
-      if (!confirm(`Set ID ${newId} for ${u.data.name || u.uid}?`)) return;
-
-      await runTransaction(db, async tx => {
-        const idRef = doc(db, "displayIds", String(newId));
-        const userRef = doc(db, "users", u.uid);
-        const idSnap = await tx.get(idRef);
-        const userSnap = await tx.get(userRef);
-        if (idSnap.exists() && idSnap.data().uid !== u.uid) throw new Error("This ID is already taken.");
-        const old = userSnap.data().displayId;
-        if (old !== undefined && old !== null && String(old) !== String(newId)) {
-          tx.delete(doc(db, "displayIds", String(old)));
-        }
-        tx.set(idRef, { uid: u.uid, at: serverTimestamp() });
-        tx.update(userRef, { displayId: newId });
-      });
-      setMsg("Done. New ID: " + newId, "ok");
-      $("#s_new").value = "";
-    } catch (er) {
-      setMsg(er.code ? er.code + " " + er.message : er.message, "err");
-    } finally {
-      $("#s_go").disabled = false;
-    }
-  };
-}
-
-/* ---------- banners (owner) ---------- */
-async function vBanners() {
-  const rows = (await getDocs(collection(db, "banners"))).docs.map(d => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => (a.order || 0) - (b.order || 0));
-  view.innerHTML = `<div class="bar"><button id="add">+ New banner</button></div>
-    <div class="card" id="list">${rows.length ? rows.map(b => `
-    <div class="row">
-      ${b.imageUrl ? `<img class="thumb" src="${esc(b.imageUrl)}" referrerpolicy="no-referrer">` : ""}
-      <div class="grow"><div class="t">${esc(b.title)}</div><div class="muted">${esc(b.subtitle)}</div></div>
-      <label class="chk" style="margin:0"><input type="checkbox" data-act="${esc(b.id)}" ${b.active !== false ? "checked" : ""}> On</label>
-      <button class="ghost" data-edit="${esc(b.id)}">Edit</button>
-      <button class="danger" data-del="${esc(b.id)}">X</button>
-    </div>`).join("") : '<p class="muted">No banners yet</p>'}</div>`;
-
-  const form = b => {
-    b = b || {};
-    const f = (id, l, v) => `<label>${l}</label><input id="${id}" value="${esc(v)}">`;
-    return f("b_t", "Title", b.title) + f("b_s", "Subtitle", b.subtitle) +
-      `<label>Banner image (optional)</label>
-       <input id="b_file" type="file" accept="image/*">
-       <input id="b_i" type="hidden" value="${esc(b.imageUrl || "")}">
-       <img id="b_prev" class="prev" ${b.imageUrl ? `src="${esc(b.imageUrl)}"` : "hidden"} referrerpolicy="no-referrer">
-       <div id="b_st" class="muted"></div>
-       <button type="button" class="ghost" id="b_rm" style="margin-top:8px" ${b.imageUrl ? "" : "hidden"}>Remove image</button>` +
-      f("b_c1", "Color 1 (#RRGGBB)", b.color1 || "#7B2FF7") + f("b_c2", "Color 2 (#RRGGBB)", b.color2 || "#F107A3") +
-      f("b_o", "Order (0,1,2...)", b.order ?? 0);
-  };
-
-  // Connect the image picker (call right after openModal)
-  const bindPicker = () => {
-    const file = $("#b_file"), prev = $("#b_prev"), rm = $("#b_rm");
-    file.onchange = () => {
-      const f = file.files[0];
-      if (!f) return;
-      prev.src = URL.createObjectURL(f);
-      prev.hidden = false;
-      rm.hidden = false;
-      $("#b_st").textContent = "Image will upload when you press Save.";
-    };
-    rm.onclick = () => {
-      file.value = "";
-      $("#b_i").value = "";
-      prev.hidden = true;
-      prev.removeAttribute("src");
-      rm.hidden = true;
-      $("#b_st").textContent = "";
-    };
-  };
-
-  const collect = async old => {
-    let imageUrl = $("#b_i").value.trim();
-    const f = $("#b_file").files[0];
-    if (f) {
-      $("#b_st").textContent = "Uploading image...";
-      imageUrl = await uploadImage(f);
-    }
-    return {
-      title: $("#b_t").value.trim(), subtitle: $("#b_s").value.trim(), imageUrl,
-      color1: $("#b_c1").value.trim(), color2: $("#b_c2").value.trim(), order: parseInt($("#b_o").value) || 0,
-      active: old ? old.active !== false : true
-    };
-  };
-
-  $("#add").onclick = () => {
-    openModal("New banner", form(), async () => { await addDoc(collection(db, "banners"), await collect()); });
-    bindPicker();
-  };
-  $("#list").onclick = async e => {
-    const ed = e.target.closest("[data-edit]"), del = e.target.closest("[data-del]");
-    if (ed) {
-      const b = rows.find(x => x.id === ed.dataset.edit);
-      openModal("Edit banner", form(b), async () => { await setDoc(doc(db, "banners", b.id), await collect(b), { merge: true }); });
-      bindPicker();
-    } else if (del && confirm("Delete this banner?")) {
-      await deleteDoc(doc(db, "banners", del.dataset.del));
-      show("banners");
-    }
-  };
-  $("#list").onchange = async e => {
-    const c = e.target.closest("[data-act]");
-    if (c) await setDoc(doc(db, "banners", c.dataset.act), { active: c.checked }, { merge: true });
-  };
-}
-
-/* ---------- frames (owner) ---------- */
-/*
-  Firestore: frames/{auto}
-    name      (string)
-    kind      ("picture" | "gif" | "svga" | "template")
-    imageUrl  (tasveer / preview; svga mein preview PNG zaroori hai)
-    fileUrl   (sirf svga ke liye: .svga file ka link, aakhir mein #svga laga hota hai)
-    active    (bool)
-    createdAt
-  Ye store se bilkul alag hai. "Send Frame" tab se seedha user ke Bag mein jata hai.
-*/
-const FR_KINDS = [["picture", "Picture (PNG)"], ["gif", "GIF"], ["svga", "SVGA (animated)"], ["template", "Template"]];
-const frKindLabel = Object.fromEntries(FR_KINDS);
-
-/* .svga jaisi non-image file Cloudinary par upload (raw) */
-async function uploadRaw(file) {
-  if (file.size > 30 * 1024 * 1024) throw new Error("File is too big (max 30 MB).");
-  const fd = new FormData();
-  fd.append("file", file);
-  fd.append("upload_preset", "runaplay_profiles");
-  const r = await fetch("https://api.cloudinary.com/v1_1/umohbbwi/raw/upload", { method: "POST", body: fd });
-  const j = await r.json();
-  if (j.secure_url) return j.secure_url;
-  throw new Error((j.error && j.error.message) || "File upload failed.");
-}
-
-async function vFrames() {
-  const rows = (await getDocs(collection(db, "frames"))).docs.map(d => ({ id: d.id, ...d.data() }));
-  view.innerHTML = `<div class="bar"><button id="add">+ New frame</button></div>
-    <div class="card" id="list">${rows.length ? rows.map(f => `
-    <div class="row">
-      ${f.imageUrl ? `<img class="thumb sq" src="${esc(f.imageUrl)}" referrerpolicy="no-referrer">` : ""}
-      <div class="grow">
-        <div class="t">${esc(f.name)}</div>
-        <div class="muted"><span class="tag">${esc(frKindLabel[f.kind || "picture"] || "Picture")}</span></div>
-      </div>
-      <button class="danger" data-del="${esc(f.id)}">X</button>
-    </div>`).join("") : '<p class="muted">No frames yet</p>'}</div>`;
-
-  $("#add").onclick = () => {
-    openModal("New frame", `
-      <label>Frame name</label><input id="fr_n">
-      <label>Kind</label>
-      <select id="fr_k">${FR_KINDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
-      <label id="fr_flabel">Frame image (transparent PNG, square)</label>
-      <input id="fr_file" type="file" accept="image/png">
-      <img id="fr_prev" class="prev sq" hidden>
-      <div id="fr_svbox" hidden>
-        <label>SVGA file (.svga, max 30 MB)</label>
-        <input id="fr_sfile" type="file" accept=".svga">
-      </div>
-      <div id="fr_st" class="muted"></div>`,
-      async () => {
-        const name = $("#fr_n").value.trim(), kind = $("#fr_k").value;
-        const f = $("#fr_file").files[0];
-        if (!name) throw new Error("Enter a name.");
-        if (!f) throw new Error(kind === "svga" ? "Choose a preview PNG." : "Choose an image.");
-        if (kind === "gif" && f.type !== "image/gif") throw new Error("For a GIF frame, choose a .gif file.");
-        let fileUrl = "";
-        if (kind === "svga") {
-          const sf = $("#fr_sfile").files[0];
-          if (!sf) throw new Error("Choose the .svga file.");
-          if (!/\.svga$/i.test(sf.name)) throw new Error("The animated file must end with .svga");
-          $("#fr_st").textContent = "Uploading SVGA file...";
-          fileUrl = (await uploadRaw(sf)) + "#svga";   // #svga: app ko pata chale ke ye SVGA hai
-        }
-        $("#fr_st").textContent = "Uploading image...";
-        const imageUrl = await uploadImage(f);
-        await addDoc(collection(db, "frames"), {
-          name, kind, imageUrl, fileUrl, active: true, createdAt: serverTimestamp()
-        });
-      });
-    const sync = () => {
-      const k = $("#fr_k").value;
-      $("#fr_svbox").hidden = k !== "svga";
-      $("#fr_file").accept = k === "gif" ? "image/gif" : "image/*";
-      $("#fr_flabel").textContent = k === "svga" ? "Preview picture (PNG, shown in the Bag)"
-        : k === "gif" ? "GIF file (.gif)"
-        : k === "template" ? "Template image (transparent PNG)"
-        : "Frame image (transparent PNG, square)";
-    };
-    sync();
-    $("#fr_k").onchange = sync;
-    $("#fr_file").onchange = () => {
-      const f = $("#fr_file").files[0];
-      if (!f) return;
-      $("#fr_prev").src = URL.createObjectURL(f);
-      $("#fr_prev").hidden = false;
-    };
-  };
-  $("#list").onclick = async e => {
-    const d = e.target.closest("[data-del]");
-    if (d && confirm("Delete this frame? (Users who already have it keep it.)")) {
-      await deleteDoc(doc(db, "frames", d.dataset.del));
-      show("frames");
-    }
-  };
-}
-
-/* ---------- send frame (owner): seedha user ke Bag mein ---------- */
-/*
-  Likhta hai: users/{uid}/bag/{frameId}
-    name, type:'frame', image, fileUrl, frameKind, source:'admin', expiresAt (null = hamesha), acquiredAt
-*/
-async function vSendFrame() {
-  const frames = (await getDocs(collection(db, "frames"))).docs.map(d => ({ id: d.id, ...d.data() }));
-  if (!frames.length) {
-    view.innerHTML = '<p class="muted">First create a frame in the Frames tab.</p>';
-    return;
-  }
-  view.innerHTML = `<div class="card">
-    <b style="font-size:18px">Send frame to user's Bag</b>
-    <div class="muted">Free gift from the owner. It does not need to be in the Store.</div>
-    <label>User ID</label><input id="s_uid" autocapitalize="none" placeholder="User ID (e.g. 100001)">
-    <label>Frame</label>
-    <select id="s_fr">${frames.map(f => `<option value="${esc(f.id)}">${esc(f.name)} (${esc(frKindLabel[f.kind || "picture"] || "Picture")})</option>`).join("")}</select>
-    <img id="s_prev" class="prev sq" src="${esc(frames[0].imageUrl || "")}" referrerpolicy="no-referrer">
-    <label>Days (0 = forever)</label><input id="s_days" type="number" inputmode="numeric" value="7">
-    <div id="s_msg" class="muted" style="margin-top:10px"></div>
-    <button class="full" id="s_go" type="button">Send frame</button>
-  </div>`;
-  const msg = $("#s_msg");
-  const setMsg = (t, c) => { msg.className = c || "muted"; msg.textContent = t; };
-  $("#s_fr").onchange = () => {
-    const f = frames.find(x => x.id === $("#s_fr").value);
-    $("#s_prev").src = f.imageUrl || "";
-  };
-  $("#s_go").onclick = async () => {
-    setMsg("");
-    const f = frames.find(x => x.id === $("#s_fr").value);
-    const days = parseInt($("#s_days").value);
-    if (!$("#s_uid").value.trim()) { setMsg("Enter the user ID.", "err"); return; }
-    if (!Number.isInteger(days) || days < 0 || days > 3650) { setMsg("Days must be a whole number from 0 to 3650.", "err"); return; }
-    $("#s_go").disabled = true;
-    try {
-      const u = await findUser($("#s_uid").value);
-      if (!u) { setMsg("User not found.", "err"); return; }
-      if (!confirm(`Send "${f.name}" (${days > 0 ? days + " days" : "forever"}) to ${u.data.name || u.uid}?`)) return;
-      const ref = doc(db, "users", u.uid, "bag", f.id);
-      const old = await getDoc(ref);
-      let expiresAt = null;
-      if (days > 0) {
-        let base = Date.now();
-        if (old.exists()) {
-          const e = old.data().expiresAt;
-          if (e === null || e === undefined) { setMsg("User already has this frame forever.", "err"); return; }
-          if (e.toDate && e.toDate().getTime() > base) base = e.toDate().getTime();
-        }
-        expiresAt = new Date(base + days * 86400000);
-      }
-      await setDoc(ref, {
-        name: f.name, type: "frame", image: f.imageUrl || "",
-        fileUrl: f.fileUrl || "", frameKind: f.kind || "picture",
-        source: "admin", expiresAt, acquiredAt: serverTimestamp()
-      });
-      setMsg("Sent to " + (u.data.name || u.uid) + (days > 0 ? " for " + days + " days." : " forever."), "ok");
-    } catch (er) {
-      setMsg(er.code ? er.code + " " + er.message : er.message, "err");
-    } finally {
-      $("#s_go").disabled = false;
-    }
-  };
-}
-
-/* ---------- VIP / SVIP (owner): free gift or remove ---------- */
-/*
-  App ke users/{uid} mein ye fields hain:
-    vipLevel (1-10)  + vipUntil  (timestamp)
-    svipLevel (1-10) + svipUntil (timestamp)
-  Give   => level set + muddat (same level active ho to muddat barh jati hai)
-  Remove => muddat khatam (vipUntil/svipUntil guzra hua waqt), level 0
-*/
-async function vVip() {
-  if (!isOwner()) { view.innerHTML = '<p class="err">Owner only.</p>'; return; }
-  view.innerHTML = `<div class="card">
-    <b style="font-size:18px">Give VIP / SVIP</b>
-    <div class="muted">Free gift from the owner. No coins are taken from the user.</div>
-    <label>User ID</label>
-    <div class="bar" style="margin:0">
-      <input id="v_uid" autocapitalize="none" placeholder="User ID (e.g. 100001)">
-      <button class="ghost" id="v_check" type="button">Check</button>
-    </div>
-    <div id="v_info" class="muted" style="margin-top:8px"></div>
-    <label>Type</label>
-    <select id="v_type"><option value="vip">VIP</option><option value="svip">SVIP</option></select>
-    <label>Level (1 - 10)</label>
-    <select id="v_lvl">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join("")}</select>
-    <label>Days</label>
-    <input id="v_days" type="number" inputmode="numeric" value="30">
-    <div id="v_msg" class="muted" style="margin-top:10px"></div>
-    <button class="full" id="v_give" type="button">Give</button>
-    <button class="full danger" id="v_rm" type="button">Remove selected type</button>
-  </div>`;
-
-  const msg = $("#v_msg"), info = $("#v_info");
-  const setMsg = (t, c) => { msg.className = c || "muted"; msg.textContent = t; };
-  const toMs = t => (t && t.toDate) ? t.toDate().getTime() : 0;
-  const status = (d, k) => {
-    const ms = toMs(d[k + "Until"]);
-    return ms > Date.now()
-      ? `${k.toUpperCase()}${d[k + "Level"] || 1} until ${new Date(ms).toLocaleDateString()}`
-      : `no ${k.toUpperCase()}`;
-  };
-  const setBusy = b => { $("#v_give").disabled = b; $("#v_rm").disabled = b; };
-
-  const loadUser = async () => {
-    const raw = $("#v_uid").value.trim();
-    info.className = "muted";
-    if (!raw) { info.textContent = ""; return null; }
-    const u = await findUser(raw);
-    if (!u) { info.className = "err"; info.textContent = "User not found."; return null; }
-    const d = u.data;
-    info.textContent = `${d.name || u.uid} (ID ${d.displayId ?? "-"}) · ${status(d, "vip")} · ${status(d, "svip")}`;
-    return u;
-  };
-
-  const logIt = async (uid, note) => {
-    // sirf record; fail ho jaye to koi masla nahi
-    try {
-      await addDoc(collection(db, "users", uid, "vip_records"), {
-        note, by: me.uid, createdAt: serverTimestamp()
-      });
-    } catch (_) { /* ignore */ }
-  };
-
-  $("#v_check").onclick = async () => {
-    try { await loadUser(); } catch (er) { info.className = "err"; info.textContent = er.message; }
-  };
-
-  $("#v_give").onclick = async () => {
-    setMsg("");
-    const t = $("#v_type").value, lvl = Number($("#v_lvl").value), days = parseInt($("#v_days").value);
-    if (!Number.isInteger(days) || days < 1 || days > 3650) { setMsg("Days must be a whole number from 1 to 3650.", "err"); return; }
-    setBusy(true);
-    try {
-      const u = await loadUser();
-      if (!u) { setMsg("Enter a valid user ID.", "err"); return; }
-      const label = t.toUpperCase() + lvl;
-      if (!confirm(`Give ${label} for ${days} days to ${u.data.name || u.uid}?`)) return;
-      const oldMs = toMs(u.data[t + "Until"]);
-      const sameActive = oldMs > Date.now() && Number(u.data[t + "Level"]) === lvl;
-      const base = sameActive ? oldMs : Date.now();   // same level active ho to muddat barhao
-      await setDoc(doc(db, "users", u.uid), {
-        [t + "Level"]: lvl,
-        [t + "Until"]: new Date(base + days * 86400000)
-      }, { merge: true });
-      await logIt(u.uid, `${label} ${days} days (given by owner)`);
-      await loadUser();
-      setMsg(`Done: ${label} for ${days} days${sameActive ? " (added to the current time)" : ""}.`, "ok");
-    } catch (er) {
-      setMsg(er.code ? er.code + " " + er.message : er.message, "err");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  $("#v_rm").onclick = async () => {
-    setMsg("");
-    const t = $("#v_type").value;
-    setBusy(true);
-    try {
-      const u = await loadUser();
-      if (!u) { setMsg("Enter a valid user ID.", "err"); return; }
-      if (!confirm(`Remove ${t.toUpperCase()} from ${u.data.name || u.uid}?`)) return;
-      await setDoc(doc(db, "users", u.uid), {
-        [t + "Level"]: 0,
-        [t + "Until"]: new Date(Date.now() - 1000)
-      }, { merge: true });
-      await logIt(u.uid, `${t.toUpperCase()} removed by owner`);
-      await loadUser();
-      setMsg(`${t.toUpperCase()} removed.`, "ok");
-    } catch (er) {
-      setMsg(er.code ? er.code + " " + er.message : er.message, "err");
-    } finally {
-      setBusy(false);
-    }
-  };
-}
-
-/* ---------- gifts (owner) ---------- */
-/*
-  Firestore: gifts/{auto}
-    name      (string)   - gift ka naam (Exclusive mein jo label dikhana ho, jaise "ID:260")
-    category  ("gift" | "cp" | "lucky" | "exclusive")
-    price     (number, coins)
-    imageUrl  (grid mein dikhne wali tasveer)
-    videoUrl  (MP4; sirf gift/cp/exclusive ke liye; lucky mein khali "")
-    order     (number)   - chhota number pehle
-    active    (bool)
-    createdAt (timestamp)
-*/
-const GIFT_CATS = [["gift", "Gift"], ["cp", "CP"], ["lucky", "Lucky Gift"], ["exclusive", "Exclusive"]];
-let giftCat = "gift";
-const fmtPrice = n => {
-  n = Number(n) || 0;
-  const f = (v, u) => (Math.round(v * 10) / 10) + u;
-  return n >= 1e6 ? f(n / 1e6, "M") : n >= 1e3 ? f(n / 1e3, "K") : String(n);
-};
-
-async function uploadVideo(file) {
-  if (file.size > 30 * 1024 * 1024) throw new Error("Video is too big (max 30 MB).");
-  const fd = new FormData();
-  fd.append("file", file);
-  fd.append("upload_preset", "runaplay_profiles");
-  const r = await fetch("https://api.cloudinary.com/v1_1/umohbbwi/video/upload", { method: "POST", body: fd });
-  const j = await r.json();
-  if (j.secure_url) return j.secure_url;
-  throw new Error((j.error && j.error.message) || "Video upload failed.");
-}
-
-/* video ki lambai (seconds) upload se pehle parh lo */
-function videoLength(file) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const v = document.createElement("video");
-    v.preload = "metadata";
-    v.muted = true;
-    v.onloadedmetadata = () => { const d = v.duration; URL.revokeObjectURL(url); resolve(d); };
-    v.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Could not read this video file.")); };
-    v.src = url;
-  });
-}
-
-/* video ka pehla frame tasveer bana lo (cover ke liye) */
-function videoCover(file) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const v = document.createElement("video");
-    v.muted = true;
-    v.playsInline = true;
-    v.preload = "auto";
-    const fail = () => { URL.revokeObjectURL(url); reject(new Error("Could not make a cover picture. Please choose a picture yourself.")); };
-    v.onerror = fail;
-    v.onloadeddata = () => { v.currentTime = Math.min(0.5, (v.duration || 1) / 2); };
-    v.onseeked = () => {
-      try {
-        const w = Math.min(480, v.videoWidth || 480);
-        const h = Math.round(w * (v.videoHeight || 480) / (v.videoWidth || 480));
-        const c = document.createElement("canvas");
-        c.width = w; c.height = h;
-        c.getContext("2d").drawImage(v, 0, 0, w, h);
-        c.toBlob(b => {
-          URL.revokeObjectURL(url);
-          if (b) resolve(new File([b], "cover.jpg", { type: "image/jpeg" })); else fail();
-        }, "image/jpeg", 0.85);
-      } catch (_) { fail(); }
-    };
-    v.src = url;
-  });
-}
-
-async function vGifts() {
-  const rows = (await getDocs(collection(db, "gifts"))).docs.map(d => ({ id: d.id, ...d.data() }));
-  const catLabel = Object.fromEntries(GIFT_CATS);
-  const list = rows.filter(g => (g.category || "gift") === giftCat)
-    .sort((a, b) => (a.order || 0) - (b.order || 0));
-  view.innerHTML = `
-    <div class="bar" style="flex-wrap:wrap" id="cats">${GIFT_CATS.map(([k, l]) =>
-      `<button class="${k === giftCat ? "" : "ghost"}" data-cat="${k}">${l}</button>`).join("")}</div>
-    <div class="bar"><button id="add">+ New ${esc(catLabel[giftCat])}</button></div>
-    <div class="card" id="list">${list.length ? list.map(g => `
-      <div class="row">
-        ${g.imageUrl ? `<img class="thumb sq" src="${esc(g.imageUrl)}" referrerpolicy="no-referrer">` : ""}
-        <div class="grow">
-          <div class="t">${esc(g.name)}</div>
-          <div class="muted">🪙 ${fmtPrice(g.price)} · order ${g.order || 0}${g.videoUrl ? " · 🎬 video" : ""}</div>
-        </div>
-        <label class="chk" style="margin:0"><input type="checkbox" data-act="${esc(g.id)}" ${g.active !== false ? "checked" : ""}> On</label>
-        <button class="ghost" data-edit="${esc(g.id)}">Edit</button>
-        <button class="danger" data-del="${esc(g.id)}">X</button>
-      </div>`).join("") : '<p class="muted">No gifts in this category yet</p>'}</div>`;
-
-  const form = (g, cat) => {
-    g = g || {};
-    const c = g.category || cat;
-    return `
-      <label>Category</label>
-      <select id="g_c">${GIFT_CATS.map(([k, l]) => `<option value="${k}" ${k === c ? "selected" : ""}>${l}</option>`).join("")}</select>
-      <label>Name (Exclusive: label e.g. ID:260)</label><input id="g_n" value="${esc(g.name || "")}">
-      <label>Price (coins, e.g. 100000)</label><input id="g_p" type="number" inputmode="numeric" value="${esc(g.price ?? "")}">
-      <label>Order (0,1,2...)</label><input id="g_o" type="number" inputmode="numeric" value="${esc(g.order ?? 0)}">
-      <label>Picture (shown in the gift list)</label>
-      <input id="g_file" type="file" accept="image/*">
-      <input id="g_i" type="hidden" value="${esc(g.imageUrl || "")}">
-      <img id="g_prev" class="prev sq" ${g.imageUrl ? `src="${esc(g.imageUrl)}"` : "hidden"} referrerpolicy="no-referrer">
-      <div id="g_vbox" ${c === "lucky" ? "hidden" : ""}>
-        <label>Video (MP4, black background, max 30 MB)</label>
-        <input id="g_vfile" type="file" accept="video/mp4,video/*">
-        <input id="g_v" type="hidden" value="${esc(g.videoUrl || "")}">
-        <div class="muted" id="g_vnow">${g.videoUrl ? "A video is already set. Choose a file only to replace it." : ""}</div>
-      </div>
-      <div id="g_st" class="muted"></div>`;
-  };
-
-  const bind = () => {
-    $("#g_c").onchange = () => { $("#g_vbox").hidden = $("#g_c").value === "lucky"; };
-    $("#g_file").onchange = () => {
-      const f = $("#g_file").files[0];
-      if (!f) return;
-      $("#g_prev").src = URL.createObjectURL(f);
-      $("#g_prev").hidden = false;
-    };
-    $("#g_vfile").onchange = () => {
-      const f = $("#g_vfile").files[0];
-      if (f) $("#g_vnow").textContent = "Selected: " + f.name + " (uploads when you press Save)";
-    };
-  };
-
-  const collect = async old => {
-    const name = $("#g_n").value.trim();
-    const price = parseInt($("#g_p").value);
-    const category = $("#g_c").value;
-    if (!name) throw new Error("Enter a name.");
-    if (!Number.isInteger(price) || price < 0) throw new Error("Enter a valid price.");
-    let imageUrl = $("#g_i").value.trim();
-    const imf = $("#g_file").files[0];
-    if (imf) { $("#g_st").textContent = "Uploading picture..."; imageUrl = await uploadImage(imf); }
-    if (!imageUrl) throw new Error("Choose a picture.");
-    let videoUrl = "";
-    if (category !== "lucky") {
-      videoUrl = $("#g_v").value.trim();
-      const vf = $("#g_vfile").files[0];
-      if (vf) { $("#g_st").textContent = "Uploading video... (please wait)"; videoUrl = await uploadVideo(vf); }
-      if (!videoUrl) throw new Error("Choose a video (MP4) for this category.");
-    }
-    return {
-      name, price, category, imageUrl, videoUrl,
-      order: parseInt($("#g_o").value) || 0,
-      active: old ? old.active !== false : true
-    };
-  };
-
-  $("#cats").onclick = e => {
-    const b = e.target.closest("button[data-cat]");
-    if (b) { giftCat = b.dataset.cat; show("gifts"); }
-  };
-  $("#add").onclick = () => {
-    openModal("New gift", form(null, giftCat), async () => {
-      const data = await collect(null);
-      giftCat = data.category;
-      await addDoc(collection(db, "gifts"), { ...data, createdAt: serverTimestamp() });
-    });
-    bind();
-  };
-  $("#list").onclick = async e => {
-    const ed = e.target.closest("[data-edit]"), del = e.target.closest("[data-del]");
-    if (ed) {
-      const g = rows.find(x => x.id === ed.dataset.edit);
-      openModal("Edit gift", form(g, giftCat), async () => {
-        const data = await collect(g);
-        giftCat = data.category;
-        await setDoc(doc(db, "gifts", g.id), data, { merge: true });
-      });
-      bind();
-    } else if (del && confirm("Delete this gift?")) {
-      await deleteDoc(doc(db, "gifts", del.dataset.del));
-      show("gifts");
-    }
-  };
-  $("#list").onchange = async e => {
-    const c = e.target.closest("[data-act]");
-    if (c) await setDoc(doc(db, "gifts", c.dataset.act), { active: c.checked }, { merge: true });
-  };
-}
-
-/* ---------- store items (owner) ---------- */
-/*
-  Firestore: store_items/{auto}
-    name (string), type ("frame" | "entry" | "roomlock"), image (url),
-    price (coins), days (0 = hamesha), active (bool), createdAt
-  Naye fields:
-    frameKind ("gif" | "template" | "picture")  - sirf type "frame" ke liye, baqi mein ""
-    videoUrl  (MP4 link)                        - sirf type "entry" ke liye, baqi mein ""
-    duration  (seconds, max 16)                 - sirf type "entry" ke liye, baqi mein 0
-  Room Lock: user apne room ko lock kare to koi doosra user us room mein enter nahi kar sakta
-  (ye check app ke andar hoti hai; yahan sirf store ka item banta hai).
-*/
-const STORE_TYPES = [["frame", "Frame"], ["entry", "Entry"], ["roomlock", "Room Lock"]];
-const FRAME_KINDS = [["gif", "GIF"], ["template", "Template"], ["picture", "Picture"]];
-const kindLabel = Object.fromEntries(FRAME_KINDS);
-const kindOf = x => x.frameKind || "picture";     // purane frames bina frameKind ke hain => Picture
-let storeType = "frame";
-let frameFilter = "all";
-
-async function vStore() {
-  if (!isOwner()) { view.innerHTML = '<p class="err">Owner only.</p>'; return; }
-  const rows = (await getDocs(collection(db, "store_items"))).docs.map(d => ({ id: d.id, ...d.data() }));
-  const label = Object.fromEntries(STORE_TYPES);
-  const list = rows.filter(x => x.type === storeType)
-    .filter(x => storeType !== "frame" || frameFilter === "all" || kindOf(x) === frameFilter)
-    .sort((a, b) => (a.price || 0) - (b.price || 0));
-  const addName = storeType === "frame" && frameFilter !== "all" ? kindLabel[frameFilter] + " frame" : label[storeType];
-  view.innerHTML = `
-    <div class="bar" style="flex-wrap:wrap" id="cats">${STORE_TYPES.map(([k, l]) =>
-      `<button class="${k === storeType ? "" : "ghost"}" data-cat="${k}">${l}</button>`).join("")}</div>
-    ${storeType === "frame" ? `<div class="bar" style="flex-wrap:wrap" id="kinds">${[["all", "All"], ...FRAME_KINDS].map(([k, l]) =>
-      `<button class="${k === frameFilter ? "" : "ghost"}" data-kind="${k}">${l}</button>`).join("")}</div>` : ""}
-    <div class="bar"><button id="add">+ New ${esc(addName)}</button></div>
-    <div class="card" id="list">${list.length ? list.map(x => `
-      <div class="row">
-        ${x.image ? `<img class="thumb sq" src="${esc(x.image)}" referrerpolicy="no-referrer">` : ""}
-        <div class="grow">
-          <div class="t">${esc(x.name)}</div>
-          <div class="muted">${x.type === "frame" ? `<span class="tag">${esc(kindLabel[kindOf(x)] || "Picture")}</span>` : ""}🪙 ${fmtPrice(x.price)} · ${Number(x.days) > 0 ? x.days + " days" : "permanent"}${x.type === "entry" && x.videoUrl ? " · 🎬 " + (x.duration ? x.duration + "s" : "video") : ""}</div>
-        </div>
-        <label class="chk" style="margin:0"><input type="checkbox" data-act="${esc(x.id)}" ${x.active !== false ? "checked" : ""}> On</label>
-        <button class="ghost" data-edit="${esc(x.id)}">Edit</button>
-        <button class="danger" data-del="${esc(x.id)}">X</button>
-      </div>`).join("") : '<p class="muted">No items in this category yet</p>'}</div>`;
-
-  const form = (x, cat) => {
-    x = x || {};
-    const c = x.type || cat;
-    const k = x.frameKind || (frameFilter !== "all" ? frameFilter : "picture");
-    return `
-      <label>Type</label>
-      <select id="si_t">${STORE_TYPES.map(([v, l]) => `<option value="${v}" ${v === c ? "selected" : ""}>${l}</option>`).join("")}</select>
-      <div id="si_kbox">
-        <label>Frame kind</label>
-        <select id="si_k">${FRAME_KINDS.map(([v, l]) => `<option value="${v}" ${v === k ? "selected" : ""}>${l}</option>`).join("")}</select>
-      </div>
-      <label>Name</label><input id="si_n" value="${esc(x.name || "")}">
-      <label>Price (coins)</label><input id="si_p" type="number" inputmode="numeric" value="${esc(x.price ?? "")}">
-      <label>Days (0 = permanent)</label><input id="si_d" type="number" inputmode="numeric" value="${esc(x.days ?? 0)}">
-      <label id="si_plabel">Picture (transparent PNG is best)</label>
-      <input id="si_file" type="file" accept="image/*">
-      <input id="si_i" type="hidden" value="${esc(x.image || "")}">
-      <img id="si_prev" class="prev sq" ${x.image ? `src="${esc(x.image)}"` : "hidden"} referrerpolicy="no-referrer">
-      <div id="si_vbox">
-        <label>Entry video (MP4, max ${MAX_ENTRY_SEC} seconds, max 30 MB)</label>
-        <input id="si_vfile" type="file" accept="video/mp4,video/*">
-        <input id="si_v" type="hidden" value="${esc(x.videoUrl || "")}">
-        <input id="si_vd" type="hidden" value="${esc(x.duration || 0)}">
-        <div class="muted" id="si_vnow">${x.videoUrl ? "A video is already set. Choose a file only to replace it." : ""}</div>
-      </div>
-      <div id="si_st" class="muted"></div>`;
-  };
-  const bind = () => {
-    const sync = () => {
-      const t = $("#si_t").value, gif = t === "frame" && $("#si_k").value === "gif";
-      $("#si_kbox").hidden = t !== "frame";
-      $("#si_vbox").hidden = t !== "entry";
-      $("#si_plabel").textContent = t === "entry" ? "Cover picture (optional: made from the video if empty)"
-        : gif ? "GIF file (.gif)" : "Picture (transparent PNG is best)";
-      $("#si_file").accept = gif ? "image/gif" : "image/*";
-    };
-    sync();
-    $("#si_t").onchange = sync;
-    $("#si_k").onchange = sync;
-    $("#si_file").onchange = () => {
-      const f = $("#si_file").files[0];
-      if (!f) return;
-      $("#si_prev").src = URL.createObjectURL(f);
-      $("#si_prev").hidden = false;
-    };
-    $("#si_vfile").onchange = async () => {
-      const f = $("#si_vfile").files[0], now = $("#si_vnow");
-      if (!f) return;
-      now.className = "muted";
-      now.textContent = "Checking video...";
-      try {
-        const d = await videoLength(f);
-        if (d > MAX_ENTRY_SEC + 0.5) {
-          now.className = "err";
-          now.textContent = `This video is ${d.toFixed(1)} seconds. Maximum is ${MAX_ENTRY_SEC} seconds.`;
-        } else {
-          now.textContent = `Selected: ${f.name} (${d.toFixed(1)} s). Uploads when you press Save.`;
-        }
-      } catch (er) { now.className = "err"; now.textContent = er.message; }
-    };
-  };
-  const collect = async old => {
-    const name = $("#si_n").value.trim();
-    const price = parseInt($("#si_p").value);
-    const days = parseInt($("#si_d").value) || 0;
-    const type = $("#si_t").value;
-    if (!name) throw new Error("Enter a name.");
-    if (!Number.isInteger(price) || price < 0) throw new Error("Enter a valid price.");
-    if (days < 0) throw new Error("Days cannot be negative.");
-
-    const frameKind = type === "frame" ? $("#si_k").value : "";
-    const f = $("#si_file").files[0];
-    if (frameKind === "gif" && f && f.type !== "image/gif") throw new Error("For a GIF frame, choose a .gif file.");
-
-    // entry: pehle video check karo (upload se pehle)
-    let videoUrl = "", duration = 0, vf = null;
-    if (type === "entry") {
-      videoUrl = $("#si_v").value.trim();
-      duration = Number($("#si_vd").value) || 0;
-      vf = $("#si_vfile").files[0] || null;
-      if (vf) {
-        const d = await videoLength(vf);
-        if (d > MAX_ENTRY_SEC + 0.5) throw new Error(`Video is ${d.toFixed(1)} seconds. Maximum is ${MAX_ENTRY_SEC} seconds.`);
-        duration = Math.round(d * 10) / 10;
-      } else if (!videoUrl) {
-        throw new Error("Choose a video (MP4) for an entry.");
-      }
-    }
-
-    let image = $("#si_i").value.trim();
-    if (f) { $("#si_st").textContent = "Uploading picture..."; image = await uploadImage(f); }
-    else if (!image && type === "entry" && vf) {
-      $("#si_st").textContent = "Making cover picture...";
-      image = await uploadImage(await videoCover(vf));
-    }
-    if (!image) throw new Error("Choose a picture.");
-
-    if (vf) { $("#si_st").textContent = "Uploading video... (please wait)"; videoUrl = await uploadVideo(vf); }
-
-    return { name, type, image, price, days, frameKind, videoUrl, duration, active: old ? old.active !== false : true };
-  };
-
-  $("#cats").onclick = e => {
-    const b = e.target.closest("button[data-cat]");
-    if (b) { storeType = b.dataset.cat; show("store"); }
-  };
-  if ($("#kinds")) $("#kinds").onclick = e => {
-    const b = e.target.closest("button[data-kind]");
-    if (b) { frameFilter = b.dataset.kind; show("store"); }
-  };
-  $("#add").onclick = () => {
-    openModal("New store item", form(null, storeType), async () => {
-      const data = await collect(null);
-      storeType = data.type;
-      await addDoc(collection(db, "store_items"), { ...data, createdAt: serverTimestamp() });
-    });
-    bind();
-  };
-  $("#list").onclick = async e => {
-    const ed = e.target.closest("[data-edit]"), del = e.target.closest("[data-del]");
-    if (ed) {
-      const x = rows.find(r => r.id === ed.dataset.edit);
-      openModal("Edit store item", form(x, storeType), async () => {
-        const data = await collect(x);
-        storeType = data.type;
-        await setDoc(doc(db, "store_items", x.id), data, { merge: true });
-      });
-      bind();
-    } else if (del && confirm("Delete this item? (Users who already own it keep it.)")) {
-      await deleteDoc(doc(db, "store_items", del.dataset.del));
-      show("store");
-    }
-  };
-  $("#list").onchange = async e => {
-    const c = e.target.closest("[data-act]");
-    if (c) await setDoc(doc(db, "store_items", c.dataset.act), { active: c.checked }, { merge: true });
-  };
-}
-
-/* ---------- give a store item to a user's Bag (owner) ---------- */
-/*
-  Likhta hai: users/{uid}/bag/{itemId}
-    name, type, image, frameKind, videoUrl, duration,
-    source:'admin', expiresAt (null = hamesha), acquiredAt
-*/
-async function vGiveItem() {
-  if (!isOwner()) { view.innerHTML = '<p class="err">Owner only.</p>'; return; }
-  const items = (await getDocs(collection(db, "store_items"))).docs.map(d => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => String(a.type).localeCompare(String(b.type)) || String(a.name).localeCompare(String(b.name)));
-  if (!items.length) {
-    view.innerHTML = '<p class="muted">First create an item in the Store tab.</p>';
-    return;
-  }
-  const typeLabel = Object.fromEntries(STORE_TYPES);
-  const itemLabel = x => (typeLabel[x.type] || x.type) + (x.type === "frame" ? " (" + (kindLabel[kindOf(x)] || "Picture") + ")" : "") + " - " + x.name;
-  view.innerHTML = `<div class="card">
-    <b style="font-size:18px">Give item to user's Bag</b>
-    <div class="muted">Free gift from the owner. No coins are taken.</div>
-    <label>User ID</label>
-    <input id="gi_uid" autocapitalize="none" placeholder="User ID (e.g. 100001)">
-    <label>Item</label>
-    <select id="gi_item">${items.map(x => `<option value="${esc(x.id)}">${esc(itemLabel(x))}</option>`).join("")}</select>
-    <img id="gi_prev" class="prev sq" src="${esc(items[0].image || "")}" referrerpolicy="no-referrer">
-    <label>Days (0 = permanent)</label>
-    <input id="gi_days" type="number" inputmode="numeric" value="7">
-    <div id="gi_msg" class="muted" style="margin-top:10px"></div>
-    <button class="full" id="gi_go" type="button">Give</button>
-  </div>`;
-  const msg = $("#gi_msg");
-  const setMsg = (t, c) => { msg.className = c || "muted"; msg.textContent = t; };
-  $("#gi_item").onchange = () => {
-    const x = items.find(i => i.id === $("#gi_item").value);
-    $("#gi_prev").src = x.image || "";
-  };
-  $("#gi_go").onclick = async () => {
-    setMsg("");
-    const x = items.find(i => i.id === $("#gi_item").value);
-    const days = parseInt($("#gi_days").value);
-    if (!Number.isInteger(days) || days < 0 || days > 3650) { setMsg("Days must be a whole number from 0 to 3650.", "err"); return; }
-    if (!$("#gi_uid").value.trim()) { setMsg("Enter the user ID.", "err"); return; }
-    $("#gi_go").disabled = true;
-    try {
-      const u = await findUser($("#gi_uid").value);
-      if (!u) { setMsg("User not found.", "err"); return; }
-      if (!confirm(`Give "${x.name}" (${days > 0 ? days + " days" : "permanent"}) to ${u.data.name || u.uid}?`)) return;
-      const ref = doc(db, "users", u.uid, "bag", x.id);
-      const old = await getDoc(ref);
-      let expiresAt = null;
-      if (days > 0) {
-        let base = Date.now();
-        if (old.exists()) {
-          const e = old.data().expiresAt;
-          if (e === null || e === undefined) { setMsg("User already owns this item permanently.", "err"); return; }
-          if (e.toDate && e.toDate().getTime() > base) base = e.toDate().getTime();
-        }
-        expiresAt = new Date(base + days * 86400000);
-      }
-      await setDoc(ref, {
-        name: x.name, type: x.type, image: x.image,
-        frameKind: x.type === "frame" ? kindOf(x) : "",
-        videoUrl: x.videoUrl || "", duration: x.duration || 0,
-        source: "admin", expiresAt, acquiredAt: serverTimestamp()
-      });
-      setMsg("Sent to " + (u.data.name || u.uid) + (days > 0 ? " for " + days + " days." : " permanently."), "ok");
-    } catch (er) {
-      setMsg(er.code ? er.code + " " + er.message : er.message, "err");
-    } finally {
-      $("#gi_go").disabled = false;
-    }
-  };
-}
-
-/* ---------- managers (owner) ---------- */
+/* ---------- managers ---------- */
 async function vManagers() {
   const rows = (await getDocs(collection(db, "admins"))).docs.map(d => ({ id: d.id, ...d.data() }));
-  view.innerHTML = `<div class="bar"><button id="add">+ New country manager</button></div>
-    <div class="card" id="list">${rows.length ? rows.map(m => `
-    <div class="row">
-      <div class="grow"><div class="t">${esc(m.username || m.email)}</div>
-      <div class="muted">Country manager</div></div>
-      <select data-reg="${esc(m.id)}" style="width:auto">${regionOptions(m.region)}</select>
-      <button class="danger" data-del="${esc(m.id)}">Remove</button>
-    </div>`).join("") : '<p class="muted">No managers yet</p>'}</div>
-    <p class="muted">Remove = the manager can no longer open this panel. The login itself can be deleted in Firebase Console > Authentication.</p>`;
-  $("#add").onclick = () => openModal("New country manager", `
-    <label>Username</label><input id="m_u" autocapitalize="none">
-    <label>Password (min 6 characters)</label><input id="m_p" type="text">
-    <label>Country / Region</label><select id="m_r">${regionOptions("")}</select>`,
-    async () => {
-      const u = $("#m_u").value.trim().toLowerCase(), p = $("#m_p").value, r = $("#m_r").value;
-      if (!u || p.length < 6 || !r) throw new Error("Fill username, password (6+) and country.");
-      const email = u.includes("@") ? u : u + DOMAIN;
-      const sec = initializeApp(firebaseConfig, "sec" + Date.now());
-      const sAuth = getAuth(sec);
-      const cred = await createUserWithEmailAndPassword(sAuth, email, p);
-      await setDoc(doc(db, "admins", cred.user.uid), { role: "manager", region: r, email, username: u, createdAt: serverTimestamp() });
-      await signOut(sAuth);
-    });
-  $("#list").onchange = async e => {
-    const s = e.target.closest("[data-reg]");
-    if (s) await setDoc(doc(db, "admins", s.dataset.reg), { region: s.value }, { merge: true });
+  view.innerHTML = `<button class="pri" id="add" style="margin:0 0 12px">+ New country manager</button>` +
+    (rows.length ? rows.map(m => `<div class="row"><div class="t"><b>${esc(m.username || m.email)}</b><small class="sub">Country manager</small></div><select class="field" data-reg="${esc(m.id)}" style="width:auto">${regionOptions(m.region)}</select><button class="go" data-del="${esc(m.id)}">Remove</button></div>`).join("") : '<p class="sub">No managers yet</p>') +
+    `<p class="sub" style="margin-top:10px">Remove = the manager can no longer open this panel. The login itself can be deleted in Firebase Console &gt; Authentication.</p>`;
+  $("#add").onclick = () => {
+    const s = sheet(`<h2>New country manager</h2><label>Username</label><input class="field" id="mu" autocapitalize="none"><label>Password (min 6 characters)</label><input class="field" id="mp"><label>Country / Region</label><select class="field" id="mr">${regionOptions("")}</select><div class="err" id="mm"></div><button class="pri" id="ok">Create</button>`);
+    s.q("#ok").onclick = async () => {
+      const u = s.q("#mu").value.trim().toLowerCase(), p = s.q("#mp").value, r = s.q("#mr").value;
+      if (!u || p.length < 6 || !r) return s.q("#mm").textContent = "Fill username, password (6+) and country.";
+      s.q("#ok").disabled = true;
+      try {
+        const email = u.includes("@") ? u : u + DOMAIN;
+        const sAuth = getAuth(initializeApp(firebaseConfig, "sec" + Date.now()));
+        const cred = await createUserWithEmailAndPassword(sAuth, email, p);
+        await setDoc(doc(db, "admins", cred.user.uid), { role: "manager", region: r, email, username: u, createdAt: serverTimestamp() });
+        await signOut(sAuth);
+        s.close(); go("managers");
+      } catch (er) { s.q("#mm").textContent = errText(er); s.q("#ok").disabled = false; }
+    };
   };
-  $("#list").onclick = async e => {
-    const d = e.target.closest("[data-del]");
-    if (d && confirm("Remove this manager's access?")) { await deleteDoc(doc(db, "admins", d.dataset.del)); show("managers"); }
-  };
+  view.onchange = async e => { const s = e.target.closest("[data-reg]"); if (s) await setDoc(doc(db, "admins", s.dataset.reg), { region: s.value }, { merge: true }); };
+  view.onclick = async e => { const d = e.target.closest("[data-del]"); if (d && confirm("Remove this manager's access?")) { await deleteDoc(doc(db, "admins", d.dataset.del)); go("managers"); } };
 }
-
-const VIEWS = { dash: vDash, users: vUsers, rooms: vRooms, coins: vCoins, gifts: vGifts, vip: vVip, setid: vSetId, banners: vBanners, frames: vFrames, sendframe: vSendFrame, store: vStore, giveitem: vGiveItem, managers: vManagers };
 </script>
 </body>
 </html>
