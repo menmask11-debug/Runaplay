@@ -350,17 +350,18 @@ class ProfileScreen extends StatelessWidget {
     return null;
   }
 
-  static const _tools = <(IconData, String)>[
-    (Icons.military_tech, 'Level'),
-    (Icons.family_restroom, 'Family'),
-    (Icons.favorite, 'CP'),
-    (Icons.people, 'Brother and Sister'),
-    (Icons.mail, 'Invite Friends'),
-    (Icons.mic, 'Host & Agency'),
-    (Icons.bar_chart, 'BD Manage'),
-    (Icons.headset_mic, 'Contact us'),
-    (Icons.badge, 'Become a Manager'),
-    (Icons.settings, 'Setting'),
+  // (PNG file ka naam, label)
+  static const _tools = <(String, String)>[
+    ('tool_level.png', 'Level'),
+    ('tool_family.png', 'Family'),
+    ('tool_cp.png', 'CP'),
+    ('tool_brother.png', 'Brother and Sister'),
+    ('tool_invite.png', 'Invite Friends'),
+    ('tool_host.png', 'Host & Agency'),
+    ('tool_bd.png', 'BD Manage'),
+    ('tool_contact.png', 'Contact us'),
+    ('tool_manager.png', 'Become a Manager'),
+    ('tool_setting.png', 'Setting'),
   ];
 
   @override
@@ -379,9 +380,7 @@ class ProfileScreen extends StatelessWidget {
               child: Row(children: [
                 Expanded(
                   child: _vipCard(
-                    'VIP',
-                    'VIP Center',
-                    const [Color(0xFF725116), Color(0xFFE9B863)],
+                    'me_vip.png',
                     () => _open(context, 'VIP Center',
                         page: const VipCenterScreen(svip: false)),
                     active: _on(vipUntil),
@@ -390,9 +389,7 @@ class ProfileScreen extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _vipCard(
-                    'SVIP',
-                    'SVIP Center',
-                    const [Color(0xFF8B1A1A), Color(0xFFE53935)],
+                    'me_svip.png',
                     () => _open(context, 'SVIP Center',
                         page: const VipCenterScreen(svip: true)),
                     active: _on(svipUntil),
@@ -404,13 +401,13 @@ class ProfileScreen extends StatelessWidget {
             _card(Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _tile(Icons.account_balance_wallet, 'Wallet',
+                _tile('me_wallet.png', 'Wallet',
                     () => _open(context, 'Wallet', page: const WalletScreen())),
-                _tile(Icons.storefront, 'Store',
+                _tile('me_store.png', 'Store',
                     () => _open(context, 'Store', page: StoreScreen())),
-                _tile(Icons.backpack, 'Bag',
+                _tile('me_bag.png', 'Bag',
                     () => _open(context, 'Bag', page: BagScreen())),
-                _tile(Icons.card_giftcard, 'Reward',
+                _tile('me_reward.png', 'Reward',
                     () => _open(context, 'Reward')),
               ],
             )),
@@ -432,8 +429,7 @@ class ProfileScreen extends StatelessWidget {
                   children: [
                     for (final t in [
                       ..._tools,
-                      if (isCoinSeller)
-                        (Icons.currency_exchange, 'Recharge Agency'),
+                      if (isCoinSeller) ('me_wallet.png', 'Recharge Agency'),
                     ])
                       _gridItem(
                         t.$1,
@@ -587,31 +583,35 @@ class ProfileScreen extends StatelessWidget {
                 color: tier == null ? Colors.grey : Colors.white70)),
       ]);
 
-  Widget _vipCard(
-      String title, String btn, List<Color> colors, VoidCallback onTap,
-      {bool active = false}) {
+  /// VIP / SVIP card: poora card PNG tasveer hai (me_vip.png / me_svip.png).
+  Widget _vipCard(String asset, VoidCallback onTap, {bool active = false}) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
-      child: Container(
-        height: 110,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: colors),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(title,
-                style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.amber)),
-            Text(active ? 'Active  ›' : '$btn  ›',
-                style: const TextStyle(color: Colors.white)),
-          ],
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: SizedBox(
+          height: 110,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(asset, fit: BoxFit.cover),
+              if (active)
+                Positioned(
+                  right: 8,
+                  bottom: 8,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(10)),
+                    child: const Text('Active',
+                        style: TextStyle(color: Colors.white, fontSize: 12)),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -625,16 +625,16 @@ class ProfileScreen extends StatelessWidget {
         child: child,
       );
 
-  Widget _tile(IconData icon, String label, VoidCallback onTap) => InkWell(
+  Widget _tile(String asset, String label, VoidCallback onTap) => InkWell(
         onTap: onTap,
         child: Column(children: [
-          Icon(icon, size: 44, color: const Color(0xFF8A5A0C)),
+          Image.asset(asset, width: 48, height: 48),
           const SizedBox(height: 6),
           Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
         ]),
       );
 
-  Widget _gridItem(IconData icon, String label, VoidCallback onTap) =>
+  Widget _gridItem(String asset, String label, VoidCallback onTap) =>
       InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
@@ -644,7 +644,7 @@ class ProfileScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(14)),
           padding: const EdgeInsets.all(6),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 30, color: const Color(0xFF8A5A0C)),
+            Image.asset(asset, width: 36, height: 36),
             const SizedBox(height: 6),
             Text(label,
                 textAlign: TextAlign.center,
@@ -1175,16 +1175,16 @@ class SettingPage extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
-          icon: const Icon(Icons.logout),
-          label: const Text('Sign out'),
-          onPressed: () async {
-            await GoogleSignIn().signOut();
-            await FirebaseAuth.instance.signOut();
-            if (context.mounted) {
-              Navigator.of(context).popUntil((r) => r.isFirst);
-            }
-          },
-        ),
+            icon: const Icon(Icons.logout),
+            label: const Text('Sign out'),
+            onPressed: () async {
+              await GoogleSignIn().signOut();
+              await FirebaseAuth.instance.signOut();
+              if (context.mounted) {
+                Navigator.of(context).popUntil((r) => r.isFirst);
+              }
+            },
+          ),
         ]),
       ),
     );
