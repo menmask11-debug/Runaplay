@@ -63,6 +63,9 @@ class MicSeatGrid extends StatelessWidget {
   }
 }
 
+const _kRingColor = Color(0xFFE9C9F2); // light pink ring
+const _kLabelColor = Color(0xFFB9C4BD);
+
 class _SeatTile extends StatelessWidget {
   final MicSeat seat;
   final VoidCallback onTap;
@@ -75,6 +78,45 @@ class _SeatTile extends StatelessWidget {
     required this.onLongPress,
     required this.selected,
   });
+
+  Widget _micImage({double opacity = 1}) => Padding(
+        padding: const EdgeInsets.all(7),
+        child: Opacity(
+          opacity: opacity,
+          child: Image.asset(
+            'mic_seat.png',
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) =>
+                const Icon(Icons.mic, color: Color(0xFFE0A526), size: 26),
+          ),
+        ),
+      );
+
+  Widget _inside() {
+    if (seat.locked) {
+      return Stack(
+        alignment: Alignment.center,
+        children: [
+          _micImage(opacity: 0.35),
+          const Icon(Icons.lock, color: Colors.white70, size: 20),
+        ],
+      );
+    }
+    if (seat.isEmpty) return _micImage();
+    if (seat.avatarUrl != null) {
+      return Image.network(
+        seat.avatarUrl!,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const Icon(Icons.person,
+            color: Colors.white54, size: 26),
+      );
+    }
+    final n = seat.userName ?? '?';
+    return Center(
+      child: Text(n.isNotEmpty ? n[0].toUpperCase() : '?',
+          style: const TextStyle(color: Colors.white, fontSize: 18)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,12 +131,15 @@ class _SeatTile extends StatelessWidget {
               _SpeakingRing(
                 active: seat.speaking && !seat.muted,
                 selected: selected,
-                child: CircleAvatar(
-                  radius: 24,
-                  backgroundColor: Colors.white.withOpacity(0.14),
-                  backgroundImage:
-                      seat.avatarUrl != null ? NetworkImage(seat.avatarUrl!) : null,
-                  child: _centerIcon(),
+                child: Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.black.withOpacity(0.18),
+                    border: Border.all(color: _kRingColor, width: 1.5),
+                  ),
+                  child: ClipOval(child: _inside()),
                 ),
               ),
               if (!seat.isEmpty && seat.muted)
@@ -114,22 +159,14 @@ class _SeatTile extends StatelessWidget {
             seat.isEmpty ? 'No.${seat.number}' : (seat.userName ?? ''),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 11),
+            style: TextStyle(
+              color: seat.isEmpty ? _kLabelColor : Colors.white,
+              fontSize: 12,
+            ),
           ),
         ],
       ),
     );
-  }
-
-  Widget? _centerIcon() {
-    if (seat.locked) return const Icon(Icons.lock, color: Colors.white70, size: 20);
-    if (seat.isEmpty) return const Icon(Icons.person, color: Colors.white54, size: 26);
-    if (seat.avatarUrl == null) {
-      final n = seat.userName ?? '?';
-      return Text(n.isNotEmpty ? n[0].toUpperCase() : '?',
-          style: const TextStyle(color: Colors.white, fontSize: 18));
-    }
-    return null;
   }
 }
 
@@ -138,15 +175,17 @@ class _SpeakingRing extends StatefulWidget {
   final bool active;
   final bool selected;
   final Widget child;
-  const _SpeakingRing({required this.active, required this.selected, required this.child});
+  const _SpeakingRing(
+      {required this.active, required this.selected, required this.child});
 
   @override
   State<_SpeakingRing> createState() => _SpeakingRingState();
 }
 
-class _SpeakingRingState extends State<_SpeakingRing> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+class _SpeakingRingState extends State<_SpeakingRing>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 900));
 
   @override
   void initState() {
