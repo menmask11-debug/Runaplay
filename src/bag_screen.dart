@@ -1,149 +1,117 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'inventory_service.dart';
+import 'item_card.dart';
 
-const kBg = Color(0xFF1A0F33);
-const kCard = Color(0xFF3A2370);
-const kPurple = Color(0xFF8B45F5);
-
-/// Tabs shared by Store and Bag
-const decorationTabs = {
-  'frame': 'Frame',
-  'entry': 'Entry',
-  'chat_bubble': 'Chat Bubble',
-  'roomlock': 'Room Lock',
-  'theme': 'Theme',
-  'profile_page': 'Personal Page',
-  'entry_effect': 'Entry Effect',
-  'mic_wave': 'Mic Wave',
-  'vip_frame': 'VIP Frame',
-};
-
-class ItemCard extends StatelessWidget {
-  final String name;
-  final String? image;
-  final String subtitle;
-  final String buttonText;
-  final VoidCallback? onPressed;
-  final bool highlighted;
-  final String? tag;
-
-  const ItemCard({
-    super.key,
-    required this.name,
-    required this.image,
-    required this.subtitle,
-    required this.buttonText,
-    required this.onPressed,
-    this.highlighted = false,
-    this.tag,
-  });
+class BagScreen extends StatelessWidget {
+  const BagScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: kCard,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: highlighted ? Colors.amber : Colors.white12,
-          width: highlighted ? 2 : 1,
-        ),
-      ),
-      child: Stack(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              children: [
-                const SizedBox(height: 14),
-                Expanded(
-                  child: ItemImage(image: image, size: 40),
-                ),
-                const SizedBox(height: 6),
-                Text(name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (tag != null) ...[
-                      const HeartCoin(),
-                      const SizedBox(width: 4),
-                    ],
-                    Text(subtitle,
-                        style: const TextStyle(
-                            color: Colors.white70, fontSize: 13)),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  height: 34,
-                  child: ElevatedButton(
-                    onPressed: onPressed,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: kPurple,
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: Colors.white12,
-                      padding: EdgeInsets.zero,
-                    ),
-                    child: Text(buttonText),
-                  ),
-                ),
-              ],
-            ),
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    return DefaultTabController(
+      length: decorationTabs.length,
+      child: Scaffold(
+        backgroundColor: kBg,
+        appBar: AppBar(
+          backgroundColor: kBg,
+          foregroundColor: Colors.white,
+          title: const Text('Bag'),
+          bottom: TabBar(
+            isScrollable: true,
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white54,
+            indicatorColor: kPurple,
+            tabs: decorationTabs.values.map((l) => Tab(text: l)).toList(),
           ),
-          if (tag != null)
-            Positioned(
-              top: 0,
-              right: 0,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: const BoxDecoration(
-                  color: kPurple,
-                  borderRadius: BorderRadius.only(
-                    topRight: Radius.circular(13),
-                    bottomLeft: Radius.circular(12),
-                  ),
-                ),
-                child: Text(tag!,
-                    style:
-                        const TextStyle(color: Colors.white, fontSize: 11)),
-              ),
-            ),
-        ],
+        ),
+        body: StreamBuilder(
+          stream: InventoryService.userStream(uid),
+          builder: (context, userSnap) {
+            final equipped =
+                (userSnap.data?.data()?['equipped'] as Map?) ?? {};
+            return StreamBuilder<List<Map<String, dynamic>>>(
+              stream: InventoryService.bagItems(uid),
+              builder: (context, snap) {
+                if (snap.hasError) {
+                  return const Center(
+                      child: Text('Failed to load',
+                          style: TextStyle(color: Colors.white60)));
+                }
+                if (!snap.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final all = snap.data!;
+                return TabBarView(
+                  children: decorationTabs.keys.map((type) {
+                    final items = all.where((e) => e['type'] == type).toList();
+                    return _BagGrid(
+                        uid: uid,
+                        type: type,
+                        items: items,
+                        equipped: equipped);
+                  }).toList(),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }
 }
 
-class ItemImage extends StatelessWidget {
-  final String? image;
-  final double size;
-  const ItemImage({super.key, required this.image, required this.size});
+class _BagGrid extends StatelessWidget {
+  final String uid;
+  final String type;
+  final List<Map<String, dynamic>> items;
+  final Map equipped;
+  const _BagGrid({
+    required this.uid,
+    required this.type,
+    required this.items,
+    required this.equipped,
+  });
 
-  @override
-  Widget build(BuildContext context) {
-    final fallback =
-        Icon(Icons.image_not_supported, color: Colors.white38, size: size);
-    if (image == null || image!.isEmpty) return fallback;
-    return Image.network(image!,
-        fit: BoxFit.contain, errorBuilder: (_, __, ___) => fallback);
+  String _remaining(dynamic expiresAt) {
+    if (expiresAt is! Timestamp) return 'Permanent';
+    final d = expiresAt.toDate().difference(DateTime.now());
+    if (d.inDays >= 1) return '${d.inDays} days left';
+    return '${d.inHours.clamp(0, 23)} hours left';
   }
-}
-
-class HeartCoin extends StatelessWidget {
-  const HeartCoin({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const CircleAvatar(
-      radius: 8,
-      backgroundColor: Colors.amber,
-      child: Icon(Icons.favorite, color: Colors.deepOrange, size: 10),
+    if (items.isEmpty) {
+      return const Center(
+          child: Text('Your bag is empty',
+              style: TextStyle(color: Colors.white60)));
+    }
+    final equippedId = (equipped[type] as Map?)?['id'];
+    return GridView.builder(
+      padding: const EdgeInsets.all(12),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 0.72,
+      ),
+      itemCount: items.length,
+      itemBuilder: (_, i) {
+        final item = items[i];
+        final isOn = item['id'] == equippedId;
+        return ItemCard(
+          name: item['name'] ?? '',
+          image: item['image'],
+          subtitle: _remaining(item['expiresAt']),
+          highlighted: isOn,
+          buttonText: isOn ? 'Remove' : 'Use',
+          onPressed: () => isOn
+              ? InventoryService.unequip(uid, type)
+              : InventoryService.equip(uid, item),
+        );
+      },
     );
   }
 }
