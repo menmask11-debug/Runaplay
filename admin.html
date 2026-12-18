@@ -590,30 +590,88 @@ async function vBanners() {
 }
 
 /* ---------- frames (owner) ---------- */
+/*
+  Firestore: frames/{auto}
+    name      (string)
+    kind      ("picture" | "gif" | "svga" | "template")
+    imageUrl  (tasveer / preview; svga mein preview PNG zaroori hai)
+    fileUrl   (sirf svga ke liye: .svga file ka link, aakhir mein #svga laga hota hai)
+    active    (bool)
+    createdAt
+  Ye store se bilkul alag hai. "Send Frame" tab se seedha user ke Bag mein jata hai.
+*/
+const FR_KINDS = [["picture", "Picture (PNG)"], ["gif", "GIF"], ["svga", "SVGA (animated)"], ["template", "Template"]];
+const frKindLabel = Object.fromEntries(FR_KINDS);
+
+/* .svga jaisi non-image file Cloudinary par upload (raw) */
+async function uploadRaw(file) {
+  if (file.size > 30 * 1024 * 1024) throw new Error("File is too big (max 30 MB).");
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("upload_preset", "runaplay_profiles");
+  const r = await fetch("https://api.cloudinary.com/v1_1/umohbbwi/raw/upload", { method: "POST", body: fd });
+  const j = await r.json();
+  if (j.secure_url) return j.secure_url;
+  throw new Error((j.error && j.error.message) || "File upload failed.");
+}
+
 async function vFrames() {
   const rows = (await getDocs(collection(db, "frames"))).docs.map(d => ({ id: d.id, ...d.data() }));
   view.innerHTML = `<div class="bar"><button id="add">+ New frame</button></div>
     <div class="card" id="list">${rows.length ? rows.map(f => `
     <div class="row">
       ${f.imageUrl ? `<img class="thumb sq" src="${esc(f.imageUrl)}" referrerpolicy="no-referrer">` : ""}
-      <div class="grow"><div class="t">${esc(f.name)}</div></div>
+      <div class="grow">
+        <div class="t">${esc(f.name)}</div>
+        <div class="muted"><span class="tag">${esc(frKindLabel[f.kind || "picture"] || "Picture")}</span></div>
+      </div>
       <button class="danger" data-del="${esc(f.id)}">X</button>
     </div>`).join("") : '<p class="muted">No frames yet</p>'}</div>`;
 
   $("#add").onclick = () => {
     openModal("New frame", `
       <label>Frame name</label><input id="fr_n">
-      <label>Frame image (transparent PNG, square)</label>
+      <label>Kind</label>
+      <select id="fr_k">${FR_KINDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
+      <label id="fr_flabel">Frame image (transparent PNG, square)</label>
       <input id="fr_file" type="file" accept="image/png">
       <img id="fr_prev" class="prev sq" hidden>
+      <div id="fr_svbox" hidden>
+        <label>SVGA file (.svga, max 30 MB)</label>
+        <input id="fr_sfile" type="file" accept=".svga">
+      </div>
       <div id="fr_st" class="muted"></div>`,
       async () => {
-        const name = $("#fr_n").value.trim(), f = $("#fr_file").files[0];
-        if (!name || !f) throw new Error("Enter a name and choose an image.");
+        const name = $("#fr_n").value.trim(), kind = $("#fr_k").value;
+        const f = $("#fr_file").files[0];
+        if (!name) throw new Error("Enter a name.");
+        if (!f) throw new Error(kind === "svga" ? "Choose a preview PNG." : "Choose an image.");
+        if (kind === "gif" && f.type !== "image/gif") throw new Error("For a GIF frame, choose a .gif file.");
+        let fileUrl = "";
+        if (kind === "svga") {
+          const sf = $("#fr_sfile").files[0];
+          if (!sf) throw new Error("Choose the .svga file.");
+          if (!/\.svga$/i.test(sf.name)) throw new Error("The animated file must end with .svga");
+          $("#fr_st").textContent = "Uploading SVGA file...";
+          fileUrl = (await uploadRaw(sf)) + "#svga";   // #svga: app ko pata chale ke ye SVGA hai
+        }
         $("#fr_st").textContent = "Uploading image...";
         const imageUrl = await uploadImage(f);
-        await addDoc(collection(db, "frames"), { name, imageUrl, active: true, createdAt: serverTimestamp() });
+        await addDoc(collection(db, "frames"), {
+          name, kind, imageUrl, fileUrl, active: true, createdAt: serverTimestamp()
+        });
       });
+    const sync = () => {
+      const k = $("#fr_k").value;
+      $("#fr_svbox").hidden = k !== "svga";
+      $("#fr_file").accept = k === "gif" ? "image/gif" : "image/*";
+      $("#fr_flabel").textContent = k === "svga" ? "Preview picture (PNG, shown in the Bag)"
+        : k === "gif" ? "GIF file (.gif)"
+        : k === "template" ? "Template image (transparent PNG)"
+        : "Frame image (transparent PNG, square)";
+    };
+    sync();
+    $("#fr_k").onchange = sync;
     $("#fr_file").onchange = () => {
       const f = $("#fr_file").files[0];
       if (!f) return;
@@ -623,14 +681,18 @@ async function vFrames() {
   };
   $("#list").onclick = async e => {
     const d = e.target.closest("[data-del]");
-    if (d && confirm("Delete this frame?")) {
+    if (d && confirm("Delete this frame? (Users who already have it keep it.)")) {
       await deleteDoc(doc(db, "frames", d.dataset.del));
       show("frames");
     }
   };
 }
 
-/* ---------- send frame (owner) ---------- */
+/* ---------- send frame (owner): seedha user ke Bag mein ---------- */
+/*
+  Likhta hai: users/{uid}/bag/{frameId}
+    name, type:'frame', image, fileUrl, frameKind, source:'admin', expiresAt (null = hamesha), acquiredAt
+*/
 async function vSendFrame() {
   const frames = (await getDocs(collection(db, "frames"))).docs.map(d => ({ id: d.id, ...d.data() }));
   if (!frames.length) {
@@ -638,42 +700,56 @@ async function vSendFrame() {
     return;
   }
   view.innerHTML = `<div class="card">
+    <b style="font-size:18px">Send frame to user's Bag</b>
+    <div class="muted">Free gift from the owner. It does not need to be in the Store.</div>
     <label>User ID</label><input id="s_uid" autocapitalize="none" placeholder="User ID (e.g. 100001)">
     <label>Frame</label>
-    <select id="s_fr">${frames.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>
-    <img id="s_prev" class="prev sq" src="${esc(frames[0].imageUrl)}" referrerpolicy="no-referrer">
-    <label>Days (0 = forever)</label><input id="s_days" type="number" value="7">
+    <select id="s_fr">${frames.map(f => `<option value="${esc(f.id)}">${esc(f.name)} (${esc(frKindLabel[f.kind || "picture"] || "Picture")})</option>`).join("")}</select>
+    <img id="s_prev" class="prev sq" src="${esc(frames[0].imageUrl || "")}" referrerpolicy="no-referrer">
+    <label>Days (0 = forever)</label><input id="s_days" type="number" inputmode="numeric" value="7">
     <div id="s_msg" class="muted" style="margin-top:10px"></div>
-    <button class="full" id="s_go">Send frame</button>
+    <button class="full" id="s_go" type="button">Send frame</button>
   </div>`;
+  const msg = $("#s_msg");
+  const setMsg = (t, c) => { msg.className = c || "muted"; msg.textContent = t; };
   $("#s_fr").onchange = () => {
     const f = frames.find(x => x.id === $("#s_fr").value);
-    $("#s_prev").src = f.imageUrl;
+    $("#s_prev").src = f.imageUrl || "";
   };
   $("#s_go").onclick = async () => {
-    const uid = $("#s_uid").value.trim();
+    setMsg("");
     const f = frames.find(x => x.id === $("#s_fr").value);
-    const days = parseInt($("#s_days").value) || 0;
-    const msg = $("#s_msg");
-    msg.className = "muted";
-    if (!uid) { msg.textContent = "Enter the user ID."; return; }
+    const days = parseInt($("#s_days").value);
+    if (!$("#s_uid").value.trim()) { setMsg("Enter the user ID.", "err"); return; }
+    if (!Number.isInteger(days) || days < 0 || days > 3650) { setMsg("Days must be a whole number from 0 to 3650.", "err"); return; }
     $("#s_go").disabled = true;
     try {
-      const u = await findUser(uid);
-      if (!u) { msg.className = "err"; msg.textContent = "User not found."; return; }
-      await setDoc(doc(db, "users", u.uid, "frames", f.id), {
-        frameId: f.id,
-        name: f.name,
-        imageUrl: f.imageUrl,
-        expiresAt: days > 0 ? new Date(Date.now() + days * 86400000) : null,
-        givenAt: serverTimestamp()
+      const u = await findUser($("#s_uid").value);
+      if (!u) { setMsg("User not found.", "err"); return; }
+      if (!confirm(`Send "${f.name}" (${days > 0 ? days + " days" : "forever"}) to ${u.data.name || u.uid}?`)) return;
+      const ref = doc(db, "users", u.uid, "bag", f.id);
+      const old = await getDoc(ref);
+      let expiresAt = null;
+      if (days > 0) {
+        let base = Date.now();
+        if (old.exists()) {
+          const e = old.data().expiresAt;
+          if (e === null || e === undefined) { setMsg("User already has this frame forever.", "err"); return; }
+          if (e.toDate && e.toDate().getTime() > base) base = e.toDate().getTime();
+        }
+        expiresAt = new Date(base + days * 86400000);
+      }
+      await setDoc(ref, {
+        name: f.name, type: "frame", image: f.imageUrl || "",
+        fileUrl: f.fileUrl || "", frameKind: f.kind || "picture",
+        source: "admin", expiresAt, acquiredAt: serverTimestamp()
       });
-      msg.textContent = "Sent to " + (u.data.name || u.uid) + (days > 0 ? " for " + days + " days." : " forever.");
+      setMsg("Sent to " + (u.data.name || u.uid) + (days > 0 ? " for " + days + " days." : " forever."), "ok");
     } catch (er) {
-      msg.className = "err";
-      msg.textContent = er.message;
+      setMsg(er.code ? er.code + " " + er.message : er.message, "err");
+    } finally {
+      $("#s_go").disabled = false;
     }
-    $("#s_go").disabled = false;
   };
 }
 
