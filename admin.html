@@ -115,7 +115,9 @@ const $ = s => document.querySelector(s), view = $("#view");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let me = null, page = "dash", U = null, tab = "Overview", users = [];
 const owner = () => me && me.role === "owner";
-const rid = v => (v !== undefined && v !== null && v !== "") ? `<span class="rainbow">${esc(v)}</span>` : "-";
+const isSpecial = v => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 99999; };   // short IDs set from the panel
+const rid = v => (v === undefined || v === null || v === "") ? "-" : isSpecial(v) ? `<span class="rainbow">${esc(v)}</span>` : esc(v);
+const rname = u => isSpecial(u.displayId) ? `<span class="rainbow">${esc(u.name || "No name")}</span>` : esc(u.name || "No name");
 const toast = m => { const t = document.createElement("div"); t.className = "toast"; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2600); };
 const errText = e => e.code ? e.code + " " + e.message : e.message;
 const regionOptions = sel => `<option value="">None</option>` + REGIONS.map(r => `<option ${r === sel ? "selected" : ""}>${r}</option>`).join("");
@@ -210,7 +212,7 @@ async function vUsers() {
   const draw = () => {
     const t = $("#q").value.trim().toLowerCase();
     const l = users.filter(u => String(u.name || "").toLowerCase().includes(t) || u.id.toLowerCase().includes(t) || String(u.displayId ?? "").includes(t));
-    $("#ul").innerHTML = l.length ? l.map(u => `<button class="row" data-id="${esc(u.id)}">${avatar(u)}<span class="t"><b>${esc(u.name || "No name")}${u.banned ? " (blocked)" : ""}</b><small class="sub">${rid(u.displayId)} / ${esc(u.region || "-")}</small></span><span class="go">›</span></button>`).join("") : '<p class="sub">No users match. Use ⌕ to find an exact ID.</p>';
+    $("#ul").innerHTML = l.length ? l.map(u => `<button class="row" data-id="${esc(u.id)}">${avatar(u)}<span class="t"><b>${rname(u)}${u.banned ? " (blocked)" : ""}</b><small class="sub">${rid(u.displayId)} / ${esc(u.region || "-")}</small></span><span class="go">›</span></button>`).join("") : '<p class="sub">No users match. Use ⌕ to find an exact ID.</p>';
   };
   $("#q").oninput = draw; draw();
   $("#fd").onclick = async () => {
@@ -254,7 +256,7 @@ async function renderDetail() {
 
   $("#ttl").textContent = "User Detail";
   $("#dock").hidden = !owner();
-  view.innerHTML = `<div class="head">${avatar(d)}<div><b style="font-size:18px">${esc(d.name || "No name")}</b><div class="sub">ID: ${rid(d.displayId)} · ${esc(d.region || "-")}</div></div></div>
+  view.innerHTML = `<div class="head">${avatar(d)}<div><b style="font-size:18px">${rname(d)}</b><div class="sub">ID: ${rid(d.displayId)} · ${esc(d.region || "-")}</div></div></div>
     <div class="tabs">${["Overview", "Controls", "Props", "Identity"].map(t => `<button data-t="${t}" class="${t === tab ? "on" : ""}">${t}</button>`).join("")}</div>${body}`;
   view.onclick = async e => {
     const t = e.target.closest("[data-t]"), a = e.target.closest("[data-a]"), r = e.target.closest("[data-rm]");
