@@ -8,6 +8,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'equipped_frame.dart';
 import 'mic_seat_grid.dart';
 import 'room_setting_page.dart';
 
@@ -96,6 +97,22 @@ class _RoomScreenState extends State<RoomScreen> {
   late final _membersStream = _room.collection('members').snapshots();
   late final _giftsStream =
       _db.collection('gifts').where('active', isEqualTo: true).snapshots();
+
+  // ہر ممبر کا users/{uid} ڈیٹا (فریم اور تازہ تصویر کے لیے)
+  final Map<String, Map<String, dynamic>> _userCache = {};
+  final Set<String> _userSubs = {};
+  final List<StreamSubscription> _userListeners = [];
+
+  /// ہر ممبر کا users/{uid} لائیو سنتا ہے
+  void _watchUser(String uid) {
+    if (_userSubs.contains(uid)) return;
+    _userSubs.add(uid);
+    _userListeners
+        .add(_db.collection('users').doc(uid).snapshots().listen((s) {
+      if (!mounted) return;
+      setState(() => _userCache[uid] = s.data() ?? {});
+    }));
+  }
 
   @override
   void initState() {
@@ -608,6 +625,9 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   void dispose() {
     _meSub?.cancel();
+    for (final l in _userListeners) {
+      l.cancel();
+    }
     _giftSub?.cancel();
     _fxTimer?.cancel();
     _msgCtrl.dispose();
@@ -680,10 +700,24 @@ class _RoomScreenState extends State<RoomScreen> {
                             n >= 1 &&
                             n <= kSeatCount) {
                           final seat = seats[n - 1];
-                          final photo = (m['photo'] ?? '') as String;
+
+                          // users/{uid} سے تازہ نام، تصویر اور فریم
+                          _watchUser(d.id);
+                          final u = _userCache[d.id] ?? {};
+                          final savedPhoto =
+                              ((u['photoUrl'] ?? '') as String).trim();
+                          final savedName =
+                              ((u['name'] ?? '') as String).trim();
+                          final photo = savedPhoto.isNotEmpty
+                              ? savedPhoto
+                              : (m['photo'] ?? '') as String;
+
                           seat.userId = d.id;
-                          seat.userName = (m['name'] ?? '') as String;
+                          seat.userName = savedName.isNotEmpty
+                              ? savedName
+                              : (m['name'] ?? '') as String;
                           seat.avatarUrl = photo.isEmpty ? null : photo;
+                          seat.frameUrl = frameUrlFrom(u);
                           seat.muted = m['muted'] == true;
                           onMicCount++;
                         }
