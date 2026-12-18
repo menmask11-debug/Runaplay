@@ -258,10 +258,18 @@ class _RoomScreenState extends State<RoomScreen> {
     }
   }
 
-  void _setNoise(bool v) {
-    _noiseOn = v;
-    // TODO: Agora کی AI noise suppression یہاں لگے گی
-    // (agora_rtc_engine کا ورژن دیکھ کر اگلے مرحلے میں)۔
+  /// Agora کی AI noise suppression آن / آف کرتا ہے۔
+  Future<void> _setNoise(bool v) async {
+    if (mounted) setState(() => _noiseOn = v);
+    try {
+      await _engine?.setAINSMode(
+        enabled: v,
+        mode: AudioAinsMode.ainsModeBalanced,
+      );
+      _toast(v ? 'Noise reduction on' : 'Noise reduction off');
+    } catch (e) {
+      _toast('Noise reduction not available: $e');
+    }
   }
 
   Future<void> _clearMessages() async {
