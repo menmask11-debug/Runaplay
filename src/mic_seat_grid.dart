@@ -1,12 +1,15 @@
 // Mic seat grid for the voice room: 2 rows x 5 columns, No.1 to No.10.
 import 'package:flutter/material.dart';
 
+import 'rainbow_text.dart';
+
 class MicSeat {
   final int number; // 1..10
   String? userId;
   String? userName;
   String? avatarUrl;
   String? frameUrl; // بیگ سے لگایا ہوا فریم
+  dynamic displayId; // ID 1-99999 والوں کا نام رنگین
   bool locked;
   bool muted;
   bool speaking;
@@ -17,6 +20,7 @@ class MicSeat {
     this.userName,
     this.avatarUrl,
     this.frameUrl,
+    this.displayId,
     this.locked = false,
     this.muted = false,
     this.speaking = false,
@@ -178,10 +182,9 @@ class _SeatTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          Text(
+          RainbowText(
             seat.isEmpty ? 'No.${seat.number}' : (seat.userName ?? ''),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            enabled: !seat.isEmpty && isSpecialId(seat.displayId),
             style: TextStyle(
               color: seat.isEmpty ? _kLabelColor : Colors.white,
               fontSize: 12,
