@@ -10,6 +10,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import 'equipped_frame.dart';
 import 'mic_seat_grid.dart';
+import 'rainbow_text.dart';
 import 'room_setting_page.dart';
 
 const String kAgoraAppId = '817fea9739a84f8da66f6a8ae74ba5cb';
@@ -718,6 +719,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               : (m['name'] ?? '') as String;
                           seat.avatarUrl = photo.isEmpty ? null : photo;
                           seat.frameUrl = frameUrlFrom(u);
+                          seat.displayId = u['displayId'];
                           seat.muted = m['muted'] == true;
                           onMicCount++;
                         }
@@ -780,6 +782,10 @@ class _RoomScreenState extends State<RoomScreen> {
                       itemBuilder: (context, i) {
                         final m = docs[i].data();
                         final gift = m['type'] == 'gift';
+                        final uid = (m['uid'] ?? '') as String;
+                        if (uid.isNotEmpty) _watchUser(uid);
+                        final special =
+                            isSpecialId(_userCache[uid]?['displayId']);
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 3),
                           child: gift
@@ -787,7 +793,16 @@ class _RoomScreenState extends State<RoomScreen> {
                                   style: const TextStyle(
                                       color: Colors.amber,
                                       fontWeight: FontWeight.bold))
-                              : Text('${m['name']}: ${m['text']}'),
+                              : Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Flexible(
+                                      child: RainbowText('${m['name']}',
+                                          enabled: special),
+                                    ),
+                                    Expanded(child: Text(': ${m['text']}')),
+                                  ],
+                                ),
                         );
                       },
                     );
