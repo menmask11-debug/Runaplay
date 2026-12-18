@@ -98,7 +98,20 @@ List<Widget> _chips(Map<String, dynamic> d) {
   final country = _s(d, 'country');
   final tier = _tierOf(d);
   return [
-    _chip('ID ${d['displayId'] ?? '...'}', Colors.blue, Colors.white),
+    if (isSpecialId(d['displayId']))
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1B1B2F),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: RainbowText(
+          'ID ${d['displayId']}',
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+        ),
+      )
+    else
+      _chip('ID ${d['displayId'] ?? '...'}', Colors.blue, Colors.white),
     if (country.isNotEmpty)
       _chip('${_flags[country] ?? '🌍'} $country', const Color(0xFFF6F0E7),
           const Color(0xFF8A5A0C)),
