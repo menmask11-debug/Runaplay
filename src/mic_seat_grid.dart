@@ -6,6 +6,7 @@ class MicSeat {
   String? userId;
   String? userName;
   String? avatarUrl;
+  String? frameUrl; // بیگ سے لگایا ہوا فریم
   bool locked;
   bool muted;
   bool speaking;
@@ -15,6 +16,7 @@ class MicSeat {
     this.userId,
     this.userName,
     this.avatarUrl,
+    this.frameUrl,
     this.locked = false,
     this.muted = false,
     this.speaking = false,
@@ -122,6 +124,10 @@ class _SeatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final showFrame = !seat.isEmpty &&
+        !seat.locked &&
+        (seat.frameUrl ?? '').isNotEmpty;
+
     return GestureDetector(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -144,6 +150,21 @@ class _SeatTile extends StatelessWidget {
                   child: ClipOval(child: _inside()),
                 ),
               ),
+              // بیگ سے لگایا ہوا فریم، اوتار کے اوپر
+              if (showFrame)
+                Positioned(
+                  left: -14,
+                  right: -14,
+                  top: -14,
+                  bottom: -14,
+                  child: IgnorePointer(
+                    child: Image.network(
+                      seat.frameUrl!,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const SizedBox(),
+                    ),
+                  ),
+                ),
               if (!seat.isEmpty && seat.muted)
                 const Positioned(
                   right: -2,
