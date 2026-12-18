@@ -12,6 +12,7 @@ import 'equipped_frame.dart';
 import 'mic_seat_grid.dart';
 import 'rainbow_text.dart';
 import 'room_setting_page.dart';
+import 'room_tools_sheet.dart';
 
 const String kAgoraAppId = '817fea9739a84f8da66f6a8ae74ba5cb';
 const int kSeatCount = 10;
@@ -77,6 +78,7 @@ class _RoomScreenState extends State<RoomScreen> {
   RtcEngine? _engine;
   bool _onMic = false;
   bool _muted = false;
+  bool _noiseOn = false;
   int? _mySeat;
   String? _status;
   String? _uploadedCover;
@@ -119,8 +121,7 @@ class _RoomScreenState extends State<RoomScreen> {
   void initState() {
     super.initState();
     _target = widget.hostId;
-    _listenGiftEffects();
-    _join();
+    _enter();
   }
 
   /// Shows a big gift animation for every new gift sent in the room.
@@ -162,6 +163,210 @@ class _RoomScreenState extends State<RoomScreen> {
         });
       }
     });
+  }
+
+  /// روم میں داخل ہونے سے پہلے پاس ورڈ چیک (ہوسٹ کے لیے نہیں)۔
+  /// نوٹ: یہ بنیادی حفاظت ہے، سخت حفاظت کے لیے Firestore rules چاہئیں۔
+  Future<void> _enter() async {
+    if (!_isHost) {
+      try {
+        final snap = await _room.get();
+        final pw = (snap.data()?['password'] ?? '') as String;
+        if (pw.isNotEmpty) {
+          if (!mounted) return;
+          final ok = await _askPassword(pw);
+          if (!ok) {
+            if (mounted) Navigator.of(context).pop();
+            return;
+          }
+        }
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    _listenGiftEffects();
+    _join();
+  }
+
+  Future<bool> _askPassword(String correct) async {
+    final c = TextEditingController();
+    String? error;
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Room is locked'),
+          content: TextField(
+            controller: c,
+            obscureText: true,
+            autofocus: true,
+            decoration: InputDecoration(
+                hintText: 'Enter password', errorText: error),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
+            TextButton(
+              onPressed: () {
+                if (c.text == correct) {
+                  Navigator.pop(ctx, true);
+                } else {
+                  setD(() => error = 'Wrong password');
+                }
+              },
+              child: const Text('Enter'),
+            ),
+          ],
+        ),
+      ),
+    );
+    return ok == true;
+  }
+
+  // ---------------------------------------------------------------------
+  // Room tools مینو
+  // ---------------------------------------------------------------------
+  Future<void> _openTools() async {
+    final key = await showRoomTools(
+      context,
+      isHost: _isHost,
+      noiseOn: _noiseOn,
+      onNoiseChanged: _setNoise,
+    );
+    if (key == null || !mounted) return;
+    switch (key) {
+      case 'setting':
+        _openSettings();
+        break;
+      case 'clear':
+        _clearMessages();
+        break;
+      case 'lock':
+        _setPassword();
+        break;
+      case 'mic':
+        _pickMicPermission();
+        break;
+      case 'music':
+        _toast(_onMic
+            ? 'Music - coming soon'
+            : 'Music can only be played after you take the mic');
+        break;
+      default:
+        _toast('Coming soon');
+    }
+  }
+
+  void _setNoise(bool v) {
+    _noiseOn = v;
+    // TODO: Agora کی AI noise suppression یہاں لگے گی
+    // (agora_rtc_engine کا ورژن دیکھ کر اگلے مرحلے میں)۔
+  }
+
+  Future<void> _clearMessages() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Clear messages?'),
+        content: const Text('All chat messages in this room will be deleted.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Clear')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final snap = await _room.collection('messages').get();
+      for (var i = 0; i < snap.docs.length; i += 400) {
+        final batch = _db.batch();
+        for (final d in snap.docs.skip(i).take(400)) {
+          batch.delete(d.reference);
+        }
+        await batch.commit();
+      }
+      _toast('Messages cleared');
+    } catch (e) {
+      _toast('Could not clear: $e');
+    }
+  }
+
+  Future<void> _setPassword() async {
+    final snap = await _room.get();
+    final current = (snap.data()?['password'] ?? '') as String;
+    if (!mounted) return;
+    final c = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Set room password'),
+        content: TextField(
+          controller: c,
+          maxLength: 24,
+          autofocus: true,
+          decoration: InputDecoration(
+              hintText:
+                  current.isEmpty ? 'Enter a password' : 'Enter new password'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel')),
+          if (current.isNotEmpty)
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, ''),
+                child: const Text('Remove lock')),
+          TextButton(
+            onPressed: () {
+              final t = c.text.trim();
+              if (t.isNotEmpty) Navigator.pop(ctx, t);
+            },
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+    if (result == null) return;
+    try {
+      await _room.update({'password': result});
+      _toast(result.isEmpty ? 'Lock removed' : 'Room locked');
+    } catch (e) {
+      _toast('Could not save: $e');
+    }
+  }
+
+  Future<void> _pickMicPermission() async {
+    final snap = await _room.get();
+    final current = (snap.data()?['micPermission'] ?? 'All') as String;
+    if (!mounted) return;
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final o in const ['All', 'Host only'])
+              ListTile(
+                title: Text(o),
+                trailing: o == current ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(c, o),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (v == null) return;
+    try {
+      await _room.update({'micPermission': v});
+      _toast('Mic permission: $v');
+    } catch (e) {
+      _toast('Could not save: $e');
+    }
   }
 
   Future<void> _join() async {
@@ -851,6 +1056,11 @@ class _RoomScreenState extends State<RoomScreen> {
                           await _openGifts(name);
                         },
                         icon: const Text('🎁', style: TextStyle(fontSize: 24)),
+                      ),
+                      IconButton(
+                        tooltip: 'Room tools',
+                        onPressed: _openTools,
+                        icon: const Icon(Icons.apps),
                       ),
                     ],
                   ),
