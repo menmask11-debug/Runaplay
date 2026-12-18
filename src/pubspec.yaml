@@ -42,3 +42,23 @@ flutter:
     - btn_apps.png
     - fab_rocket.png
     - fab_game.png
+    - me_vip.png
+    - me_svip.png
+    - me_wallet.png
+    - me_store.png
+    - me_bag.png
+    - me_reward.png
+    - tool_level.png
+    - tool_family.png
+    - tool_cp.png
+    - tool_brother.png
+    - tool_invite.png
+    - tool_host.png
+    - tool_bd.png
+    - tool_contact.png
+    - tool_manager.png
+    - tool_setting.png
+    - nav_home.png
+    - nav_moment.png
+    - nav_chat.png
+    - nav_me.png
