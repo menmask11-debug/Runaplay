@@ -1,72 +1,29 @@
 import 'package:flutter/material.dart';
 
-class _Tier {
-  final String gemAsset;
-  final List<Color> pill;
-  const _Tier(this.gemAsset, this.pill);
-}
+import 'level_pill.dart';
 
-const _tiers = [
-  // LV 0-9: gold gem, red pill
-  _Tier('assets/level_badges/gem_gold.png',
-      [Color(0xFFF03530), Color(0xFFEE3530)]),
-  // LV 10-19: pink heart gem, purple -> orange pill
-  _Tier('assets/level_badges/gem_pink.png',
-      [Color(0xFF7E30B7), Color(0xFFD6936B)]),
-  // LV 20+: blue gem, purple -> lavender pill
-  _Tier('assets/level_badges/gem_blue.png',
-      [Color(0xFF7E32C8), Color(0xFFD3A1E5)]),
-];
-
+/// لیول کی گولی۔ پہلے کی طرح لیول کی قدر سے ڈیزائن بدلتا ہے:
+///   LV 0-9   : سرخ ہیرا
+///   LV 10-19 : گلابی دل (جامنی -> سنہری پٹی)
+///   LV 20+   : نیلا گیم پیڈ (جامنی -> لیوینڈر پٹی)
+/// تصویریں اب pubspec.yaml میں درج lv_gem_bar.png، lv_heart_bar.png اور
+/// lv_game_bar.png سے آتی ہیں (assets/level_badges والا راستہ اب ضروری نہیں)۔
 class LevelBadge extends StatelessWidget {
   final int level;
   final double height;
 
   const LevelBadge({super.key, required this.level, this.height = 24});
 
-  _Tier get _tier => level >= 20
-      ? _tiers[2]
+  LevelKind get _kind => level >= 20
+      ? LevelKind.game
       : level >= 10
-          ? _tiers[1]
-          : _tiers[0];
+          ? LevelKind.heart
+          : LevelKind.gem;
 
   @override
   Widget build(BuildContext context) {
-    final t = _tier;
-    final gem = height * 1.35;
-
-    return Stack(
-      clipBehavior: Clip.none,
-      alignment: Alignment.centerLeft,
-      children: [
-        Container(
-          height: height,
-          margin: EdgeInsets.only(left: gem * 0.5),
-          padding: EdgeInsets.only(left: gem * 0.62, right: height * 0.5),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(height / 2),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: t.pill,
-            ),
-          ),
-          child: Text(
-            'LV $level',
-            style: TextStyle(
-              color: const Color(0xFFFFEFD6),
-              fontWeight: FontWeight.w800,
-              fontSize: height * 0.52,
-              height: 1.0,
-            ),
-          ),
-        ),
-        Positioned(
-          left: 0,
-          child: Image.asset(t.gemAsset, width: gem, height: gem),
-        ),
-      ],
-    );
+    // پرانے height کا مطلب صرف پٹی کی اونچائی تھا؛ نئی تصویر میں آئیکن بھی
+    // شامل ہے، اس لیے اونچائی کو تقریباً 1.5 گنا کر کے وہی ناپ رکھا ہے۔
+    return LevelPill(kind: _kind, level: level, height: height * 1.5);
   }
 }
