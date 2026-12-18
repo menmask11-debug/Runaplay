@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'level_pill.dart';
 import 'profile_screen.dart';
 
 // Pehla tap   -> showUserCard(context, uid)  (chota card)
@@ -91,9 +92,10 @@ List<Widget> _chips(Map<String, dynamic> d) {
       _chip('${_flags[country] ?? '🌍'} $country', const Color(0xFFF6F0E7),
           const Color(0xFF8A5A0C)),
     if (tier != null) _chip(tier.label, tier.mid, tier.accent),
-    _chip('LV ${_n(d, 'level')}', Colors.deepOrange, Colors.white),
-    _chip('LV ${_n(d, 'charmLevel')}', _pink, Colors.white),
-    _chip('LV ${_n(d, 'gameLevel')}', Colors.indigo, Colors.white),
+    // تین لیول کی نئی گولیاں (تصویر والی): ہیرا، دل، گیم پیڈ
+    LevelPill(kind: LevelKind.gem, level: _n(d, 'level')),
+    LevelPill(kind: LevelKind.heart, level: _n(d, 'charmLevel')),
+    LevelPill(kind: LevelKind.game, level: _n(d, 'gameLevel')),
     if (d['isAgency'] == true)
       _chip('Agency', const Color(0xFF5A0A1E), Colors.white),
     if (d['isBD'] == true) _chip('BD', Colors.green, Colors.white),
