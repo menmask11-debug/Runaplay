@@ -62,3 +62,9 @@ flutter:
     - nav_moment.png
     - nav_chat.png
     - nav_me.png
+    - row_connection.png
+    - row_language.png
+    - row_account_security.png
+    - row_feedback.png
+    - row_about_us.png
+    - logout_button.png
