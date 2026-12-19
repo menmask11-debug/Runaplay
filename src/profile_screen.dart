@@ -12,6 +12,7 @@ import 'account_login.dart';
 import 'bag_screen.dart';
 import 'cp_space_screen.dart';
 import 'equipped_frame.dart';
+import 'family_screen.dart';
 import 'store_screen.dart';
 import 'user_profile_view.dart';
 import 'vip_center.dart';
@@ -446,7 +447,9 @@ class ProfileScreen extends StatelessWidget {
                                     ? const RechargeAgencyPage()
                                     : t.$2 == 'CP'
                                         ? const CpSpaceScreen()
-                                        : null),
+                                        : t.$2 == 'Family'
+                                            ? const FamilyScreen()
+                                            : null),
                       ),
                   ],
                 ),
