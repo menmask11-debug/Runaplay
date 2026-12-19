@@ -2,6 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+const Color _ink = Color(0xFF3A2556);
+const Color _purple = Color(0xFF6A2BC2);
+
 /// کوائن کا آئیکن (coin.png) - ہر جگہ ایک ہی تصویر
 Widget _coinIcon(double size) => Image.asset(
       'coin.png',
@@ -22,76 +25,77 @@ class WalletScreen extends StatelessWidget {
     final uid = FirebaseAuth.instance.currentUser?.uid;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF2E1F06),
+      extendBodyBehindAppBar: true,
+      backgroundColor: const Color(0xFFFFF7FF),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: true,
-        foregroundColor: Colors.white,
+        foregroundColor: _ink,
         title: const Text(
           'Wallet',
-          style: TextStyle(fontWeight: FontWeight.w700),
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 22),
         ),
       ),
       body: Container(
+        width: double.infinity,
+        height: double.infinity,
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF7B5615), Color(0xFF4A330B), Color(0xFF2E1F06)],
+            colors: [Color(0xFFA574FF), Color(0xFFEBDDFF), Color(0xFFFFF7FF)],
+            stops: [0.0, 0.25, 0.5],
           ),
         ),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            _coinsCard(context, uid),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(child: _package(context, '400000', '\$1.00')),
-                const SizedBox(width: 12),
-                Expanded(child: _package(context, '2000000', '\$5.00')),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _rechargeBanner(),
-          ],
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 44, 16, 32),
+            children: [
+              _coinsCard(context, uid),
+              const SizedBox(height: 26),
+              Row(
+                children: [
+                  Expanded(child: _package(context, '400000', '\$1.00')),
+                  const SizedBox(width: 12),
+                  Expanded(child: _package(context, '2000000', '\$5.00')),
+                ],
+              ),
+              const SizedBox(height: 18),
+              _rechargeBanner(context),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  // ---- Coins card ----
-  // کوائن کا آئیکن عدد کے بائیں طرف ہے
+  // ---- Coins card (کونے والا کارڈ + کوائنز کا ڈھیر) ----
   Widget _coinsCard(BuildContext context, String? uid) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF936A22), Color(0xFF66460F)],
-        ),
-        border: Border.all(color: const Color(0x88FFD23F), width: 1.5),
-      ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'My Gold Coins',
-                  style: TextStyle(color: Colors.white70, fontSize: 16),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    _coinIcon(52),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: uid == null
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        CustomPaint(
+          painter: _CoinCardPainter(),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'My Gold Coins',
+                        style: TextStyle(
+                            color: _ink,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w500),
+                      ),
+                      const SizedBox(height: 14),
+                      uid == null
                           ? _coinText('0')
                           : StreamBuilder<
                               DocumentSnapshot<Map<String, dynamic>>>(
@@ -106,62 +110,99 @@ class WalletScreen extends StatelessWidget {
                                 return _coinText('$coins');
                               },
                             ),
-                    ),
-                  ],
+                    ],
+                  ),
+                ),
+              ),
+              InkWell(
+                borderRadius:
+                    const BorderRadius.vertical(bottom: Radius.circular(28)),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const _CoinRecordsScreen()),
+                ),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  decoration: const BoxDecoration(
+                    color: Color(0x22A574FF),
+                    borderRadius:
+                        BorderRadius.vertical(bottom: Radius.circular(28)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.receipt_long_rounded,
+                          color: _purple, size: 28),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Text(
+                          'Coin records',
+                          style: TextStyle(
+                            color: _ink,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Color(0x33A574FF),
+                        ),
+                        child: const Icon(Icons.chevron_right_rounded,
+                            color: _purple, size: 28),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        // کارڈ کے اوپر کوائنز کا ڈھیر
+        Positioned(
+          right: 18,
+          top: -34,
+          child: SizedBox(
+            width: 110,
+            height: 80,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: 0,
+                  top: 24,
+                  child: Transform.rotate(angle: -0.25, child: _coinIcon(52)),
+                ),
+                Positioned(
+                  left: 52,
+                  top: 28,
+                  child: Transform.rotate(angle: 0.2, child: _coinIcon(50)),
+                ),
+                Positioned(
+                  left: 22,
+                  top: 4,
+                  child: Transform.rotate(angle: 0.05, child: _coinIcon(62)),
                 ),
               ],
             ),
           ),
-          const Divider(height: 1, color: Color(0x33FFFFFF)),
-          InkWell(
-            borderRadius:
-                const BorderRadius.vertical(bottom: Radius.circular(22)),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const _CoinRecordsScreen()),
-            ),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              child: Row(
-                children: [
-                  Icon(Icons.receipt_long_rounded, color: Color(0xFFFFE27A)),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Coin records',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Icon(Icons.arrow_forward_ios,
-                      size: 16, color: Color(0xFFFFE27A)),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Widget _coinText(String v) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: ShaderMask(
-        shaderCallback: (r) => const LinearGradient(
-          colors: [Color(0xFFFFF3B8), Color(0xFFFFB82E)],
-        ).createShader(r),
-        child: Text(
-          v,
-          style: const TextStyle(
-            fontSize: 44,
-            fontWeight: FontWeight.w800,
-            color: Colors.white,
-          ),
-        ),
+    return Text(
+      v,
+      style: const TextStyle(
+        fontSize: 52,
+        fontWeight: FontWeight.w700,
+        color: _ink,
+        height: 1.0,
       ),
     );
   }
@@ -173,18 +214,17 @@ class WalletScreen extends StatelessWidget {
         const SnackBar(content: Text('Online payment coming soon')),
       ),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          color: const Color(0x22FFFFFF),
-          border: Border.all(color: const Color(0x55FFD23F)),
+          borderRadius: BorderRadius.circular(26),
+          color: const Color(0xFFF3EDF7),
         ),
         child: Column(
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _coinIcon(26),
+                _coinIcon(30),
                 const SizedBox(width: 4),
                 Flexible(
                   child: FittedBox(
@@ -192,22 +232,22 @@ class WalletScreen extends StatelessWidget {
                     child: Text(
                       coins,
                       style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w700,
+                        color: _ink,
                       ),
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               price,
               style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFFFFE27A),
+                fontSize: 26,
+                fontWeight: FontWeight.w600,
+                color: _purple,
               ),
             ),
           ],
@@ -217,86 +257,133 @@ class WalletScreen extends StatelessWidget {
   }
 
   // ---- Recharge banner ----
-  Widget _rechargeBanner() {
+  // اگر recharge_banner.png موجود ہو تو وہ دکھے گی، ورنہ نیچے والا کوڈ سے بنا بینر
+  Widget _rechargeBanner(BuildContext context) {
     return GestureDetector(
-      onTap: () => ScaffoldMessenger.of(context_).showSnackBar(
+      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Online payment coming soon')),
       ),
-      child: _rechargeBannerBody(),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Image.asset(
+          'recharge_banner.png',
+          width: double.infinity,
+          fit: BoxFit.fitWidth,
+          errorBuilder: (_, __, ___) => _fallbackBanner(),
+        ),
+      ),
     );
   }
 
-  Widget _rechargeBannerBody() {
+  Widget _fallbackBanner() {
     return Container(
-      height: 150,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
+      height: 140,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFE09A23), Color(0xFF664710), Color(0xFF7B5616)],
+          colors: [Color(0xFF8A4BF0), Color(0xFF3A1478)],
         ),
-        border: Border.all(color: const Color(0xAAFFD23F), width: 2),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -14,
-              bottom: -22,
-              child: Opacity(
-                opacity: 0.4,
-                child: _coinIcon(160),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ShaderMask(
-                    shaderCallback: (r) => const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFFFFFFFF), Color(0xFFFFC83D)],
-                    ).createShader(r),
-                    child: const Text(
-                      'Recharge',
-                      style: TextStyle(
-                        fontSize: 44,
-                        fontWeight: FontWeight.w900,
-                        fontStyle: FontStyle.italic,
-                        color: Colors.white,
-                      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -10,
+            bottom: -20,
+            child: _coinIcon(150),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ShaderMask(
+                  shaderCallback: (r) => const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFFFFFFF), Color(0xFFFFC83D)],
+                  ).createShader(r),
+                  child: const Text(
+                    'Recharge',
+                    style: TextStyle(
+                      fontSize: 44,
+                      fontWeight: FontWeight.w900,
+                      fontStyle: FontStyle.italic,
+                      color: Colors.white,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      color: const Color(0xFF4A330B),
-                      border: Border.all(color: const Color(0xFFFFD23F)),
-                    ),
-                    child: const Text(
-                      'Online Payment',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    color: const Color(0x55FFFFFF),
+                    border: Border.all(color: Colors.white70),
+                  ),
+                  child: const Text(
+                    'Online Payment',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// کارڈ کی شکل: اوپر دائیں طرف نیچے اترا ہوا کونا
+// ---------------------------------------------------------------------------
+class _CoinCardPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    const r = 28.0;
+    const tab = 46.0;
+    final cx = w * 0.70;
+
+    final path = Path()
+      ..moveTo(0, r)
+      ..quadraticBezierTo(0, 0, r, 0)
+      ..lineTo(cx - 34, 0)
+      ..cubicTo(cx - 4, 0, cx + 4, tab, cx + 34, tab)
+      ..lineTo(w - r, tab)
+      ..quadraticBezierTo(w, tab, w, tab + r)
+      ..lineTo(w, h - r)
+      ..quadraticBezierTo(w, h, w - r, h)
+      ..lineTo(r, h)
+      ..quadraticBezierTo(0, h, 0, h - r)
+      ..close();
+
+    canvas.drawShadow(path, const Color(0x668A5BE0), 10, false);
+
+    final fill = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFFFF4DF), Color(0xFFF3E8FF), Color(0xFFE4D5FF)],
+      ).createShader(Rect.fromLTWH(0, 0, w, h));
+    canvas.drawPath(path, fill);
+
+    final border = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = const Color(0x66B28CFF);
+    canvas.drawPath(path, border);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 // ---------------------------------------------------------------------------
@@ -311,17 +398,16 @@ class _CoinRecordsScreen extends StatelessWidget {
     final uid = FirebaseAuth.instance.currentUser?.uid;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF2E1F06),
+      backgroundColor: const Color(0xFFFFF7FF),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF4A330B),
+        backgroundColor: const Color(0xFFA574FF),
         foregroundColor: Colors.white,
         centerTitle: true,
         title: const Text('Coin records'),
       ),
       body: uid == null
           ? const Center(
-              child: Text('Please login',
-                  style: TextStyle(color: Colors.white70)))
+              child: Text('Please login', style: TextStyle(color: _ink)))
           : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: FirebaseFirestore.instance
                   .collection('users')
@@ -336,7 +422,7 @@ class _CoinRecordsScreen extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text('Error: ${snap.error}',
-                          style: const TextStyle(color: Colors.white70)),
+                          style: const TextStyle(color: _ink)),
                     ),
                   );
                 }
@@ -348,7 +434,7 @@ class _CoinRecordsScreen extends StatelessWidget {
                   return const Center(
                     child: Text(
                       'No coin records yet.',
-                      style: TextStyle(color: Colors.white70, fontSize: 16),
+                      style: TextStyle(color: _ink, fontSize: 16),
                     ),
                   );
                 }
@@ -368,8 +454,8 @@ class _CoinRecordsScreen extends StatelessWidget {
                     return Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        color: const Color(0x22FFFFFF),
+                        borderRadius: BorderRadius.circular(16),
+                        color: const Color(0xFFF3EDF7),
                       ),
                       child: Row(
                         children: [
@@ -380,7 +466,7 @@ class _CoinRecordsScreen extends StatelessWidget {
                                 Text(
                                   note.isEmpty ? 'Coins' : note,
                                   style: const TextStyle(
-                                    color: Colors.white,
+                                    color: _ink,
                                     fontWeight: FontWeight.w600,
                                     fontSize: 15,
                                   ),
@@ -389,7 +475,7 @@ class _CoinRecordsScreen extends StatelessWidget {
                                 Text(
                                   when,
                                   style: const TextStyle(
-                                      color: Colors.white54, fontSize: 12),
+                                      color: Color(0xFF8E8499), fontSize: 12),
                                 ),
                               ],
                             ),
@@ -400,8 +486,8 @@ class _CoinRecordsScreen extends StatelessWidget {
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
                               color: plus
-                                  ? const Color(0xFF5CE08A)
-                                  : const Color(0xFFFF6B6B),
+                                  ? const Color(0xFF2E9B5B)
+                                  : const Color(0xFFD33F5F),
                             ),
                           ),
                         ],
