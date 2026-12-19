@@ -4,6 +4,24 @@ import 'package:flutter/material.dart';
 
 const int kCreateFamilyCost = 1000000; // 10 lakh coins
 
+const bool kUsePng = true; // PNG tayyar hon to true karein (aur pubspec mein family_*.png wapas lagayen)
+
+const _gold = Color(0xFFE2B15C);
+
+BoxDecoration _deco(String png,
+    {double radius = 18, Color fill = const Color(0xFF2A1442), Gradient? gradient}) {
+  if (kUsePng) {
+    return BoxDecoration(
+        image: DecorationImage(image: AssetImage(png), fit: BoxFit.fill));
+  }
+  return BoxDecoration(
+    borderRadius: BorderRadius.circular(radius),
+    color: gradient == null ? fill : null,
+    gradient: gradient,
+    border: Border.all(color: _gold, width: 1.5),
+  );
+}
+
 String formatScore(num n) {
   if (n >= 1e9) return '${(n / 1e9).toStringAsFixed(2)}B';
   if (n >= 1e6) return '${(n / 1e6).toStringAsFixed(2)}M';
@@ -35,11 +53,16 @@ class _FamilyScreenState extends State<FamilyScreen> {
     final field = weekly ? 'weeklyScore' : 'monthlyScore';
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFF1A0B2E),
-          image: DecorationImage(
-              image: AssetImage('family_bg.png'), fit: BoxFit.cover),
-        ),
+        decoration: kUsePng
+            ? const BoxDecoration(
+                color: Color(0xFF1A0B2E),
+                image: DecorationImage(
+                    image: AssetImage('family_bg.png'), fit: BoxFit.cover))
+            : const BoxDecoration(
+                gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFF3A1A5C), Color(0xFF1A0B2E)])),
         child: SafeArea(
           child: Stack(
             children: [
@@ -116,10 +139,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       height: 60,
-      decoration: const BoxDecoration(
-        image: DecorationImage(
-            image: AssetImage('family_tab_frame.png'), fit: BoxFit.fill),
-      ),
+      decoration: _deco('family_tab_frame.png', radius: 30),
       child: Row(children: [
         _tab('Weekly List', weekly, () => setState(() => weekly = true)),
         _tab('Monthly List', !weekly, () => setState(() => weekly = false)),
@@ -133,10 +153,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
           child: Container(
             alignment: Alignment.center,
             decoration: sel
-                ? const BoxDecoration(
-                    image: DecorationImage(
-                        image: AssetImage('family_tab_selected.png'),
-                        fit: BoxFit.fill))
+                ? _deco('family_tab_selected.png', radius: 22, gradient: const LinearGradient(colors: [Color(0xFFF3D38A), Color(0xFFC9973F)]))
                 : null,
             child: Text(t,
                 style: TextStyle(
@@ -151,7 +168,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     Widget slot(int rank, double w, double topPad) {
       if (top.length < rank) return SizedBox(width: w);
       final d = top[rank - 1].data();
-      final h = w * 1.5;
+      final h = w * 1.8;
       return Padding(
         padding: EdgeInsets.only(top: topPad),
         child: SizedBox(
@@ -160,9 +177,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
           child: Stack(alignment: Alignment.topCenter, children: [
             // avatar frame ke peeche
             Positioned(
-              top: h * 0.17,
+              top: h * 0.36 - w * 0.25,
               child: CircleAvatar(
-                radius: w * 0.26,
+                radius: w * 0.25,
                 backgroundImage:
                     (d['avatar'] ?? '') != '' ? NetworkImage(d['avatar']) : null,
                 child: (d['avatar'] ?? '') == '' ? const Icon(Icons.groups) : null,
@@ -170,10 +187,29 @@ class _FamilyScreenState extends State<FamilyScreen> {
             ),
             // poora badge PNG (TOP text, wings, plate) upar
             Positioned.fill(
-              child: Image.asset('family_top$rank.png', fit: BoxFit.fill),
+              child: kUsePng
+                  ? Image.asset('family_top$rank.png', fit: BoxFit.fill)
+                  : Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        color: Colors.black26,
+                        border: Border.all(
+                            color: rank == 1
+                                ? const Color(0xFFD4A017)
+                                : rank == 2
+                                    ? const Color(0xFF4A90E2)
+                                    : const Color(0xFFB87333),
+                            width: 2.5),
+                      ),
+                      alignment: Alignment.topCenter,
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text('TOP$rank',
+                          style: const TextStyle(
+                              color: Colors.white, fontWeight: FontWeight.bold)),
+                    ),
             ),
             Positioned(
-              bottom: h * 0.12,
+              bottom: h * 0.2,
               left: 8,
               right: 8,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -211,19 +247,13 @@ class _FamilyScreenState extends State<FamilyScreen> {
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       height: 84,
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-      decoration: const BoxDecoration(
-        image: DecorationImage(
-            image: AssetImage('family_row_frame.png'), fit: BoxFit.fill),
-      ),
+      decoration: _deco('family_row_frame.png'),
       child: Row(children: [
         Container(
           width: 30,
           height: 30,
           alignment: Alignment.center,
-          decoration: const BoxDecoration(
-            image: DecorationImage(
-                image: AssetImage('family_rank_box.png'), fit: BoxFit.fill),
-          ),
+          decoration: _deco('family_rank_box.png', radius: 8),
           child: Text('$rank', style: const TextStyle(color: Colors.white)),
         ),
         const SizedBox(width: 12),
@@ -254,10 +284,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
         child: Container(
           height: 64,
           alignment: Alignment.center,
-          decoration: const BoxDecoration(
-            image: DecorationImage(
-                image: AssetImage('family_create_btn.png'), fit: BoxFit.fill),
-          ),
+          decoration: _deco('family_create_btn.png', radius: 32, gradient: const LinearGradient(colors: [Color(0xFFF0589B), Color(0xFFEE8A3A)])),
           child: const Text('Create family',
               style: TextStyle(
                   color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
