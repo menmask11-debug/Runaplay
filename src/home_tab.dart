@@ -501,7 +501,7 @@ const List<_BannerData> _defaultBanners = [
 // فریم (banner_frame.png، 720 چوڑائی کے حساب سے) کے کناروں کی موٹائی:
 const double _fL = 40, _fR = 39, _fT = 44, _fB = 30;
 
-// کارڈ کی چوڑائی w ہو تو فریم سمیت پوری اونچائی
+// فریم کی چوڑائی w ہو تو فریم سمیت پوری اونچائی
 double _bannerFrameH(double w) {
   final innerW = w * (720 - _fL - _fR) / 720;
   final innerH = innerW * 200 / 720;
@@ -516,7 +516,8 @@ class _BannerSlider extends StatefulWidget {
 }
 
 class _BannerSliderState extends State<_BannerSlider> {
-  final PageController _ctrl = PageController(viewportFraction: 0.94);
+  // فریم کے اندر والے خانے میں ایک وقت میں ایک ہی بینر دکھتا ہے
+  final PageController _ctrl = PageController();
   Timer? _timer;
   int _page = 0;
   int _count = _defaultBanners.length;
@@ -588,29 +589,56 @@ class _BannerSliderState extends State<_BannerSlider> {
         _count = items.length;
         if (_page >= items.length) _page = 0;
 
-        // اسکرین کی چوڑائی کے حساب سے اونچائی خود نکلتی ہے تاکہ
-        // ہر فون پر بینر کا خانہ ٹھیک 720 : 200 رہے۔
+        // فریم کی چوڑائی اور اونچائی (فریم اپنی جگہ ٹھہرا رہتا ہے)
         final screenW = MediaQuery.of(context).size.width;
-        final sliderH = _bannerFrameH(screenW * 0.94 - 10) + 12;
+        final frameW = screenW - 20;
+        final frameH = _bannerFrameH(frameW);
 
         return Column(
           children: [
-            SizedBox(
-              height: sliderH,
-              child: PageView.builder(
-                controller: _ctrl,
-                clipBehavior: Clip.none,
-                itemCount: items.length,
-                onPageChanged: (i) => setState(() => _page = i),
-                itemBuilder: (context, i) => GestureDetector(
-                  onTap: items[i].link.isEmpty
-                      ? null
-                      : () => _open(items[i].link),
-                  child: _bannerCard(items[i]),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: SizedBox(
+                width: frameW,
+                height: frameH,
+                child: Stack(
+                  children: [
+                    // اندر والا خانہ: صرف بینر سلائیڈ ہوتے ہیں
+                    Positioned(
+                      left: frameW * _fL / 720,
+                      top: frameW * _fT / 720,
+                      right: frameW * _fR / 720,
+                      bottom: frameW * _fB / 720,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: PageView.builder(
+                          controller: _ctrl,
+                          itemCount: items.length,
+                          onPageChanged: (i) => setState(() => _page = i),
+                          itemBuilder: (context, i) => GestureDetector(
+                            onTap: items[i].link.isEmpty
+                                ? null
+                                : () => _open(items[i].link),
+                            child: _bannerContent(items[i]),
+                          ),
+                        ),
+                      ),
+                    ),
+                    // فریم سب کے اوپر، ایک ہی جگہ پر ساکن
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: Image.asset(
+                          'banner_frame.png',
+                          fit: BoxFit.fill,
+                          filterQuality: FilterQuality.high,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 2),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -629,97 +657,62 @@ class _BannerSliderState extends State<_BannerSlider> {
                   ),
               ],
             ),
+            const SizedBox(height: 6),
           ],
         );
       },
     );
   }
 
-  // فریم 'banner_frame.png' بینر کی تصویر کے اوپر لگتا ہے۔
-  // تصویر فریم کے اندر والے خانے (720 : 200) میں آتی ہے۔
-  Widget _bannerCard(_BannerData b) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
-      child: LayoutBuilder(
-        builder: (context, c) {
-          final w = c.maxWidth;
-          return SizedBox(
-            height: _bannerFrameH(w),
-            child: Stack(
+  // ایک بینر کا اندرونی مواد (فریم کے بغیر)
+  Widget _bannerContent(_BannerData b) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: b.colors,
+        ),
+      ),
+      child: b.imageUrl.isNotEmpty
+          ? _bannerPic(b.imageUrl)
+          : Stack(
               children: [
                 Positioned(
-                  left: w * _fL / 720,
-                  top: w * _fT / 720,
-                  right: w * _fR / 720,
-                  bottom: w * _fB / 720,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: b.colors,
+                  right: -10,
+                  bottom: -16,
+                  child: Icon(b.icon,
+                      size: 110, color: const Color(0x33FFFFFF)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        b.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFFFE27A),
                         ),
                       ),
-                      child: b.imageUrl.isNotEmpty
-                          ? _bannerPic(b.imageUrl)
-                          : Stack(
-                              children: [
-                                Positioned(
-                                  right: -10,
-                                  bottom: -16,
-                                  child: Icon(b.icon,
-                                      size: 110,
-                                      color: const Color(0x33FFFFFF)),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.all(12),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        b.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFFFFE27A),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        b.subtitle,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                            fontSize: 13, color: Colors.white),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                    ),
-                  ),
-                ),
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: Image.asset(
-                      'banner_frame.png',
-                      fit: BoxFit.fill,
-                      filterQuality: FilterQuality.high,
-                    ),
+                      const SizedBox(height: 4),
+                      Text(
+                        b.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 13, color: Colors.white),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-          );
-        },
-      ),
     );
   }
 }
