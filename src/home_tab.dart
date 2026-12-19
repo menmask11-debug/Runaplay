@@ -49,8 +49,9 @@ Widget _bannerPic(String url) {
       );
       return Image(
         image: img,
-        fit: BoxFit.cover,
+        fit: BoxFit.fill,
         width: double.infinity,
+        height: double.infinity,
         gaplessPlayback: true,
         errorBuilder: (_, __, ___) => const SizedBox(),
       );
@@ -60,8 +61,9 @@ Widget _bannerPic(String url) {
   }
   return Image.network(
     url,
-    fit: BoxFit.cover,
+    fit: BoxFit.fill,
     width: double.infinity,
+    height: double.infinity,
     errorBuilder: (_, __, ___) => const SizedBox(),
   );
 }
@@ -495,6 +497,17 @@ const List<_BannerData> _defaultBanners = [
   ),
 ];
 
+// بینر کی تصویر کا خانہ 720 : 200 کے تناسب پر رہتا ہے۔
+// فریم (banner_frame.png، 720 چوڑائی کے حساب سے) کے کناروں کی موٹائی:
+const double _fL = 40, _fR = 39, _fT = 44, _fB = 30;
+
+// کارڈ کی چوڑائی w ہو تو فریم سمیت پوری اونچائی
+double _bannerFrameH(double w) {
+  final innerW = w * (720 - _fL - _fR) / 720;
+  final innerH = innerW * 200 / 720;
+  return innerH + w * (_fT + _fB) / 720;
+}
+
 class _BannerSlider extends StatefulWidget {
   const _BannerSlider();
 
@@ -575,10 +588,10 @@ class _BannerSliderState extends State<_BannerSlider> {
         _count = items.length;
         if (_page >= items.length) _page = 0;
 
-        // بینر + فریم کی تصویر کا تناسب 720 : 280 ہے۔ اسکرین کی چوڑائی کے حساب سے
-        // اونچائی خود نکلتی ہے تاکہ ہر فون پر فریم کا تناسب ٹھیک رہے۔
+        // اسکرین کی چوڑائی کے حساب سے اونچائی خود نکلتی ہے تاکہ
+        // ہر فون پر بینر کا خانہ ٹھیک 720 : 200 رہے۔
         final screenW = MediaQuery.of(context).size.width;
-        final sliderH = (screenW * 0.94 - 10) * 280 / 720 + 12;
+        final sliderH = _bannerFrameH(screenW * 0.94 - 10) + 12;
 
         return Column(
           children: [
@@ -622,24 +635,23 @@ class _BannerSliderState extends State<_BannerSlider> {
     );
   }
 
-  // فریم 'banner_frame.png' (720×280) بینر کی تصویر کے اوپر لگتا ہے۔
-  // تصویر فریم کے اندر والے خانے میں آتی ہے۔
+  // فریم 'banner_frame.png' بینر کی تصویر کے اوپر لگتا ہے۔
+  // تصویر فریم کے اندر والے خانے (720 : 200) میں آتی ہے۔
   Widget _bannerCard(_BannerData b) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
-      child: AspectRatio(
-        aspectRatio: 720 / 280,
-        child: LayoutBuilder(
-          builder: (context, c) {
-            final w = c.maxWidth;
-            final h = c.maxHeight;
-            return Stack(
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final w = c.maxWidth;
+          return SizedBox(
+            height: _bannerFrameH(w),
+            child: Stack(
               children: [
                 Positioned(
-                  left: w * 40 / 720,
-                  top: h * 44 / 280,
-                  right: w * 39 / 720,
-                  bottom: h * 30 / 280,
+                  left: w * _fL / 720,
+                  top: w * _fT / 720,
+                  right: w * _fR / 720,
+                  bottom: w * _fB / 720,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(6),
                     child: Container(
@@ -704,9 +716,9 @@ class _BannerSliderState extends State<_BannerSlider> {
                   ),
                 ),
               ],
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }
