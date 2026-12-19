@@ -70,6 +70,17 @@ flutter:
     - row_feedback.png
     - row_about_us.png
     - logout_button.png
+    - cp_header.png
+    - cp_frame_top.png
+    - cp_frame_mid.png
+    - cp_frame_bottom_bind.png
+    - cp_frame_bottom_receive.png
+    - cp_heart.png
+    - cp_card_headwear_3d_a.png
+    - cp_card_headwear_3d_b.png
+    - cp_card_headwear_5d_a.png
+    - cp_card_headwear_5d_b.png
+    - cp_card_vehicle_5d.png
     - game_01.png
     - game_02.png
     - game_03.png
