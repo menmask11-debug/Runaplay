@@ -14,6 +14,7 @@ import 'mic_seat_grid.dart';
 import 'rainbow_text.dart';
 import 'room_setting_page.dart';
 import 'room_tools_sheet.dart';
+import 'game_panel.dart';
 
 const String kAgoraAppId = '817fea9739a84f8da66f6a8ae74ba5cb';
 const int kSeatCount = 10;
@@ -1656,7 +1657,7 @@ class _RoomScreenState extends State<RoomScreen> {
                           child: _imgBtn(
                             'fab_game.png',
                             56,
-                            () => _toast('Games coming soon'),
+                            () => showGamePanel(context),
                             icon: Icons.sports_esports_rounded,
                           ),
                         ),
