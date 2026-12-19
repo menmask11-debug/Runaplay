@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'cp_space_screen.dart';
+
 // رینک 'users' کلیکشن کے اس فیلڈ کے حساب سے بنے گا۔
 // اپنی ایپ میں جو فیلڈ استعمال ہوتا ہے (مثلاً coins, totalGifts) وہ یہاں لکھ دیں۔
 const String kRankField = 'coins';
@@ -381,79 +383,11 @@ class RankScreen extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // CP
 // ---------------------------------------------------------------------------
+// Home کا CP ٹائل بھی اب وہی صفحہ کھولے گا جو My Tool والا CP کھولتا ہے۔
+// پرانی خالی فہرست ("No CP yet.") ہٹا دی گئی ہے۔
 class CpScreen extends StatelessWidget {
   const CpScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return _Page(
-      title: 'CP',
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection('cp')
-            .orderBy('createdAt', descending: true)
-            .limit(50)
-            .snapshots(),
-        builder: (context, snap) => _list(
-          snap,
-          'No CP yet.',
-          (d, i) {
-            final m = d.data();
-            final n1 = _s(m['user1Name']);
-            final n2 = _s(m['user2Name']);
-            return Container(
-              padding: const EdgeInsets.all(14),
-              decoration:
-                  _cardBox(const [Color(0xFFD81B60), Color(0xFF5A0A2A)]),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  Expanded(
-                    child: Column(
-                      children: [
-                        _Avatar(
-                            url: _s(m['user1Photo']),
-                            name: n1,
-                            radius: 28),
-                        const SizedBox(height: 6),
-                        Text(
-                          n1.isEmpty ? 'User' : n1,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.favorite_rounded,
-                      color: _goldLight, size: 34),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        _Avatar(
-                            url: _s(m['user2Photo']),
-                            name: n2,
-                            radius: 28),
-                        const SizedBox(height: 6),
-                        Text(
-                          n2.isEmpty ? 'User' : n2,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const CpSpaceScreen();
 }
