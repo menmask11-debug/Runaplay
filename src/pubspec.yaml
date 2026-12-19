@@ -25,6 +25,7 @@ flutter:
   uses-material-design: true
   assets:
     - icon.png
+    - coin.png
     - banner_frame.png
     - cp.png
     - family.png
