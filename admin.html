@@ -98,8 +98,6 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, where, orderBy, limit, increment, serverTimestamp, getCountFromServer, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-import { getStorage, ref as sRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
-
 /* ====== SETTINGS ====== */
 const firebaseConfig = {
   apiKey: "AIzaSyCiYGrvpBSjHNmYDUJxZGmm6aALyXUhVa4",
@@ -132,7 +130,7 @@ const CATALOGS = {
 };
 /* ====================== */
 
-const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app), storage = getStorage(app);
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
 const $ = s => document.querySelector(s), view = $("#view");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let me = null, page = "dash", U = null, tab = "Overview", users = [];
@@ -261,7 +259,7 @@ function catalogEditor(key, item) {
   const s = sheet(`<h2>${isNew ? "Add" : "Edit"} ${esc(C.title.replace(/s$/, ""))}</h2>${inputs}<img class="prev" id="pv" alt="" hidden referrerpolicy="no-referrer"><div class="err" id="em"></div>
     <button class="pri" id="sv">Save</button>${isNew ? "" : '<button class="pri bad" id="dl">Delete</button>'}<button class="sec" id="cx">Cancel</button>`);
   const imgInput = s.q(`[data-k="${C.img}"]`), pv = s.q("#pv");
-  const showPv = () => { const u = imgInput.value.trim(); pv.hidden = !u; if (u) pv.src = u; };
+  const showPv = () => { const u = imgInput.value.trim(); pv.hidden = !u; if (u) pv.src = u; imgInput.style.display = u.startsWith("data:") ? "none" : ""; };
   imgInput.oninput = showPv; showPv();
   const em = s.q("#em");
   s.q("#up").onclick = () => s.q("#fl").click();
@@ -272,19 +270,23 @@ function catalogEditor(key, item) {
     em.style.color = "var(--mut)"; em.textContent = "Uploading picture...";
     s.q("#sv").disabled = true; s.q("#up").disabled = true;
     try {
-      let blob = f, type = f.type || "image/png", ext = (type.split("/")[1] || "png").replace("jpeg", "jpg").replace("svg+xml", "svg");
+      const bmp = await createImageBitmap(f), cv = document.createElement("canvas"), cx = cv.getContext("2d");
+      let url;
       if (key === "banners") {
-        const bmp = await createImageBitmap(f), W = 720, H = 200;
-        const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+        const W = 720, H = 200;
+        cv.width = W; cv.height = H;
         const sc = Math.max(W / bmp.width, H / bmp.height), w = bmp.width * sc, h = bmp.height * sc;
-        cv.getContext("2d").drawImage(bmp, (W - w) / 2, (H - h) / 2, w, h);
-        blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.92));
-        type = "image/jpeg"; ext = "jpg";
+        cx.drawImage(bmp, (W - w) / 2, (H - h) / 2, w, h);
+        url = cv.toDataURL("image/jpeg", 0.85);
+      } else {
+        const sc = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
+        cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
+        cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+        url = cv.toDataURL("image/png");
       }
-      const r = sRef(storage, `${C.col}/${Date.now()}.${ext}`);
-      await uploadBytes(r, blob, { contentType: type });
-      imgInput.value = await getDownloadURL(r);
-      showPv(); em.textContent = ""; em.style.color = "";
+      if (url.length > 800000) throw new Error("Picture is too big. Use a smaller or simpler picture.");
+      imgInput.value = url;
+      showPv(); em.textContent = ""; em.style.color = ""; em.style.color = "";
     } catch (er) { em.style.color = ""; em.textContent = errText(er); }
     s.q("#sv").disabled = false; s.q("#up").disabled = false; s.q("#fl").value = "";
   };
