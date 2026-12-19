@@ -126,8 +126,7 @@ function drawPublic() {
     <div class="tabs">
       ${[["all", "All regions"], ["recruiting", "Recruiting"], ["hired", "Hired"]].map(([k, l]) => `<button data-f="${k}" class="${k === filter ? "on" : ""}">${l}</button>`).join("")}
     </div>
-    ${shown.length ? shown.map(([r, i]) => regionCard(r, i)).join("") : '<p style="margin-top:16px">No regions in this list.</p>'}
-    <div class="foot"><a href="?edit">Owner login</a></div>`;
+    ${shown.length ? shown.map(([r, i]) => regionCard(r, i)).join("") : '<p style="margin-top:16px">No regions in this list.</p>'}`;
 }
 app.addEventListener("click", async e => {
   const f = e.target.closest("[data-f]");
