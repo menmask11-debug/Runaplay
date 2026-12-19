@@ -38,7 +38,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
         decoration: const BoxDecoration(
           color: Color(0xFF1A0B2E),
           image: DecorationImage(
-              image: AssetImage('assets/family/family_bg.png'), fit: BoxFit.cover),
+              image: AssetImage('family_bg.png'), fit: BoxFit.cover),
         ),
         child: SafeArea(
           child: Stack(
@@ -118,7 +118,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
       height: 60,
       decoration: const BoxDecoration(
         image: DecorationImage(
-            image: AssetImage('assets/family/tab_frame.png'), fit: BoxFit.fill),
+            image: AssetImage('family_tab_frame.png'), fit: BoxFit.fill),
       ),
       child: Row(children: [
         _tab('Weekly List', weekly, () => setState(() => weekly = true)),
@@ -135,7 +135,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
             decoration: sel
                 ? const BoxDecoration(
                     image: DecorationImage(
-                        image: AssetImage('assets/family/tab_selected.png'),
+                        image: AssetImage('family_tab_selected.png'),
                         fit: BoxFit.fill))
                 : null,
             child: Text(t,
@@ -170,7 +170,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
             ),
             // poora badge PNG (TOP text, wings, plate) upar
             Positioned.fill(
-              child: Image.asset('assets/family/top$rank.png', fit: BoxFit.fill),
+              child: Image.asset('family_top$rank.png', fit: BoxFit.fill),
             ),
             Positioned(
               bottom: h * 0.12,
@@ -213,7 +213,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
       decoration: const BoxDecoration(
         image: DecorationImage(
-            image: AssetImage('assets/family/row_frame.png'), fit: BoxFit.fill),
+            image: AssetImage('family_row_frame.png'), fit: BoxFit.fill),
       ),
       child: Row(children: [
         Container(
@@ -222,7 +222,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
           alignment: Alignment.center,
           decoration: const BoxDecoration(
             image: DecorationImage(
-                image: AssetImage('assets/family/rank_box.png'), fit: BoxFit.fill),
+                image: AssetImage('family_rank_box.png'), fit: BoxFit.fill),
           ),
           child: Text('$rank', style: const TextStyle(color: Colors.white)),
         ),
@@ -256,7 +256,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
           alignment: Alignment.center,
           decoration: const BoxDecoration(
             image: DecorationImage(
-                image: AssetImage('assets/family/create_btn.png'), fit: BoxFit.fill),
+                image: AssetImage('family_create_btn.png'), fit: BoxFit.fill),
           ),
           child: const Text('Create family',
               style: TextStyle(
