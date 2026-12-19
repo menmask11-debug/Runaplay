@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -32,6 +33,38 @@ const List<List<Color>> _cardGradients = [
   [Color(0xFF00695C), Color(0xFF1A237E)],
   [Color(0xFFEF6C00), Color(0xFF7B5616)],
 ];
+
+// ---------------------------------------------------------------------------
+// تصویر دکھانے کا مددگار: عام لنک (http) بھی چلتا ہے اور ایڈمن پینل سے
+// اپلوڈ کی ہوئی تصویر (data:image/...;base64,...) بھی۔
+// ---------------------------------------------------------------------------
+final Map<String, MemoryImage> _picCache = {};
+
+Widget _bannerPic(String url) {
+  if (url.startsWith('data:image')) {
+    try {
+      final img = _picCache.putIfAbsent(
+        url,
+        () => MemoryImage(base64Decode(url.substring(url.indexOf(',') + 1))),
+      );
+      return Image(
+        image: img,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => const SizedBox(),
+      );
+    } catch (_) {
+      return const SizedBox();
+    }
+  }
+  return Image.network(
+    url,
+    fit: BoxFit.cover,
+    width: double.infinity,
+    errorBuilder: (_, __, ___) => const SizedBox(),
+  );
+}
 
 // ---------------------------------------------------------------------------
 // HOME TAB
@@ -511,7 +544,9 @@ class _BannerSliderState extends State<_BannerSlider> {
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       // Admin panel ke 'banners' mein imageUrl ho to wahi dikhenge.
-      // Subtitle mein http link ho to banner par tap se wo khulega.
+      // imageUrl عام لنک بھی ہو سکتا ہے اور پینل سے اپلوڈ کی ہوئی تصویر بھی (data:image...)
+      // 'link' فیلڈ میں http لنک ہو تو بینر پر ٹیپ سے وہ کھلے گا۔
+      // (پرانے بینرز کے لیے subtitle میں http لنک بھی چلتا رہے گا۔)
       stream: FirebaseFirestore.instance.collection('banners').snapshots(),
       builder: (context, snap) {
         var items = <_BannerData>[];
@@ -525,11 +560,14 @@ class _BannerSliderState extends State<_BannerSlider> {
             final url = ((m['imageUrl'] ?? '') as String).trim();
             if (url.isEmpty) continue;
             final sub = ((m['subtitle'] ?? '') as String).trim();
+            final lnk = ((m['link'] ?? '') as String).trim();
             items.add(_BannerData(
               title: (m['title'] ?? '') as String,
               subtitle: '',
               imageUrl: url,
-              link: sub.startsWith('http') ? sub : '',
+              link: lnk.startsWith('http')
+                  ? lnk
+                  : (sub.startsWith('http') ? sub : ''),
             ));
           }
         }
@@ -537,12 +575,10 @@ class _BannerSliderState extends State<_BannerSlider> {
         _count = items.length;
         if (_page >= items.length) _page = 0;
 
-        // بینر کا سائز 720×200 (چوڑائی : اونچائی = 3.6 : 1)
-        // اسکرین کی چوڑائی کے حساب سے اونچائی خود نکلتی ہے، تاکہ ہر فون پر
-        // تصویر کا تناسب ٹھیک رہے۔
+        // بینر + فریم کی تصویر کا تناسب 720 : 280 ہے۔ اسکرین کی چوڑائی کے حساب سے
+        // اونچائی خود نکلتی ہے تاکہ ہر فون پر فریم کا تناسب ٹھیک رہے۔
         final screenW = MediaQuery.of(context).size.width;
-        final innerW = screenW * 0.94 - 10 - 6; // viewport - side padding - border
-        final sliderH = innerW * 200 / 720 + 6 + 12; // image + border + vertical padding
+        final sliderH = (screenW * 0.94 - 10) * 280 / 720 + 12;
 
         return Column(
           children: [
@@ -586,126 +622,91 @@ class _BannerSliderState extends State<_BannerSlider> {
     );
   }
 
+  // فریم 'banner_frame.png' (720×280) بینر کی تصویر کے اوپر لگتا ہے۔
+  // تصویر فریم کے اندر والے خانے میں آتی ہے۔
   Widget _bannerCard(_BannerData b) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          // بارڈر + گلو
-          Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFFFFF3B8),
-                  Color(0xFFEDC47D),
-                  Color(0xFFFFB82E),
-                  Color(0xFFE9B863),
-                  Color(0xFFFFE27A),
-                ],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFFEDC47D).withOpacity(0.55),
-                  blurRadius: 14,
-                  spreadRadius: 1,
-                ),
-                BoxShadow(
-                  color: const Color(0xFFFFB82E).withOpacity(0.25),
-                  blurRadius: 22,
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(19),
-              child: SizedBox.expand(
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: b.colors,
+      child: AspectRatio(
+        aspectRatio: 720 / 280,
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final w = c.maxWidth;
+            final h = c.maxHeight;
+            return Stack(
+              children: [
+                Positioned(
+                  left: w * 40 / 720,
+                  top: h * 44 / 280,
+                  right: w * 39 / 720,
+                  bottom: h * 30 / 280,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: b.colors,
+                        ),
+                      ),
+                      child: b.imageUrl.isNotEmpty
+                          ? _bannerPic(b.imageUrl)
+                          : Stack(
+                              children: [
+                                Positioned(
+                                  right: -10,
+                                  bottom: -16,
+                                  child: Icon(b.icon,
+                                      size: 110,
+                                      color: const Color(0x33FFFFFF)),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        b.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFFFFE27A),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        b.subtitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            fontSize: 13, color: Colors.white),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
                     ),
                   ),
-                  child: b.imageUrl.isNotEmpty
-                      ? Image.network(
-                          b.imageUrl,
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                          errorBuilder: (_, __, ___) => const SizedBox(),
-                        )
-                      : Stack(
-                          children: [
-                            Positioned(
-                              right: -10,
-                              bottom: -20,
-                              child: Icon(b.icon,
-                                  size: 150, color: const Color(0x33FFFFFF)),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    b.title,
-                                    style: const TextStyle(
-                                      fontSize: 26,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFFFFE27A),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    b.subtitle,
-                                    style: const TextStyle(
-                                        fontSize: 15, color: Colors.white),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
                 ),
-              ),
-            ),
-          ),
-          // کونوں کے ستارے
-          const Positioned(
-              top: -6,
-              left: -4,
-              child: Icon(Icons.auto_awesome,
-                  size: 20, color: Color(0xFFFFE27A))),
-          const Positioned(
-              top: -6,
-              right: -4,
-              child: Icon(Icons.auto_awesome,
-                  size: 20, color: Color(0xFFFFE27A))),
-          const Positioned(
-              bottom: -6,
-              left: -4,
-              child: Icon(Icons.star_rounded,
-                  size: 18, color: Color(0xFFFFB82E))),
-          const Positioned(
-              bottom: -6,
-              right: -4,
-              child: Icon(Icons.star_rounded,
-                  size: 18, color: Color(0xFFFFB82E))),
-          // اوپر بیچ میں ہیرا
-          const Positioned(
-            top: -9,
-            left: 0,
-            right: 0,
-            child: Center(
-                child: Icon(Icons.diamond_rounded,
-                    size: 20, color: Color(0xFFFFD23F))),
-          ),
-        ],
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Image.asset(
+                      'banner_frame.png',
+                      fit: BoxFit.fill,
+                      filterQuality: FilterQuality.high,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
