@@ -22,6 +22,7 @@ button:disabled{opacity:.5}
 .ic{width:38px;height:38px;border:1px solid var(--line);border-radius:50%;color:var(--gold);font-size:17px}
 main{max-width:600px;margin:0 auto;padding:14px 14px 100px}
 .field{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;outline:0;font-size:16px}
+.field option{background:#181210;color:#f3ece2}
 .field:focus{border-color:var(--gold)}
 label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 .bar{display:flex;gap:8px;margin-bottom:12px}
@@ -35,6 +36,7 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 .go{color:var(--gold)}
 .av{width:46px;height:46px;border-radius:8px;background:#a33a18;display:grid;place-items:center;font-weight:700;font-size:20px;overflow:hidden;flex:none}
 .av img{width:100%;height:100%;object-fit:cover}
+.av.wide{width:84px;border-radius:6px}
 .head{display:flex;gap:14px;align-items:center;margin:4px 0 14px}
 .head .av{width:68px;height:68px;border-radius:50%;font-size:28px}
 .pill{display:inline-block;font-size:12px;padding:2px 10px;border-radius:99px;border:1px solid var(--ok);color:var(--ok);background:#12301c}
@@ -54,7 +56,7 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 .drawer{justify-content:flex-start;align-items:stretch}
 .drw{width:78%;max-width:300px;background:#150f0d;border-right:1px solid var(--line);padding:calc(16px + env(safe-area-inset-top,0)) 12px 16px;overflow:auto}
 .drw h2{font-size:18px;color:var(--gold)}.drw .sub{margin-bottom:14px}
-.drw button,.drw a{display:block;width:100%;text-align:left;padding:12px;border-radius:8px;color:var(--txt);text-decoration:none;margin-bottom:4px}
+.drw button{display:block;width:100%;text-align:left;padding:12px;border-radius:8px;color:var(--txt);margin-bottom:4px}
 .drw .on{background:#2a1d14;color:var(--gold)}
 .picks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;max-height:230px;overflow:auto}
 .it{padding:8px 4px;border:1px solid var(--line);border-radius:8px;text-align:center;font-size:12px;color:var(--mut)}
@@ -64,6 +66,7 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 .pri{width:100%;padding:13px;border-radius:10px;background:#7b6234;color:#fff;font-weight:600;margin-top:12px}
 .pri.bad{background:#7b1d2e}
 .sec{width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);margin-top:8px}
+.prev{display:block;max-width:100%;max-height:120px;margin:10px auto 0;border-radius:8px;object-fit:contain}
 .rainbow{font-weight:700;background:linear-gradient(90deg,#ff3b3b,#ffb02e,#f4e842,#3be06b,#38a8ff,#b45cff,#ff3b3b);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:rb 3s linear infinite}
 @keyframes rb{to{background-position:200% center}}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2b2118;border:1px solid var(--gold);padding:10px 16px;border-radius:10px;z-index:40;max-width:90%}
@@ -107,7 +110,24 @@ const firebaseConfig = {
 const DOMAIN = "@runaplay-admin.com";
 const OWNER_EMAIL = "owner" + DOMAIN;
 const REGIONS = ["Pakistan", "India", "Bangladesh", "Philippines", "Myanmar", "Arab"];
-const OLD_PANEL = "admin-old.html";   // old file, used for Banners / Frames / Gifts / Store
+
+/* Catalog pages (Banners / Frames / Store / Gifts) are now built into this panel.
+   col = Firestore collection, img = field that holds the picture link, fields = [key, label, type, options] */
+const CATALOGS = {
+  banners: { title: "Banners", col: "banners", img: "imageUrl", name: "title", sort: "order", fields: [
+    ["title", "Title", "text"], ["imageUrl", "Banner image link", "text"], ["link", "Link when tapped (optional)", "text"],
+    ["order", "Order (1 shows first)", "number"], ["active", "Show in app", "bool"]] },
+  frames: { title: "Frames", col: "frames", img: "imageUrl", name: "name", fields: [
+    ["name", "Name", "text"], ["imageUrl", "Image link", "text"], ["fileUrl", "Animation file link (optional)", "text"],
+    ["kind", "Kind", "select", ["picture", "svga", "video"]], ["price", "Price in coins", "number"]] },
+  store: { title: "Store", col: "store_items", img: "image", name: "name", fields: [
+    ["name", "Name", "text"], ["type", "Type", "select", ["frame", "entry", "lock"]], ["image", "Image link", "text"],
+    ["videoUrl", "Video link (entry, optional)", "text"], ["duration", "Duration in seconds (entry)", "number"],
+    ["frameKind", "Frame kind (frames only)", "select", ["picture", "svga", "video"]], ["price", "Price in coins", "number"]] },
+  gifts: { title: "Gifts", col: "gifts", img: "image", name: "name", fields: [
+    ["name", "Name", "text"], ["image", "Image link", "text"], ["animationUrl", "Animation file link (optional)", "text"],
+    ["price", "Price in coins", "number"]] }
+};
 /* ====================== */
 
 const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
@@ -115,7 +135,7 @@ const $ = s => document.querySelector(s), view = $("#view");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let me = null, page = "dash", U = null, tab = "Overview", users = [];
 const owner = () => me && me.role === "owner";
-const isSpecial = v => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 99999; };   // short IDs set from the panel
+const isSpecial = v => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 99999; };
 const rid = v => (v === undefined || v === null || v === "") ? "-" : isSpecial(v) ? `<span class="rainbow">${esc(v)}</span>` : esc(v);
 const rname = u => isSpecial(u.displayId) ? `<span class="rainbow">${esc(u.name || "No name")}</span>` : esc(u.name || "No name");
 const toast = m => { const t = document.createElement("div"); t.className = "toast"; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2600); };
@@ -162,20 +182,24 @@ onAuthStateChanged(auth, async user => {
 });
 
 /* ---------- menu / pages ---------- */
-const PAGES = () => [["dash", "Dashboard"], ["users", "Users"], ["rooms", "Rooms"], ...(owner() ? [["managers", "Managers"]] : [])];
+const PAGES = () => [["dash", "Dashboard"], ["users", "Users"], ["rooms", "Rooms"],
+  ...(owner() ? [["banners", "Banners"], ["frames", "Frames"], ["store", "Store"], ["gifts", "Gifts"], ["managers", "Managers"]] : [])];
 $("#mn").onclick = () => {
   $("#nav").innerHTML = `<h2>RunaPlay</h2><div class="sub">${owner() ? "Owner" : "Manager: " + esc(me.region || "-")}</div>` +
-    PAGES().map(([k, l]) => `<button data-p="${k}" class="${k === page ? "on" : ""}">${l}</button>`).join("") +
-    (owner() ? `<a href="${OLD_PANEL}">Banners, Frames, Gifts, Store</a>` : "");
+    PAGES().map(([k, l]) => `<button data-p="${k}" class="${k === page ? "on" : ""}">${l}</button>`).join("");
   $("#drawer").hidden = false;
 };
 $("#drawer").onclick = e => { const b = e.target.closest("[data-p]"); if (b) go(b.dataset.p); if (b || e.target.id === "drawer") $("#drawer").hidden = true; };
 
-const VIEWS = { dash: vDash, users: vUsers, rooms: vRooms, managers: vManagers };
+const VIEWS = {
+  dash: vDash, users: vUsers, rooms: vRooms, managers: vManagers,
+  banners: () => vCatalog("banners"), frames: () => vCatalog("frames"), store: () => vCatalog("store"), gifts: () => vCatalog("gifts")
+};
 async function go(p) {
   page = p; U = null;
   $("#dock").hidden = true;
   $("#ttl").textContent = Object.fromEntries(PAGES())[p] || "";
+  view.onclick = null; view.onchange = null;
   view.innerHTML = '<p class="sub">Loading...</p>';
   try { await VIEWS[p](); }
   catch (er) { view.innerHTML = `<p class="err">${esc(errText(er))}</p><p class="sub">If this mentions "permission", the Firestore rules must allow the admin panel.</p>`; }
@@ -201,6 +225,65 @@ async function vDash() {
   let h = stat("Users", await cnt("users", ...sc)) + stat("Rooms", await cnt("rooms", ...sc));
   if (owner()) h += stat("Managers", await cnt("admins")) + stat("Blocked users", await cnt("users", where("banned", "==", true)));
   view.innerHTML = `<div class="grid">${h}</div>`;
+}
+
+/* ---------- Banners / Frames / Store / Gifts ---------- */
+async function vCatalog(key) {
+  if (!owner()) throw new Error("Only the owner can open this page.");
+  const C = CATALOGS[key];
+  const rows = (await getDocs(collection(db, C.col))).docs.map(d => ({ id: d.id, ...d.data() }));
+  if (C.sort) rows.sort((a, b) => (Number(a[C.sort]) || 9999) - (Number(b[C.sort]) || 9999));
+  const sum = r => C.fields.filter(f => !["text"].includes(f[2]) || f[0] === "type").map(f => f[0]).slice(0, 0).join("");
+  view.innerHTML = `<button class="pri" id="add" style="margin:0 0 12px">+ Add ${esc(C.title.replace(/s$/, ""))}</button>` +
+    (rows.length ? rows.map(r => {
+      const im = r[C.img];
+      const info = [r.type, r.kind, r.price !== undefined && r.price !== "" ? "🪙 " + r.price : "", r.active === false ? "hidden" : ""].filter(Boolean).map(esc).join(" · ");
+      return `<div class="row"><div class="av ${key === "banners" ? "wide" : ""}">${im ? `<img src="${esc(im)}" alt="" referrerpolicy="no-referrer">` : esc(String(r[C.name] || "?")[0])}</div><div class="t"><b>${esc(r[C.name] || "No name")}</b><small class="sub">${info || "&nbsp;"}</small></div><button class="go" data-ed="${esc(r.id)}">Edit</button></div>`;
+    }).join("") : `<p class="sub">Nothing here yet. Tap "Add" to create the first one.</p>`);
+  $("#add").onclick = () => catalogEditor(key, null);
+  view.onclick = e => { const b = e.target.closest("[data-ed]"); if (b) catalogEditor(key, rows.find(r => r.id === b.dataset.ed)); };
+}
+
+function catalogEditor(key, item) {
+  const C = CATALOGS[key], isNew = !item, d = item || {};
+  const inputs = C.fields.map(([k, label, type, opts]) => {
+    const v = d[k];
+    let el;
+    if (type === "select") el = `<select class="field" data-k="${k}">${opts.map(o => `<option ${String(v ?? opts[0]) === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+    else if (type === "bool") el = `<select class="field" data-k="${k}"><option value="1" ${v === false ? "" : "selected"}>Yes</option><option value="0" ${v === false ? "selected" : ""}>No</option></select>`;
+    else if (type === "number") el = `<input class="field" data-k="${k}" type="number" inputmode="numeric" value="${esc(v ?? "")}">`;
+    else el = `<input class="field" data-k="${k}" autocapitalize="none" value="${esc(v ?? "")}">`;
+    return `<label>${esc(label)}</label>${el}`;
+  }).join("");
+  const s = sheet(`<h2>${isNew ? "Add" : "Edit"} ${esc(C.title.replace(/s$/, ""))}</h2>${inputs}<img class="prev" id="pv" alt="" hidden referrerpolicy="no-referrer"><div class="err" id="em"></div>
+    <button class="pri" id="sv">Save</button>${isNew ? "" : '<button class="pri bad" id="dl">Delete</button>'}<button class="sec" id="cx">Cancel</button>`);
+  const imgInput = s.q(`[data-k="${C.img}"]`), pv = s.q("#pv");
+  const showPv = () => { const u = imgInput.value.trim(); pv.hidden = !u; if (u) pv.src = u; };
+  imgInput.oninput = showPv; showPv();
+  s.q("#cx").onclick = () => s.close();
+  s.q("#sv").onclick = async () => {
+    const data = {};
+    for (const [k, , type] of C.fields) {
+      const raw = s.q(`[data-k="${k}"]`).value.trim();
+      if (type === "number") data[k] = raw === "" ? 0 : Number(raw);
+      else if (type === "bool") data[k] = raw === "1";
+      else data[k] = raw;
+    }
+    if (C.fields.some(([k, , t]) => t === "number" && !Number.isFinite(data[k]))) return s.q("#em").textContent = "Numbers must be valid.";
+    if (!data[C.name]) return s.q("#em").textContent = "Name / title is required.";
+    if (!data[C.img]) return s.q("#em").textContent = "Image link is required.";
+    s.q("#sv").disabled = true;
+    try {
+      if (isNew) await addDoc(collection(db, C.col), { ...data, createdAt: serverTimestamp() });
+      else await setDoc(doc(db, C.col, item.id), data, { merge: true });
+      s.close(); toast("Saved"); go(key);
+    } catch (er) { s.q("#em").textContent = errText(er); s.q("#sv").disabled = false; }
+  };
+  if (!isNew) s.q("#dl").onclick = async () => {
+    if (!confirm("Delete this item? This cannot be undone.")) return;
+    try { await deleteDoc(doc(db, C.col, item.id)); s.close(); toast("Deleted"); go(key); }
+    catch (er) { s.q("#em").textContent = errText(er); }
+  };
 }
 
 /* ---------- users list ---------- */
