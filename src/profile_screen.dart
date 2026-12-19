@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'account_login.dart';
 import 'bag_screen.dart';
+import 'cp_space_screen.dart';
 import 'equipped_frame.dart';
 import 'store_screen.dart';
 import 'user_profile_view.dart';
@@ -443,7 +444,9 @@ class ProfileScreen extends StatelessWidget {
                                 ? const SettingPage()
                                 : t.$2 == 'Recharge Agency'
                                     ? const RechargeAgencyPage()
-                                    : null),
+                                    : t.$2 == 'CP'
+                                        ? const CpSpaceScreen()
+                                        : null),
                       ),
                   ],
                 ),
