@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -7,12 +5,47 @@ import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'account_login.dart';
-import 'home.dart';
+import 'home_tab.dart';
 import 'login_screen.dart';
+import 'profile_screen.dart';
+import 'room.dart';
+import 'theme.dart';
 
-void main() {
+const String kWebClientId =
+    '1035634115889-4ros175ck6k059tvo7ula48poijjmmsh.apps.googleusercontent.com';
+
+const FirebaseOptions kFirebaseOptions = FirebaseOptions(
+  apiKey: 'AIzaSyCiYGrvpBSjHNmYDUJxZGmm6aALyXUhVa4',
+  appId: '1:1035634115889:android:43f0243a78248ec6ee5c10',
+  messagingSenderId: '1035634115889',
+  projectId: 'runaplay-a79a2',
+  storageBucket: 'runaplay-a79a2.firebasestorage.app',
+);
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  FlutterError.onError = (d) => FlutterError.presentError(d);
+  Object? initError;
+  try {
+    await Firebase.initializeApp(options: kFirebaseOptions)
+        .timeout(const Duration(seconds: 15));
+  } catch (e) {
+    initError = e;
+  }
+  if (initError != null) {
+    runApp(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text('Firebase shuru nahi hua:\n\n$initError',
+                textAlign: TextAlign.center),
+          ),
+        ),
+      ),
+    ));
+    return;
+  }
   runApp(const RunaplayApp());
 }
 
@@ -22,138 +55,225 @@ class RunaplayApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Runaplay',
+      title: 'RunaPlay',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: const Color(0xFFB57F14),
-        brightness: Brightness.dark,
+      theme: runaplayTheme(),
+      home: StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Scaffold(
+                body: Center(child: CircularProgressIndicator()));
+          }
+          if (snap.data == null) return const LoginGate();
+          return const HomeScreen();
+        },
       ),
-      home: const Boot(),
     );
   }
 }
 
-/// Pehle Firebase shuru karta hai, phir login ya home dikhata hai.
-class Boot extends StatefulWidget {
-  const Boot({super.key});
+// Google sign-in ka kaam yahan hai, nazar aane wali screen login_screen.dart mein hai
+class LoginGate extends StatefulWidget {
+  const LoginGate({super.key});
 
   @override
-  State<Boot> createState() => _BootState();
+  State<LoginGate> createState() => _LoginGateState();
 }
 
-class _BootState extends State<Boot> {
-  Object? _initError;
-  bool _ready = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _init();
-  }
-
-  Future<void> _init() async {
-    try {
-      await Firebase.initializeApp()
-          .timeout(const Duration(seconds: 15));
-      if (mounted) setState(() => _ready = true);
-    } catch (e) {
-      if (mounted) setState(() => _initError = e);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_initError != null) {
-      return Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('Firebase shuru nahi hua:\n\n$_initError',
-                textAlign: TextAlign.center),
-          ),
-        ),
-      );
-    }
-    if (!_ready) {
-      return const Scaffold(
-          body: Center(child: CircularProgressIndicator()));
-    }
-    return const AuthGate();
-  }
-}
-
-class AuthGate extends StatefulWidget {
-  const AuthGate({super.key});
-
-  @override
-  State<AuthGate> createState() => _AuthGateState();
-}
-
-class _AuthGateState extends State<AuthGate> {
+class _LoginGateState extends State<LoginGate> {
   bool _busy = false;
   String? _error;
 
-  Future<void> _google() async {
+  Future<void> _signIn() async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final account = await GoogleSignIn().signIn();
-      if (account == null) {
-        if (mounted) setState(() => _busy = false);
+      final google = await GoogleSignIn(serverClientId: kWebClientId).signIn();
+      if (google == null) {
+        setState(() => _busy = false);
         return;
       }
-      final auth = await account.authentication;
+      final auth = await google.authentication;
       final cred = GoogleAuthProvider.credential(
-        accessToken: auth.accessToken,
         idToken: auth.idToken,
+        accessToken: auth.accessToken,
       );
       final result = await FirebaseAuth.instance.signInWithCredential(cred);
-      await _ensureUserDoc(result.user!);
+      final user = result.user!;
+      final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
+      final doc = await ref.get();
+      if (!doc.exists) {
+        await ref.set({
+          'name': user.displayName ?? 'User',
+          'photo': user.photoURL ?? '',
+          'coins': 1000,
+          'diamonds': 0,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
     } catch (e) {
-      _error = 'Login nahi hua: $e';
+      setState(() => _error = e.toString());
     }
     if (mounted) setState(() => _busy = false);
   }
 
-  /// Naye user ke liye users/{uid} document banata hai (displayId ke saath).
-  Future<void> _ensureUserDoc(User user) async {
-    final ref =
-        FirebaseFirestore.instance.collection('users').doc(user.uid);
-    final snap = await ref.get();
-    if (snap.exists && snap.data()?['displayId'] != null) return;
-    final id = (1000000 + DateTime.now().millisecondsSinceEpoch % 9000000);
-    await ref.set({
-      'displayId': id,
-      'name': user.displayName ?? 'User',
-      'photo': user.photoURL,
+  @override
+  Widget build(BuildContext context) {
+    return LoginScreen(
+      onGoogle: _signIn,
+      onAccount: () => Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const AccountLoginScreen())),
+      busy: _busy,
+      error: _error,
+    );
+  }
+}
+
+/// Neeche ki bar ka PNG icon (nav_home.png, nav_moment.png, ...).
+Widget _navIcon(String asset) => Image.asset(asset, width: 26, height: 26);
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: IndexedStack(
+          index: _tab,
+          children: const [
+            HomeTab(),
+            Center(child: Text('Moments - coming soon')),
+            Center(child: Text('Chat - coming soon')),
+            MeTab(),
+          ],
+        ),
+      ),
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(colors: [kDeep, kRoyal, kDeep]),
+          border: Border(top: BorderSide(color: kGold, width: 1.2)),
+          boxShadow: [BoxShadow(color: Color(0x88E9B965), blurRadius: 14)],
+        ),
+        child: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (i) => setState(() => _tab = i),
+          destinations: [
+            NavigationDestination(
+                icon: _navIcon('nav_home.png'), label: 'Home'),
+            NavigationDestination(
+                icon: _navIcon('nav_moment.png'), label: 'Moment'),
+            NavigationDestination(
+                icon: _navIcon('nav_chat.png'), label: 'Chat'),
+            NavigationDestination(icon: _navIcon('nav_me.png'), label: 'Me'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class RoomsTab extends StatelessWidget {
+  const RoomsTab({super.key});
+
+  Future<void> _create(BuildContext context) async {
+    final ctrl = TextEditingController();
+    final title = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('New room'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Room name'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, ctrl.text.trim()),
+              child: const Text('Create')),
+        ],
+      ),
+    );
+    if (title == null || title.isEmpty) return;
+    final user = FirebaseAuth.instance.currentUser!;
+    final ref = await FirebaseFirestore.instance.collection('rooms').add({
+      'title': title,
+      'hostId': user.uid,
+      'hostName': user.displayName ?? 'Host',
       'createdAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    });
+    if (!context.mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            RoomScreen(roomId: ref.id, title: title, hostId: user.uid),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
-      builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-              body: Center(child: CircularProgressIndicator()));
-        }
-        if (snap.hasData) {
-          return const HomeScreen();
-        }
-        return LoginScreen(
-          busy: _busy,
-          error: _error,
-          onGoogle: _google,
-          onAccount: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const AccountLoginScreen()),
-          ),
-        );
-      },
+    final stream = FirebaseFirestore.instance
+        .collection('rooms')
+        .orderBy('createdAt', descending: true)
+        .limit(50)
+        .snapshots();
+    return Scaffold(
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: stream,
+        builder: (context, snap) {
+          if (snap.hasError) {
+            return Center(child: Text('Error: ${snap.error}'));
+          }
+          if (!snap.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final docs = snap.data!.docs;
+          if (docs.isEmpty) {
+            return const Center(
+                child: Text('No rooms yet. Tap + to create one.'));
+          }
+          return ListView.builder(
+            itemCount: docs.length,
+            itemBuilder: (context, i) {
+              final d = docs[i].data();
+              return ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.graphic_eq)),
+                title: Text(d['title'] ?? ''),
+                subtitle: Text('Host: ${d['hostName'] ?? ''}'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => RoomScreen(
+                      roomId: docs[i].id,
+                      title: d['title'] ?? '',
+                      hostId: d['hostId'] ?? '',
+                    ),
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _create(context),
+        child: const Icon(Icons.add),
+      ),
     );
   }
 }
