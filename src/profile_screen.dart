@@ -1168,37 +1168,225 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
   }
 }
 
-/// Setting page with Sign out.
+/// Setting page (purple style) with Logout.
+/// PNG: row_connection / row_language / row_account_security / row_feedback /
+/// row_about_us / logout_button  (pubspec.yaml mein likhi hui hain).
 class SettingPage extends StatelessWidget {
   const SettingPage({super.key});
 
+  static const _ink = Color(0xFF4A2A5C);
+
+  Future<void> _logout(BuildContext context) async {
+    await GoogleSignIn().signOut();
+    await FirebaseAuth.instance.signOut();
+    if (context.mounted) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    void go(String title, {Widget? page}) => Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => page ?? PlaceholderPage(title: title)));
+
+    // (png, code icon, title, onTap)
+    final rows = <(String, IconData, String, VoidCallback)>[
+      ('row_connection.png', Icons.hub_outlined, 'Connection',
+          () => go('Connection')),
+      ('row_language.png', Icons.language, 'Language', () => go('Language')),
+      // Account Security mein purana "Set ID password" khulta hai
+      (
+        'row_account_security.png',
+        Icons.verified_user_outlined,
+        'Account Security',
+        () => go('Account Security', page: const SetPasswordScreen())
+      ),
+      ('row_feedback.png', Icons.chat_bubble_outline, 'Feedback',
+          () => go('Feedback')),
+      ('row_about_us.png', Icons.info_outline, 'About Us',
+          () => go('About Us')),
+    ];
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Setting')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(children: [
-          ListTile(
-            leading: const Icon(Icons.lock_outline),
-            title: const Text('Set ID password'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const SetPasswordScreen())),
+      extendBodyBehindAppBar: true,
+      backgroundColor: const Color(0xFFFFF7FF),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Icons.chevron_left, size: 36, color: _ink),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: const Text('Setting',
+            style: TextStyle(
+                color: _ink, fontSize: 24, fontWeight: FontWeight.w500)),
+      ),
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFA16CFF), Color(0xFFF3D6FF), Color(0xFFFFF7FF)],
+            stops: [0.0, 0.22, 0.5],
           ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.logout),
-            label: const Text('Sign out'),
-            onPressed: () async {
-              await GoogleSignIn().signOut();
-              await FirebaseAuth.instance.signOut();
-              if (context.mounted) {
-                Navigator.of(context).popUntil((r) => r.isFirst);
-              }
-            },
+        ),
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 8, 16, 24),
+            children: [
+              Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: const Color(0xFFEBDDF5)),
+                ),
+                child: Column(children: [
+                  for (int i = 0; i < rows.length; i++) ...[
+                    _SettingRow(
+                      asset: rows[i].$1,
+                      icon: rows[i].$2,
+                      title: rows[i].$3,
+                      onTap: rows[i].$4,
+                    ),
+                    if (i != rows.length - 1)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16),
+                        child: Divider(
+                            height: 1, thickness: 1, color: Color(0xFFEBDDF5)),
+                      ),
+                  ],
+                ]),
+              ),
+              const SizedBox(height: 28),
+              _LogoutButton(onTap: () => _logout(context)),
+            ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ek row. PNG poori row (lambi tasveer) ho to wohi dikhti hai, sirf chhota
+/// icon ho to uske saath naam aur teer code se banta hai. PNG na mile to
+/// code wala icon dikhta hai.
+class _SettingRow extends StatefulWidget {
+  final String asset;
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+  const _SettingRow({
+    required this.asset,
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+
+  @override
+  State<_SettingRow> createState() => _SettingRowState();
+}
+
+class _SettingRowState extends State<_SettingRow> {
+  double? _aspect; // chaurai / unchai, PNG load hone ke baad
+
+  @override
+  void initState() {
+    super.initState();
+    final stream =
+        AssetImage(widget.asset).resolve(const ImageConfiguration());
+    late ImageStreamListener l;
+    l = ImageStreamListener((info, _) {
+      if (mounted) {
+        setState(() => _aspect = info.image.width / info.image.height);
+      }
+      stream.removeListener(l);
+    }, onError: (_, __) {
+      stream.removeListener(l);
+    });
+    stream.addListener(l);
+  }
+
+  static const _ink = Color(0xFF4A2A5C);
+  static const _purple = Color(0xFF6A1FB5);
+
+  @override
+  Widget build(BuildContext context) {
+    // 1) poori row wali PNG
+    if (_aspect != null && _aspect! > 2.2) {
+      return InkWell(
+        onTap: widget.onTap,
+        child: Image.asset(widget.asset,
+            width: double.infinity, fit: BoxFit.fitWidth),
+      );
+    }
+    // 2) chhota icon (PNG ya code wala) + naam + teer
+    return InkWell(
+      onTap: widget.onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8F5FF),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: _aspect == null
+                ? Icon(widget.icon, color: _purple, size: 26)
+                : Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Image.asset(widget.asset, fit: BoxFit.contain),
+                  ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(widget.title,
+                style: const TextStyle(
+                    color: _ink, fontSize: 19, fontWeight: FontWeight.w500)),
+          ),
+          const Icon(Icons.chevron_right, color: Color(0xFF8E8499), size: 30),
         ]),
+      ),
+    );
+  }
+}
+
+/// LogOut bator: logout_button.png dikhta hai, na mile to code wala bator.
+class _LogoutButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _LogoutButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(28),
+      child: Image.asset(
+        'logout_button.png',
+        width: double.infinity,
+        fit: BoxFit.fitWidth,
+        errorBuilder: (_, __, ___) => Container(
+          height: 56,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            gradient: const LinearGradient(
+                colors: [Color(0xFFF2619F), Color(0xFFE8963F)]),
+          ),
+          child: const Text('LogOut',
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold)),
+        ),
       ),
     );
   }
