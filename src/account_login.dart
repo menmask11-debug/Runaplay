@@ -180,8 +180,25 @@ class _AccountLoginScreenState extends State<AccountLoginScreen> {
   }
 }
 
-/// Google se login user yahan apni ID ka password banata hai.
-/// (Account Security page - Setting wale jamni design ke mutabiq)
+/// ---------------------------------------------------------------------------
+/// ACCOUNT SECURITY -> "Set login password" page
+/// ---------------------------------------------------------------------------
+PreferredSizeWidget _lightBar(BuildContext context, String title) => AppBar(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: true,
+      leading: IconButton(
+        icon: const Icon(Icons.chevron_left, size: 36, color: Colors.black87),
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+      title: Text(title,
+          style: const TextStyle(
+              color: Colors.black87, fontSize: 22, fontWeight: FontWeight.w500)),
+    );
+
+/// "Account Security" dabane par ye page seedha khulta hai:
+/// asal ID number + password + confirm password.
 class SetPasswordScreen extends StatefulWidget {
   const SetPasswordScreen({super.key});
 
@@ -190,15 +207,12 @@ class SetPasswordScreen extends StatefulWidget {
 }
 
 class _SetPasswordScreenState extends State<SetPasswordScreen> {
-  static const _ink = Color(0xFF4A2A5C);
-  static const _purple = Color(0xFF6A1FB5);
-
   final _pass = TextEditingController();
+  final _confirm = TextEditingController();
   String? _id;
-  String? _message;
-  bool _ok = false;
   bool _busy = false;
-  bool _hide = true;
+  bool _hide1 = true;
+  bool _hide2 = true;
 
   @override
   void initState() {
@@ -217,17 +231,38 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
   @override
   void dispose() {
     _pass.dispose();
+    _confirm.dispose();
     super.dispose();
   }
 
-  Future<void> _save() async {
-    if (_pass.text.length < 8) {
-      setState(() {
-        _ok = false;
-        _message = 'Password kam az kam 8 huroof ka ho';
-      });
+  void _toast(String m) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  /// 8-16 huroof, chhota + bara English harf + number (sirf number nahi)
+  String? _check(String p) {
+    if (p.length < 8 || p.length > 16) {
+      return 'Password must be 8-16 characters long';
+    }
+    if (!RegExp(r'[A-Z]').hasMatch(p) ||
+        !RegExp(r'[a-z]').hasMatch(p) ||
+        !RegExp(r'[0-9]').hasMatch(p)) {
+      return 'Use uppercase and lowercase letters and numbers';
+    }
+    return null;
+  }
+
+  Future<void> _submit() async {
+    if (_id == null || _busy) return;
+    final err = _check(_pass.text);
+    if (err != null) {
+      _toast(err);
       return;
     }
+    if (_pass.text != _confirm.text) {
+      _toast('Passwords do not match');
+      return;
+    }
+    FocusScope.of(context).unfocus();
     setState(() => _busy = true);
     final user = FirebaseAuth.instance.currentUser!;
     try {
@@ -237,172 +272,134 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
         await user.linkWithCredential(EmailAuthProvider.credential(
             email: idEmail(_id!), password: _pass.text));
       }
-      _ok = true;
-      _message = 'Password save ho gaya';
+      if (!mounted) return;
+      _toast('Password saved');
+      Navigator.of(context).pop();
+      return;
     } on FirebaseAuthException catch (e) {
-      _ok = false;
-      _message = e.code == 'requires-recent-login'
-          ? 'Sign out karke Google se dobara login karein, phir badlein'
-          : e.message ?? e.code;
+      _toast(e.code == 'requires-recent-login'
+          ? 'Please sign out, log in with Google again, then retry'
+          : e.message ?? e.code);
     }
     if (mounted) setState(() => _busy = false);
   }
 
+  Widget _label(String t) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 18, 0, 10),
+        child: Text(t,
+            style: const TextStyle(
+                color: Color(0xFF555555),
+                fontSize: 21,
+                fontWeight: FontWeight.w500)),
+      );
+
+  Widget _field(TextEditingController c, String hint, bool hide,
+          VoidCallback toggle) =>
+      TextField(
+        controller: c,
+        obscureText: hide,
+        maxLength: 16,
+        style: const TextStyle(fontSize: 19, color: Colors.black87),
+        decoration: InputDecoration(
+          counterText: '',
+          hintText: hint,
+          hintStyle: const TextStyle(color: Color(0xFFC4C4C4), fontSize: 19),
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          suffixIcon: IconButton(
+            icon: Icon(hide ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                color: const Color(0xFF444444), size: 28),
+            onPressed: toggle,
+          ),
+          border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(18),
+              borderSide: BorderSide.none),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final canSave = !(_busy || _id == null);
     return Scaffold(
-      extendBodyBehindAppBar: true,
-      backgroundColor: const Color(0xFFFFF7FF),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.chevron_left, size: 36, color: _ink),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: const Text('Account Security',
-            style: TextStyle(
-                color: _ink, fontSize: 24, fontWeight: FontWeight.w500)),
-      ),
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFA16CFF), Color(0xFFF3D6FF), Color(0xFFFFF7FF)],
-            stops: [0.0, 0.22, 0.5],
+      backgroundColor: const Color(0xFFF6F6F6),
+      appBar: _lightBar(context, 'Set login password'),
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          Container(
+            width: double.infinity,
+            color: const Color(0xFFE8E8E8),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            child: const Text(
+              'Log in with your user ID. It is safer to log in with a Google account.',
+              style: TextStyle(color: Color(0xFF666666), fontSize: 15),
+            ),
           ),
-        ),
-        child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 8, 16, 24),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: const Color(0xFFEBDDF5)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8F5FF),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(Icons.verified_user_outlined,
-                            color: _purple, size: 26),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(
-                          _id == null
-                              ? 'ID load ho rahi hai...'
-                              : 'Aapki ID: $_id',
-                          style: const TextStyle(
-                              color: _ink,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ]),
-                    const SizedBox(height: 22),
-                    const Text('Set ID password',
-                        style: TextStyle(
-                            color: _ink,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _pass,
-                      obscureText: _hide,
-                      style: const TextStyle(color: _ink, fontSize: 17),
-                      decoration: InputDecoration(
-                        hintText: 'Kam az kam 8 huroof',
-                        hintStyle: const TextStyle(color: Color(0xFF9C8FAA)),
-                        filled: true,
-                        fillColor: const Color(0xFFF8F5FF),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                              _hide ? Icons.visibility_off : Icons.visibility,
-                              color: const Color(0xFF8E8499)),
-                          onPressed: () => setState(() => _hide = !_hide),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 16),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFFEBDDF5)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFFEBDDF5)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide:
-                              const BorderSide(color: _purple, width: 1.5),
-                        ),
-                      ),
-                    ),
-                    if (_message != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(_message!,
-                            style: TextStyle(
-                                color: _ok
-                                    ? const Color(0xFF2E9B5B)
-                                    : const Color(0xFFD33F5F),
-                                fontWeight: FontWeight.w600)),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 28),
-              Opacity(
-                opacity: canSave ? 1 : 0.55,
-                child: Container(
-                  height: 56,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _label('Account'),
+                Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(28),
-                    gradient: const LinearGradient(
-                        colors: [Color(0xFFF2619F), Color(0xFFE8963F)]),
-                    boxShadow: const [
-                      BoxShadow(
-                          color: Color(0x44E8963F),
-                          blurRadius: 12,
-                          offset: Offset(0, 5)),
-                    ],
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18)),
+                  child: Text(_id ?? '...',
+                      style: const TextStyle(
+                          fontSize: 21, color: Colors.black87)),
+                ),
+                _label('Password'),
+                _field(_pass, 'Enter your password', _hide1,
+                    () => setState(() => _hide1 = !_hide1)),
+                const SizedBox(height: 14),
+                _field(_confirm, 'Confirm your password', _hide2,
+                    () => setState(() => _hide2 = !_hide2)),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(4, 14, 4, 0),
+                  child: Text(
+                    'The password must be 8-16 characters long and must be a combination of uppercase and lowercase English letters and numbers (not just numbers)',
+                    style: TextStyle(color: Color(0xFF999999), fontSize: 15),
                   ),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(28),
-                      onTap: canSave ? _save : null,
-                      child: Center(
-                        child: Text(_busy ? 'Please wait...' : 'Save',
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold)),
+                ),
+                const SizedBox(height: 40),
+                Opacity(
+                  opacity: (_busy || _id == null) ? 0.55 : 1,
+                  child: Container(
+                    height: 74,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(37),
+                      gradient: const LinearGradient(colors: [
+                        Color(0xFF9A6DF0),
+                        Color(0xFFC9A2FB),
+                        Color(0xFFE9C4FF),
+                      ]),
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(37),
+                        onTap: _submit,
+                        child: Center(
+                          child: Text(_busy ? 'Please wait...' : 'Submit',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w600)),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 30),
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
