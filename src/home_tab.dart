@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'cp_space_screen.dart' show openCpSpace;
 import 'daily_checkin_dialog.dart';
+import 'family_screen.dart' as new_family;
 import 'room.dart';
 import 'theme.dart';
 
@@ -749,8 +750,10 @@ class _QuickCards extends StatelessWidget {
             openCpSpace(context);
             return;
           }
-          final Widget page =
-              label == 'Family' ? const FamilyScreen() : const RankScreen();
+          // Family: نئی فیملی اسکرین (family_screen.dart)
+          final Widget page = label == 'Family'
+              ? const new_family.FamilyScreen()
+              : const RankScreen();
           Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => page),
@@ -1060,7 +1063,9 @@ class _Avatar extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// FAMILY
+// FAMILY (پرانی اسکرین)
+// ہوم کا Family ٹائل اب family_screen.dart والی نئی اسکرین کھولتا ہے۔
+// یہ پرانی کلاس صرف اس لیے رکھی ہے کہ کسی اور فائل میں حوالہ ہو تو بلڈ نہ ٹوٹے۔
 // ---------------------------------------------------------------------------
 class FamilyScreen extends StatelessWidget {
   const FamilyScreen({super.key});
