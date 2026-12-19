@@ -2,6 +2,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+/// کوائن کا آئیکن (coin.png) - ہر جگہ ایک ہی تصویر
+Widget _coinIcon(double size) => Image.asset(
+      'coin.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+    );
+
 // ---------------------------------------------------------------------------
 // WALLET SCREEN
 // ---------------------------------------------------------------------------
@@ -98,8 +107,7 @@ class WalletScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.monetization_on_rounded,
-                    size: 64, color: Color(0xFFFFC83D)),
+                _coinIcon(64),
               ],
             ),
           ),
@@ -241,8 +249,7 @@ class WalletScreen extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.monetization_on_rounded,
-                    size: 22, color: Color(0xFFFFC83D)),
+                _coinIcon(26),
                 const SizedBox(width: 4),
                 Flexible(
                   child: FittedBox(
@@ -291,11 +298,13 @@ class WalletScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         child: Stack(
           children: [
-            const Positioned(
+            Positioned(
               right: -14,
               bottom: -22,
-              child: Icon(Icons.monetization_on_rounded,
-                  size: 160, color: Color(0x55FFC83D)),
+              child: Opacity(
+                opacity: 0.4,
+                child: _coinIcon(160),
+              ),
             ),
             const Positioned(
               right: 70,
