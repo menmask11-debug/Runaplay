@@ -3,6 +3,15 @@ import 'package:flutter/material.dart';
 import 'inventory_service.dart';
 import 'item_card.dart';
 
+/// کوائن کا آئیکن (coin.png)
+Widget _coinIcon(double size) => Image.asset(
+      'coin.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+    );
+
 class StoreScreen extends StatelessWidget {
   const StoreScreen({super.key});
 
@@ -26,7 +35,7 @@ class StoreScreen extends StatelessWidget {
                 return Padding(
                   padding: const EdgeInsets.only(right: 12),
                   child: Chip(
-                    avatar: const HeartCoin(),
+                    avatar: _coinIcon(20),
                     label: Text('$coins'),
                   ),
                 );
@@ -95,7 +104,7 @@ class _StoreGrid extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const HeartCoin(),
+              _coinIcon(24),
               const SizedBox(width: 6),
               Text('${item['price']}',
                   style: const TextStyle(
