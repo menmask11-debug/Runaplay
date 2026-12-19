@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'cp_space_screen.dart';
 import 'profile_screen.dart';
 import 'room.dart';
 
@@ -234,7 +235,7 @@ class _HomeTabState extends State<HomeTab> {
             children: [
               _Tile('CP', Icons.favorite,
                   const [Color(0xFFB0123A), Color(0xFF5A0A2A)],
-                  () => _soon('CP')),
+                  () => openCpSpace(context)),
               const SizedBox(width: 10),
               _Tile('Family', Icons.groups,
                   const [Color(0xFFCE8D1D), Color(0xFF5A3F12)],
