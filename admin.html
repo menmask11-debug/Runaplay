@@ -98,6 +98,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, where, orderBy, limit, increment, serverTimestamp, getCountFromServer, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+import { getStorage, ref as sRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+
 /* ====== SETTINGS ====== */
 const firebaseConfig = {
   apiKey: "AIzaSyCiYGrvpBSjHNmYDUJxZGmm6aALyXUhVa4",
@@ -115,7 +117,7 @@ const REGIONS = ["Pakistan", "India", "Bangladesh", "Philippines", "Myanmar", "A
    col = Firestore collection, img = field that holds the picture link, fields = [key, label, type, options] */
 const CATALOGS = {
   banners: { title: "Banners", col: "banners", img: "imageUrl", name: "title", sort: "order", fields: [
-    ["title", "Title", "text"], ["imageUrl", "Banner image link", "text"], ["link", "Link when tapped (optional)", "text"],
+    ["title", "Title", "text"], ["imageUrl", "Banner picture (720 × 200)", "text"], ["link", "Link when tapped (optional)", "text"],
     ["order", "Order (1 shows first)", "number"], ["active", "Show in app", "bool"]] },
   frames: { title: "Frames", col: "frames", img: "imageUrl", name: "name", fields: [
     ["name", "Name", "text"], ["imageUrl", "Image link", "text"], ["fileUrl", "Animation file link (optional)", "text"],
@@ -130,7 +132,7 @@ const CATALOGS = {
 };
 /* ====================== */
 
-const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app), storage = getStorage(app);
 const $ = s => document.querySelector(s), view = $("#view");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let me = null, page = "dash", U = null, tab = "Overview", users = [];
@@ -253,6 +255,7 @@ function catalogEditor(key, item) {
     else if (type === "bool") el = `<select class="field" data-k="${k}"><option value="1" ${v === false ? "" : "selected"}>Yes</option><option value="0" ${v === false ? "selected" : ""}>No</option></select>`;
     else if (type === "number") el = `<input class="field" data-k="${k}" type="number" inputmode="numeric" value="${esc(v ?? "")}">`;
     else el = `<input class="field" data-k="${k}" autocapitalize="none" value="${esc(v ?? "")}">`;
+    if (k === C.img) el += `<input type="file" accept="image/*" id="fl" hidden><div class="two" style="margin-top:8px"><button type="button" class="sec" id="up" style="margin:0">📷 Upload picture</button><button type="button" class="sec" id="clr" style="margin:0">🗑 Remove picture</button></div>`;
     return `<label>${esc(label)}</label>${el}`;
   }).join("");
   const s = sheet(`<h2>${isNew ? "Add" : "Edit"} ${esc(C.title.replace(/s$/, ""))}</h2>${inputs}<img class="prev" id="pv" alt="" hidden referrerpolicy="no-referrer"><div class="err" id="em"></div>
@@ -260,6 +263,31 @@ function catalogEditor(key, item) {
   const imgInput = s.q(`[data-k="${C.img}"]`), pv = s.q("#pv");
   const showPv = () => { const u = imgInput.value.trim(); pv.hidden = !u; if (u) pv.src = u; };
   imgInput.oninput = showPv; showPv();
+  const em = s.q("#em");
+  s.q("#up").onclick = () => s.q("#fl").click();
+  s.q("#clr").onclick = () => { imgInput.value = ""; s.q("#fl").value = ""; showPv(); em.textContent = ""; };
+  s.q("#fl").onchange = async () => {
+    const f = s.q("#fl").files[0];
+    if (!f) return;
+    em.style.color = "var(--mut)"; em.textContent = "Uploading picture...";
+    s.q("#sv").disabled = true; s.q("#up").disabled = true;
+    try {
+      let blob = f, type = f.type || "image/png", ext = (type.split("/")[1] || "png").replace("jpeg", "jpg").replace("svg+xml", "svg");
+      if (key === "banners") {
+        const bmp = await createImageBitmap(f), W = 720, H = 200;
+        const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+        const sc = Math.max(W / bmp.width, H / bmp.height), w = bmp.width * sc, h = bmp.height * sc;
+        cv.getContext("2d").drawImage(bmp, (W - w) / 2, (H - h) / 2, w, h);
+        blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.92));
+        type = "image/jpeg"; ext = "jpg";
+      }
+      const r = sRef(storage, `${C.col}/${Date.now()}.${ext}`);
+      await uploadBytes(r, blob, { contentType: type });
+      imgInput.value = await getDownloadURL(r);
+      showPv(); em.textContent = ""; em.style.color = "";
+    } catch (er) { em.style.color = ""; em.textContent = errText(er); }
+    s.q("#sv").disabled = false; s.q("#up").disabled = false; s.q("#fl").value = "";
+  };
   s.q("#cx").onclick = () => s.close();
   s.q("#sv").onclick = async () => {
     const data = {};
