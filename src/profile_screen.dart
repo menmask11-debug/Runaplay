@@ -591,14 +591,16 @@ class ProfileScreen extends StatelessWidget {
       ]);
 
   /// VIP / SVIP card: poora card PNG tasveer hai (me_vip.png / me_svip.png).
+  /// FIX: muqarrar unchai (110) ki jagah AspectRatio 1.9 : 1, taake tasveer
+  /// kisi bhi phone par kate bina poori dikhe ("V" / "S" na kate).
   Widget _vipCard(String asset, VoidCallback onTap, {bool active = false}) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
-        child: SizedBox(
-          height: 110,
+        child: AspectRatio(
+          aspectRatio: 1.9,
           child: Stack(
             fit: StackFit.expand,
             children: [
