@@ -27,6 +27,15 @@ const Color _kGold = Color(0xFFFFC94D);
 const Color _kLavender = Color(0xFFD9C2FF);
 const Color _kBox = Color(0x663B1F8F);
 
+/// کوائن کا آئیکن (coin.png)
+Widget _coinIcon(double size) => Image.asset(
+      'coin.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+    );
+
 /// Gift categories, in the same order as the admin panel's "Gifts" tab.
 const List<List<String>> kGiftTabs = [
   ['gift', 'Gift'],
@@ -837,7 +846,15 @@ class _RoomScreenState extends State<RoomScreen> {
                 style: const TextStyle(fontSize: 36)),
           const SizedBox(height: 4),
           Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          Text('🪙 ${g.price}'),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _coinIcon(16),
+              const SizedBox(width: 3),
+              Text('${g.price}'),
+            ],
+          ),
         ],
       ),
     );
