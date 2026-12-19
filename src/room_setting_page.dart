@@ -1,42 +1,43 @@
-// Room Setting screen, modelled on the reference video.
-// Add to pubspec.yaml:  image_picker: ^1.0.7
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+/// روم کی سیٹنگز۔ room.dart اسی کلاس کو استعمال کرتی ہے۔
 class RoomSettings {
   String name;
   String announcement;
   int memberFee;
-  String micPermission; // "All" or "Host only"
-  String? coverPath; // local file just picked
-  String? coverUrl; // already uploaded cover
+  String micPermission;
+  String? coverUrl;
+  String? coverPath;
+  bool adminsManageSeats;
 
   RoomSettings({
     required this.name,
-    required this.announcement,
+    this.announcement = '',
     this.memberFee = 0,
     this.micPermission = 'All',
-    this.coverPath,
     this.coverUrl,
+    this.coverPath,
+    this.adminsManageSeats = false,
   });
 }
 
-const _purple = Color(0xFF9B6B19);
-const _purpleSoft = Color(0xFFFAEED9);
+const Color _kCard = Color(0xFFFFCBF8);
+const Color _kInk = Color(0xFF2A1B3D);
+const Color _kMuted = Color(0xFF8E7A9B);
+const Color _kArrow = Color(0xFFB9A3C7);
+const Color _kLine = Color(0x33FFFFFF);
 
 class RoomSettingPage extends StatefulWidget {
   final RoomSettings settings;
-  final ValueChanged<RoomSettings>? onChanged; // call your API here
-  final VoidCallback? onOpenBlacklist;
-  final VoidCallback? onOpenGuests;
+  final Future<void> Function(RoomSettings) onChanged;
 
   const RoomSettingPage({
     super.key,
     required this.settings,
-    this.onChanged,
-    this.onOpenBlacklist,
-    this.onOpenGuests,
+    required this.onChanged,
   });
 
   @override
@@ -44,112 +45,339 @@ class RoomSettingPage extends StatefulWidget {
 }
 
 class _RoomSettingPageState extends State<RoomSettingPage> {
-  late final RoomSettings s = widget.settings;
   final _picker = ImagePicker();
 
-  void _save() {
-    setState(() {});
-    widget.onChanged?.call(s);
+  RoomSettings get s => widget.settings;
+
+  void _toast(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  Future<void> _save() async {
+    try {
+      await widget.onChanged(s);
+    } catch (e) {
+      _toast('Could not save: $e');
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _pickCover() async {
-    final file = await _picker.pickImage(source: ImageSource.gallery);
-    if (file != null) {
-      s.coverPath = file.path;
-      _save();
+    try {
+      final x = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        imageQuality: 85,
+      );
+      if (x == null) return;
+      setState(() => s.coverPath = x.path);
+      await _save();
+    } catch (e) {
+      _toast('Could not pick image: $e');
     }
   }
 
-  Future<void> _editText(String title, String current, ValueChanged<String> done,
-      {TextInputType type = TextInputType.text, int maxLines = 1}) async {
-    final c = TextEditingController(text: current);
-    final result = await showDialog<String>(
+  Future<String?> _askText(
+    String title,
+    String initial, {
+    int? maxLength,
+    TextInputType? type,
+    int maxLines = 1,
+  }) {
+    final c = TextEditingController(text: initial);
+    return showDialog<String>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         title: Text(title),
         content: TextField(
           controller: c,
-          keyboardType: type,
-          maxLines: maxLines,
           autofocus: true,
+          maxLength: maxLength,
+          keyboardType: type,
+          minLines: 1,
+          maxLines: maxLines,
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, c.text.trim()), child: const Text('Save')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            child: const Text('Done'),
+          ),
         ],
       ),
     );
-    if (result != null && result.isNotEmpty) {
-      done(result);
-      _save();
+  }
+
+  Future<void> _editName() async {
+    final v = await _askText('Room Name', s.name, maxLength: 30);
+    if (v == null || v.isEmpty) return;
+    setState(() => s.name = v);
+    await _save();
+  }
+
+  Future<void> _editAnnouncement() async {
+    final v = await _askText('Announcement', s.announcement,
+        maxLength: 200, maxLines: 4);
+    if (v == null) return;
+    setState(() => s.announcement = v);
+    await _save();
+  }
+
+  Future<void> _editFee() async {
+    final v = await _askText('Member Fee', '${s.memberFee}',
+        maxLength: 9, type: TextInputType.number);
+    if (v == null) return;
+    final n = int.tryParse(v);
+    if (n == null || n < 0) {
+      _toast('Enter a valid number');
+      return;
     }
+    setState(() => s.memberFee = n);
+    await _save();
   }
 
   Future<void> _pickMic() async {
     final v = await showModalBottomSheet<String>(
       context: context,
-      builder: (_) => SafeArea(
+      builder: (c) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: ['All', 'Host only']
-              .map((o) => ListTile(
-                    title: Text(o),
-                    trailing: o == s.micPermission ? const Icon(Icons.check, color: _purple) : null,
-                    onTap: () => Navigator.pop(context, o),
-                  ))
-              .toList(),
+          children: [
+            for (final o in const ['All', 'Host only'])
+              ListTile(
+                title: Text(o),
+                trailing:
+                    o == s.micPermission ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(c, o),
+              ),
+          ],
         ),
       ),
     );
-    if (v != null) {
-      s.micPermission = v;
-      _save();
+    if (v == null) return;
+    setState(() => s.micPermission = v);
+    await _save();
+  }
+
+  // ---------------------------------------------------------------------
+  // UI
+  // ---------------------------------------------------------------------
+
+  Widget _cover() {
+    Widget img;
+    if (s.coverPath != null) {
+      img = Image.file(File(s.coverPath!), fit: BoxFit.cover);
+    } else if ((s.coverUrl ?? '').isNotEmpty) {
+      img = Image.network(
+        s.coverUrl!,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const _CoverPlaceholder(),
+      );
+    } else {
+      img = const _CoverPlaceholder();
     }
+    return GestureDetector(
+      onTap: _pickCover,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: SizedBox(width: 130, height: 130, child: img),
+      ),
+    );
+  }
+
+  Widget _arrow() =>
+      const Icon(Icons.chevron_right_rounded, color: _kArrow, size: 26);
+
+  Widget _valueText(String t) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 150),
+        child: Text(
+          t,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: _kMuted, fontSize: 16),
+        ),
+      );
+
+  Widget _row(
+    String label, {
+    Widget? value,
+    VoidCallback? onTap,
+    Widget? trailing,
+    bool last = false,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 19),
+        decoration: BoxDecoration(
+          border: last
+              ? null
+              : const Border(bottom: BorderSide(color: _kLine, width: 1)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: _kInk,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            if (value != null) ...[value, const SizedBox(width: 6)],
+            trailing ?? _arrow(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _card(List<Widget> rows) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      decoration: BoxDecoration(
+        color: _kCard,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(children: rows),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: ThemeData.light().copyWith(
-        colorScheme: ColorScheme.fromSeed(seedColor: _purple),
-      ),
-      child: Scaffold(
+    return Scaffold(
+      backgroundColor: Colors.transparent,
       body: Container(
+        width: double.infinity,
+        height: double.infinity,
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [_purpleSoft, Colors.white],
-            stops: [0, 0.35],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF241F78),
+              Color(0xFF4B2A8A),
+              Color(0xFFA45EA8),
+              Color(0xFFE6DDEE),
+              Color(0xFFFFFFFF),
+            ],
+            stops: [0.0, 0.25, 0.5, 0.78, 1.0],
           ),
         ),
         child: SafeArea(
           child: Column(
             children: [
-              _topBar(context),
-              const SizedBox(height: 16),
-              _cover(),
-              const SizedBox(height: 20),
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Column(
+              // اوپر کی بار: واپس تیر + عنوان
+              SizedBox(
+                height: 56,
+                child: Stack(
+                  alignment: Alignment.center,
                   children: [
-                    _row('Room Name', s.name,
-                        () => _editText('Room Name', s.name, (v) => s.name = v)),
-                    _row('Announcement', s.announcement,
-                        () => _editText('Announcement', s.announcement, (v) => s.announcement = v, maxLines: 4)),
-                    _row('Member Fee', '${s.memberFee}',
-                        () => _editText('Member Fee', '${s.memberFee}',
-                            (v) => s.memberFee = int.tryParse(v) ?? s.memberFee,
-                            type: TextInputType.number),
-                        leading: const Icon(Icons.monetization_on, color: Colors.amber, size: 18)),
-                    _row('Room Blacklist', '', widget.onOpenBlacklist),
-                    _row('Guests Setting', '', widget.onOpenGuests),
-                    _row('Mic Permission', s.micPermission, _pickMic, last: true),
+                    const Text(
+                      'Room Setting',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
+                        icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                            color: Colors.white, size: 24),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(20, 20, 20, 12),
+                      child: Text(
+                        'Room Cover',
+                        style: TextStyle(
+                          color: Color(0xFF1A1030),
+                          fontSize: 17,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    Center(child: _cover()),
+                    const SizedBox(height: 24),
+                    _card([
+                      _row(
+                        'Room Name',
+                        value: _valueText(s.name),
+                        onTap: _editName,
+                      ),
+                      _row(
+                        'Announcement',
+                        value: _valueText(s.announcement),
+                        onTap: _editAnnouncement,
+                      ),
+                      _row(
+                        'Member Fee',
+                        value: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Image.asset(
+                              'coin.png',
+                              width: 20,
+                              height: 20,
+                              fit: BoxFit.contain,
+                            ),
+                            const SizedBox(width: 6),
+                            _valueText('${s.memberFee}'),
+                          ],
+                        ),
+                        onTap: _editFee,
+                        last: true,
+                      ),
+                    ]),
+                    _card([
+                      _row(
+                        'Room Blacklist',
+                        onTap: () => _toast('Coming soon'),
+                      ),
+                      _row(
+                        'Guests Setting',
+                        onTap: () => _toast('Coming soon'),
+                      ),
+                      _row(
+                        'Mic Permission',
+                        value: _valueText(s.micPermission),
+                        onTap: _pickMic,
+                      ),
+                      _row(
+                        'Admins manage seats',
+                        trailing: Switch(
+                          value: s.adminsManageSeats,
+                          onChanged: (v) {
+                            setState(() => s.adminsManageSeats = v);
+                            _save();
+                          },
+                          activeColor: Colors.white,
+                          activeTrackColor: const Color(0xFFE81CFF),
+                          inactiveThumbColor: Colors.white,
+                          inactiveTrackColor: const Color(0xFFC9C3CF),
+                          trackOutlineColor:
+                              WidgetStateProperty.all(Colors.transparent),
+                        ),
+                        last: true,
+                      ),
+                    ]),
                   ],
                 ),
               ),
@@ -157,89 +385,20 @@ class _RoomSettingPageState extends State<RoomSettingPage> {
           ),
         ),
       ),
-      ),
     );
   }
+}
 
-  Widget _topBar(BuildContext context) => SizedBox(
-        height: 48,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-                onPressed: () => Navigator.maybePop(context),
-              ),
-            ),
-            const Text('Room Setting',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-          ],
-        ),
-      );
+class _CoverPlaceholder extends StatelessWidget {
+  const _CoverPlaceholder();
 
-  Widget _cover() => Column(
-        children: [
-          GestureDetector(
-            onTap: _pickCover,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                width: 84,
-                height: 84,
-                color: _purple,
-                alignment: Alignment.center,
-                child: s.coverPath != null
-                    ? Image.file(File(s.coverPath!), width: 84, height: 84, fit: BoxFit.cover)
-                    : s.coverUrl != null
-                        ? Image.network(s.coverUrl!, width: 84, height: 84, fit: BoxFit.cover)
-                        : Text(
-                        s.name.isNotEmpty ? s.name[0].toUpperCase() : '?',
-                        style: const TextStyle(color: Colors.white, fontSize: 36),
-                      ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text('Room Cover', style: TextStyle(fontSize: 13, color: Colors.black54)),
-        ],
-      );
-
-  Widget _row(String label, String value, VoidCallback? onTap,
-      {Widget? leading, bool last = false}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          border: last ? null : const Border(bottom: BorderSide(color: Color(0xFFF0F0F0))),
-        ),
-        child: Row(
-          children: [
-            Text(label, style: const TextStyle(fontSize: 14)),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  if (leading != null) ...[leading, const SizedBox(width: 4)],
-                  Flexible(
-                    child: Text(
-                      value,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13, color: Colors.black54),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, size: 20, color: Colors.black38),
-          ],
-        ),
-      ),
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: const Color(0x55FFFFFF),
+      alignment: Alignment.center,
+      child: const Icon(Icons.add_photo_alternate_rounded,
+          color: Colors.white, size: 44),
     );
   }
 }
