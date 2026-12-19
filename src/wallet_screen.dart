@@ -46,13 +46,11 @@ class WalletScreen extends StatelessWidget {
           children: [
             _coinsCard(context, uid),
             const SizedBox(height: 16),
-            _diamondsCard(uid),
-            const SizedBox(height: 16),
             Row(
               children: [
-                Expanded(child: _package(context, '800000', '\$1.00')),
+                Expanded(child: _package(context, '400000', '\$1.00')),
                 const SizedBox(width: 12),
-                Expanded(child: _package(context, '4000000', '\$5.00')),
+                Expanded(child: _package(context, '2000000', '\$5.00')),
               ],
             ),
             const SizedBox(height: 16),
@@ -64,6 +62,7 @@ class WalletScreen extends StatelessWidget {
   }
 
   // ---- Coins card ----
+  // کوائن کا آئیکن عدد کے بائیں طرف ہے
   Widget _coinsCard(BuildContext context, String? uid) {
     return Container(
       decoration: BoxDecoration(
@@ -79,20 +78,23 @@ class WalletScreen extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'My Gold Coins',
-                        style: TextStyle(color: Colors.white70, fontSize: 16),
-                      ),
-                      const SizedBox(height: 8),
-                      uid == null
+                const Text(
+                  'My Gold Coins',
+                  style: TextStyle(color: Colors.white70, fontSize: 16),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    _coinIcon(52),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: uid == null
                           ? _coinText('0')
-                          : StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                          : StreamBuilder<
+                              DocumentSnapshot<Map<String, dynamic>>>(
                               stream: FirebaseFirestore.instance
                                   .collection('users')
                                   .doc(uid)
@@ -104,10 +106,9 @@ class WalletScreen extends StatelessWidget {
                                 return _coinText('$coins');
                               },
                             ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                _coinIcon(64),
               ],
             ),
           ),
@@ -147,85 +148,19 @@ class WalletScreen extends StatelessWidget {
   }
 
   Widget _coinText(String v) {
-    return ShaderMask(
-      shaderCallback: (r) => const LinearGradient(
-        colors: [Color(0xFFFFF3B8), Color(0xFFFFB82E)],
-      ).createShader(r),
-      child: Text(
-        v,
-        style: const TextStyle(
-          fontSize: 44,
-          fontWeight: FontWeight.w800,
-          color: Colors.white,
-        ),
-      ),
-    );
-  }
-
-  // ---- Diamonds card ----
-  Widget _diamondsCard(String? uid) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF2B3FA8), Color(0xFF16206B)],
-        ),
-        border: Border.all(color: const Color(0x8880D8FF), width: 1.5),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'My Diamonds',
-                  style: TextStyle(color: Colors.white70, fontSize: 16),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Earned from gifts you receive',
-                  style: TextStyle(color: Colors.white54, fontSize: 12),
-                ),
-                const SizedBox(height: 8),
-                uid == null
-                    ? _diamondText('0')
-                    : StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                        stream: FirebaseFirestore.instance
-                            .collection('users')
-                            .doc(uid)
-                            .snapshots(),
-                        builder: (context, snap) {
-                          final d =
-                              ((snap.data?.data()?['diamonds'] ?? 0) as num)
-                                  .toInt();
-                          return _diamondText('$d');
-                        },
-                      ),
-              ],
-            ),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ShaderMask(
+        shaderCallback: (r) => const LinearGradient(
+          colors: [Color(0xFFFFF3B8), Color(0xFFFFB82E)],
+        ).createShader(r),
+        child: Text(
+          v,
+          style: const TextStyle(
+            fontSize: 44,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
           ),
-          const Icon(Icons.diamond_rounded,
-              size: 56, color: Color(0xFF80D8FF)),
-        ],
-      ),
-    );
-  }
-
-  Widget _diamondText(String v) {
-    return ShaderMask(
-      shaderCallback: (r) => const LinearGradient(
-        colors: [Color(0xFFFFFFFF), Color(0xFF80D8FF)],
-      ).createShader(r),
-      child: Text(
-        v,
-        style: const TextStyle(
-          fontSize: 38,
-          fontWeight: FontWeight.w800,
-          color: Colors.white,
         ),
       ),
     );
@@ -283,6 +218,15 @@ class WalletScreen extends StatelessWidget {
 
   // ---- Recharge banner ----
   Widget _rechargeBanner() {
+    return GestureDetector(
+      onTap: () => ScaffoldMessenger.of(context_).showSnackBar(
+        const SnackBar(content: Text('Online payment coming soon')),
+      ),
+      child: _rechargeBannerBody(),
+    );
+  }
+
+  Widget _rechargeBannerBody() {
     return Container(
       height: 150,
       decoration: BoxDecoration(
@@ -305,12 +249,6 @@ class WalletScreen extends StatelessWidget {
                 opacity: 0.4,
                 child: _coinIcon(160),
               ),
-            ),
-            const Positioned(
-              right: 70,
-              top: 14,
-              child: Icon(Icons.diamond_rounded,
-                  size: 60, color: Color(0x6680D8FF)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
