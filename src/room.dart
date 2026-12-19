@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -41,9 +42,46 @@ Widget _coinIcon(double size) => Image.asset(
 const List<List<String>> kGiftTabs = [
   ['gift', 'Gift'],
   ['cp', 'CP'],
-  ['lucky', 'Lucky'],
+  ['lucky', 'Lucky Gift'],
+  ['flag', 'Flag'],
   ['exclusive', 'Exclusive'],
 ];
+
+/// گفٹ بھیجنے کی تعداد کے اختیارات
+const List<int> kGiftQty = [1, 7, 17, 77, 177, 777];
+
+/// نیٹ ورک یا base64 (data:) تصویر دکھاتا ہے۔
+Widget _netImage(
+  String url, {
+  double? width,
+  double? height,
+  BoxFit fit = BoxFit.contain,
+  Widget fallback = const SizedBox.shrink(),
+}) {
+  if (url.isEmpty) return fallback;
+  if (url.startsWith('data:')) {
+    try {
+      final bytes = base64Decode(url.substring(url.indexOf(',') + 1));
+      return Image.memory(
+        bytes,
+        width: width,
+        height: height,
+        fit: fit,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => fallback,
+      );
+    } catch (_) {
+      return fallback;
+    }
+  }
+  return Image.network(
+    url,
+    width: width,
+    height: height,
+    fit: fit,
+    errorBuilder: (_, __, ___) => fallback,
+  );
+}
 
 class Gift {
   final String id;
@@ -64,7 +102,7 @@ class Gift {
   /// Builds a gift from a document of the Firestore `gifts` collection.
   factory Gift.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> d) {
     final m = d.data();
-    final img = (m['imageUrl'] ?? '') as String;
+    final img = (m['imageUrl'] ?? m['image'] ?? '') as String;
     return Gift(
       (m['name'] ?? '') as String,
       '',
@@ -785,37 +823,39 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
-  Future<void> _sendGift(Gift gift, String targetName) async {
-    if (_target == _user.uid) {
-      _toast('You cannot gift yourself');
-      return;
-    }
+  /// گفٹ بھیجتا ہے۔ کامیاب ہو تو null، ورنہ غلطی کا پیغام لوٹاتا ہے۔
+  Future<String?> _sendGift(Gift gift, String targetName, int qty) async {
+    if (_target == _user.uid) return 'You cannot gift yourself';
+    final total = gift.price * qty;
     final me = _db.collection('users').doc(_user.uid);
     final to = _db.collection('users').doc(_target);
     try {
       await _db.runTransaction((tx) async {
         final snap = await tx.get(me);
         final coins = ((snap.data()?['coins'] ?? 0) as num).toInt();
-        if (coins < gift.price) throw 'Not enough coins';
-        tx.update(me, {'coins': coins - gift.price});
+        if (coins < total) throw 'Not enough coins';
+        tx.update(me, {'coins': coins - total});
         tx.set(
             to,
-            {'diamonds': FieldValue.increment((gift.price * 0.5).floor())},
+            {'diamonds': FieldValue.increment((total * 0.5).floor())},
             SetOptions(merge: true));
       });
       final icon = gift.emoji.isEmpty ? '🎁' : gift.emoji;
+      final times = qty > 1 ? ' x$qty' : '';
       await _room.collection('messages').add({
         'type': 'gift',
         'uid': _user.uid,
         'name': _user.displayName ?? 'User',
-        'text': '$icon sent ${gift.name} to $targetName',
+        'text': '$icon sent ${gift.name}$times to $targetName',
         'giftEmoji': icon,
         'giftImage': gift.imageUrl ?? '',
         'giftCategory': gift.category,
+        'giftQty': qty,
         'createdAt': FieldValue.serverTimestamp(),
       });
+      return null;
     } catch (e) {
-      _toast(e.toString());
+      return e.toString();
     }
   }
 
@@ -824,103 +864,330 @@ class _RoomScreenState extends State<RoomScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
   }
 
-  Widget _giftTile(Gift g, BuildContext sheet, String targetName) {
-    return InkWell(
-      onTap: () {
-        Navigator.pop(sheet);
-        _sendGift(g, targetName);
-      },
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (g.imageUrl != null)
-            Image.network(
-              g.imageUrl!,
-              width: 48,
-              height: 48,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) =>
-                  const Text('🎁', style: TextStyle(fontSize: 36)),
-            )
-          else
-            Text(g.emoji.isEmpty ? '🎁' : g.emoji,
-                style: const TextStyle(fontSize: 36)),
-          const SizedBox(height: 4),
-          Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _coinIcon(16),
-              const SizedBox(width: 3),
-              Text('${g.price}'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
+  /// گفٹ پینل: نیچے سے کھلنے والی گہری جامنی شیٹ
   Future<void> _openGifts(String targetName) async {
+    Gift? selected;
+    int qty = 1;
+    int tabIndex = 0;
+    String? msg;
+    bool sending = false;
+    final balStream = _db.collection('users').doc(_user.uid).snapshots();
+
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (c) => SafeArea(
-        child: SizedBox(
-          height: 420,
-          child: DefaultTabController(
-            length: kGiftTabs.length,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black26,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setS) {
+          final screenH = MediaQuery.of(c).size.height;
+          final bottomInset = MediaQuery.of(c).padding.bottom;
+
+          Widget tabW(int i) {
+            final on = tabIndex == i;
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setS(() => tabIndex = i),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                child: Text(
+                  kGiftTabs[i][1],
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                    color: on ? Colors.white : const Color(0xAAD9C2FF),
+                  ),
+                ),
+              ),
+            );
+          }
+
+          Widget tile(Gift g) {
+            final on = selected?.id == g.id;
+            return GestureDetector(
+              onTap: () => setS(() {
+                selected = g;
+                msg = null;
+              }),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: on ? const Color(0x22FFFFFF) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: on ? const Color(0xFF7B5CFF) : Colors.transparent,
+                    width: 2,
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: _netImage(
+                          g.imageUrl ?? '',
+                          fit: BoxFit.contain,
+                          fallback: Center(
+                            child: Text(
+                              g.emoji.isEmpty ? '🎁' : g.emoji,
+                              style: const TextStyle(fontSize: 40),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _coinIcon(20),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            '${g.price}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFFD9C2FF),
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          return Container(
+            height: math.min(screenH * 0.58, 540),
+            decoration: const BoxDecoration(
+              color: Color(0xF2171027),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+            ),
             child: Column(
               children: [
+                // اوپر: وصول کنندہ + بند کرنے کا بٹن
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                  child: Text('Gift to $targetName',
-                      style: const TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.bold)),
+                  padding: const EdgeInsets.fromLTRB(20, 14, 16, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'To $targetName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Color(0xAAD9C2FF), fontSize: 13),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () => Navigator.pop(c),
+                        child: Container(
+                          width: 46,
+                          height: 46,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Color(0x33FFFFFF),
+                          ),
+                          child: const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: Colors.white,
+                            size: 32,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                TabBar(tabs: [for (final t in kGiftTabs) Tab(text: t[1])]),
+                // ٹیبز
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < kGiftTabs.length; i++) tabW(i),
+                    ],
+                  ),
+                ),
+                // گفٹس کا گرڈ
                 Expanded(
                   child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                     stream: _giftsStream,
                     builder: (context, snap) {
-                      final remote = (snap.data?.docs ?? [])
-                          .map(Gift.fromDoc)
-                          .toList();
+                      final docs = snap.data?.docs ?? [];
                       final orders = <String, num>{
-                        for (final d in snap.data?.docs ?? [])
+                        for (final d in docs)
                           d.id: (d.data()['order'] ?? 0) as num,
                       };
-                      remote.sort((a, b) => (orders[a.id] ?? 0)
-                          .compareTo(orders[b.id] ?? 0));
-                      return TabBarView(
-                        children: [
-                          for (final t in kGiftTabs)
-                            Builder(builder: (_) {
-                              final list = <Gift>[
-                                ...remote.where((g) => g.category == t[0]),
-                              ];
-                              if (list.isEmpty) {
-                                return const Center(
-                                    child: Text('No gifts yet'));
-                              }
-                              return GridView.count(
-                                crossAxisCount: 3,
-                                padding: const EdgeInsets.all(8),
-                                children: [
-                                  for (final g in list)
-                                    _giftTile(g, c, targetName),
-                                ],
-                              );
-                            }),
-                        ],
+                      final list = docs
+                          .map(Gift.fromDoc)
+                          .where((g) => g.category == kGiftTabs[tabIndex][0])
+                          .toList()
+                        ..sort((a, b) =>
+                            (orders[a.id] ?? 0).compareTo(orders[b.id] ?? 0));
+                      if (list.isEmpty) {
+                        return const Center(
+                          child: Text(
+                            'No gifts yet',
+                            style: TextStyle(color: Colors.white54),
+                          ),
+                        );
+                      }
+                      return GridView.builder(
+                        padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
+                        itemCount: list.length,
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 4,
+                          mainAxisSpacing: 10,
+                          crossAxisSpacing: 6,
+                          childAspectRatio: 0.78,
+                        ),
+                        itemBuilder: (_, i) => tile(list[i]),
                       );
                     },
                   ),
                 ),
+                if (msg != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      msg!,
+                      style: const TextStyle(
+                          color: Color(0xFFFF8A8A), fontSize: 14),
+                    ),
+                  ),
+                // نیچے: بیلنس (بائیں) + تعداد اور Send (دائیں)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(16, 4, 16, 12 + bottomInset),
+                  child: Row(
+                    children: [
+                      GestureDetector(
+                        onTap: () => _toast('Wallet coming soon'),
+                        child: Row(
+                          children: [
+                            _coinIcon(38),
+                            const SizedBox(width: 8),
+                            StreamBuilder<
+                                DocumentSnapshot<Map<String, dynamic>>>(
+                              stream: balStream,
+                              builder: (context, s) {
+                                final coins =
+                                    ((s.data?.data()?['coins'] ?? 0) as num)
+                                        .toInt();
+                                return Text(
+                                  '$coins',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 24,
+                                  ),
+                                );
+                              },
+                            ),
+                            const Icon(Icons.chevron_right,
+                                color: Colors.white, size: 26),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        height: 50,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0E1A3A),
+                          borderRadius: BorderRadius.circular(26),
+                          border: Border.all(
+                              color: const Color(0xFFE81CFF), width: 2),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            PopupMenuButton<int>(
+                              color: const Color(0xFF2A1F45),
+                              position: PopupMenuPosition.over,
+                              onSelected: (v) => setS(() => qty = v),
+                              itemBuilder: (_) => [
+                                for (final q in kGiftQty)
+                                  PopupMenuItem<int>(
+                                    value: q,
+                                    child: Text(
+                                      '$q',
+                                      style: const TextStyle(
+                                          color: Colors.white, fontSize: 18),
+                                    ),
+                                  ),
+                              ],
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 18),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '$qty',
+                                      style: const TextStyle(
+                                          color: Colors.white, fontSize: 24),
+                                    ),
+                                    const SizedBox(width: 18),
+                                    const Icon(Icons.keyboard_arrow_up_rounded,
+                                        color: Colors.white, size: 28),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: sending
+                                  ? null
+                                  : () async {
+                                      final g = selected;
+                                      if (g == null) {
+                                        setS(() => msg = 'Select a gift first');
+                                        return;
+                                      }
+                                      setS(() {
+                                        sending = true;
+                                        msg = null;
+                                      });
+                                      final err =
+                                          await _sendGift(g, targetName, qty);
+                                      if (!c.mounted) return;
+                                      setS(() {
+                                        sending = false;
+                                        msg = err;
+                                      });
+                                    },
+                              child: Container(
+                                width: 104,
+                                alignment: Alignment.center,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFE81CFF),
+                                  borderRadius: BorderRadius.horizontal(
+                                    right: Radius.circular(24),
+                                  ),
+                                ),
+                                child: Text(
+                                  'Send',
+                                  style: TextStyle(
+                                    color: Colors.white
+                                        .withOpacity(sending ? 0.6 : 1),
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -936,12 +1203,11 @@ class _RoomScreenState extends State<RoomScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (_fxImage != null)
-                Image.network(
+                _netImage(
                   _fxImage!,
                   width: 180,
                   height: 180,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => Text(_fxEmoji ?? '🎁',
+                  fallback: Text(_fxEmoji ?? '🎁',
                       style: const TextStyle(fontSize: 110)),
                 )
               else
