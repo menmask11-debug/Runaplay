@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'cp_space_screen.dart' show openCpSpace;
 import 'daily_checkin_dialog.dart';
 import 'room.dart';
 import 'theme.dart';
@@ -743,11 +744,13 @@ class _QuickCards extends StatelessWidget {
     return Expanded(
       child: GestureDetector(
         onTap: () {
-          final Widget page = label == 'CP'
-              ? CpScreen()
-              : label == 'Family'
-                  ? FamilyScreen()
-                  : RankScreen();
+          // CP: وہی صحیح "cp space" صفحہ جو My Tool والا CP کھولتا ہے
+          if (label == 'CP') {
+            openCpSpace(context);
+            return;
+          }
+          final Widget page =
+              label == 'Family' ? const FamilyScreen() : const RankScreen();
           Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => page),
@@ -1318,7 +1321,10 @@ class RankScreen extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// CP
+// CP (پرانی خالی فہرست)
+// اب Home کا CP ٹائل یہ صفحہ نہیں کھولتا، وہ openCpSpace(context) کھولتا ہے۔
+// یہ کلاس صرف اس لیے رکھی ہے کہ کسی اور فائل میں اس کا حوالہ ہو تو بلڈ نہ ٹوٹے۔
+// اگر کہیں استعمال نہیں ہو رہی تو پورا یہ حصہ ڈیلیٹ کیا جا سکتا ہے۔
 // ---------------------------------------------------------------------------
 class CpScreen extends StatelessWidget {
   const CpScreen({super.key});
