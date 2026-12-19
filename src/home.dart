@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'cp_space_screen.dart';
+import 'family_screen.dart';
 import 'profile_screen.dart';
 import 'room.dart';
 
@@ -83,6 +84,13 @@ class _HomeTabState extends State<HomeTab> {
   void _soon(String n) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text('$n is coming soon')));
+  }
+
+  void _openFamily() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const FamilyScreen()),
+    );
   }
 
   void _showRank() {
@@ -239,7 +247,7 @@ class _HomeTabState extends State<HomeTab> {
               const SizedBox(width: 10),
               _Tile('Family', Icons.groups,
                   const [Color(0xFFCE8D1D), Color(0xFF5A3F12)],
-                  () => _soon('Family')),
+                  _openFamily),
               const SizedBox(width: 10),
               _Tile('Rank', Icons.emoji_events,
                   const [Color(0xFFC98A00), Color(0xFF4A3300)], _showRank),
