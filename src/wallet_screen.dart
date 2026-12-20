@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'recharge_screen.dart';
+
 const Color _ink = Color(0xFF3A2556);
 const Color _purple = Color(0xFF6A2BC2);
 
@@ -66,6 +68,75 @@ class WalletScreen extends StatelessWidget {
               _rechargeBanner(context),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  // ---- ریچارج اسکرین کھولنا ----
+  void _openRecharge(BuildContext context, int packCoins) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RechargeScreen(packCoins: packCoins),
+      ),
+    );
+  }
+
+  // ---- بینر پر ٹیپ: پیک چننے کی شیٹ ----
+  void _choosePack(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFFFFF7FF),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 16),
+            const Text(
+              'Choose a pack',
+              style: TextStyle(
+                color: _ink,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            ListTile(
+              leading: _coinIcon(30),
+              title: const Text('400000',
+                  style: TextStyle(
+                      color: _ink, fontWeight: FontWeight.w700, fontSize: 20)),
+              trailing: const Text('\$1.00',
+                  style: TextStyle(
+                      color: _purple,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 20)),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _openRecharge(context, 400000);
+              },
+            ),
+            ListTile(
+              leading: _coinIcon(30),
+              title: const Text('2000000',
+                  style: TextStyle(
+                      color: _ink, fontWeight: FontWeight.w700, fontSize: 20)),
+              trailing: const Text('\$5.00',
+                  style: TextStyle(
+                      color: _purple,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 20)),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _openRecharge(context, 2000000);
+              },
+            ),
+            const SizedBox(height: 12),
+          ],
         ),
       ),
     );
@@ -210,9 +281,7 @@ class WalletScreen extends StatelessWidget {
   // ---- Coin package ----
   Widget _package(BuildContext context, String coins, String price) {
     return GestureDetector(
-      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Online payment coming soon')),
-      ),
+      onTap: () => _openRecharge(context, int.parse(coins)),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
         decoration: BoxDecoration(
@@ -260,9 +329,7 @@ class WalletScreen extends StatelessWidget {
   // اگر recharge_banner.png موجود ہو تو وہ دکھے گی، ورنہ نیچے والا کوڈ سے بنا بینر
   Widget _rechargeBanner(BuildContext context) {
     return GestureDetector(
-      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Online payment coming soon')),
-      ),
+      onTap: () => _choosePack(context),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(22),
         child: Image.asset(
