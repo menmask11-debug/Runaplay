@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 
 // TODO: اکاؤنٹ کا نام یہاں لکھیں (YOUR NAME کی جگہ)
 const kAccounts = {
-  'easypaisa': {'label': 'EasyPaisa', 'number': '03056182508', 'name': 'YOUR NAME'},
-  'jazzcash': {'label': 'JazzCash', 'number': '03056182508', 'name': 'YOUR NAME'},
+  'easypaisa': {'label': 'EasyPaisa', 'number': '03056182508', 'name': 'Manzoor Elahi'},
+  'jazzcash': {'label': 'JazzCash', 'number': '03056182508', 'name': 'Manzoor Elahi'},
 };
 
 // پیک (کوائنز) -> قیمت (ڈالر)
