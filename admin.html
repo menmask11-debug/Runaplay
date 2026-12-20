@@ -2,49 +2,103 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RunaPlay Recharge Requests</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RunaPlay Admin</title>
 <style>
-:root{--bg:#0d0a09;--card:#181210;--line:#2e231c;--gold:#dcb764;--txt:#f3ece2;--mut:#9a8d80;--red:#8e1230;--bad:#e0506a;box-sizing:border-box}
-*{box-sizing:inherit;margin:0;padding:0}
-body{background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,sans-serif;padding:14px;max-width:600px;margin:0 auto}
+:root{--bg:#0d0a09;--card:#181210;--line:#2e231c;--gold:#dcb764;--txt:#f3ece2;--mut:#9a8d80;--red:#8e1230;--ok:#5fe08a;--bad:#e0506a;box-sizing:border-box}
+*{box-sizing:inherit;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--txt);font:15px/1.4 "Segoe UI",Roboto,system-ui,sans-serif;padding-top:env(safe-area-inset-top,0)}
 [hidden]{display:none!important}
-h1{font-size:18px;margin:8px 0 14px;color:var(--gold)}
-input,button{font:inherit;color:inherit}
-.field{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;font-size:16px}
-.btn{padding:12px;border-radius:10px;border:0;background:#7b6234;color:#fff;font-weight:600;cursor:pointer;width:100%}
-.btn.bad{background:#7b1d2e}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px}
-.card b.c{display:block;font-size:18px;color:var(--gold);margin-bottom:4px}
-.sub{color:var(--mut);font-size:13px;word-break:break-all}
-.two{display:flex;gap:10px;margin-top:10px}
-.err{color:var(--bad);font-size:13px;min-height:18px;margin-bottom:8px}
-.top{display:flex;gap:10px;margin-bottom:12px}
-.top .btn{width:auto;flex:1}
-.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#2b2118;border:1px solid var(--gold);padding:10px 16px;border-radius:10px;max-width:90%}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+button:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.center{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+.login{width:100%;max-width:380px;display:grid;gap:10px}
+.login h1{text-align:center}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
+.top h1{flex:1;font-size:17px}
+.ic{width:38px;height:38px;border:1px solid var(--line);border-radius:50%;color:var(--gold);font-size:17px}
+main{max-width:600px;margin:0 auto;padding:14px 14px 100px}
+.field{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;outline:0;font-size:16px}
+.field option{background:#181210;color:#f3ece2}
+.field:focus{border-color:var(--gold)}
+label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
+.bar{display:flex;gap:8px;margin-bottom:12px}
+.sub,.muted{color:var(--mut);font-size:12.5px}
+.err{color:var(--bad);font-size:13px;min-height:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat b{display:block;font-size:28px;color:var(--gold)}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px;margin-bottom:8px}
+.row .t{flex:1;min-width:0}.row b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.go{color:var(--gold)}
+.av{width:46px;height:46px;border-radius:8px;background:#a33a18;display:grid;place-items:center;font-weight:700;font-size:20px;overflow:hidden;flex:none}
+.av img{width:100%;height:100%;object-fit:cover}
+.av.wide{width:84px;border-radius:6px}
+.head{display:flex;gap:14px;align-items:center;margin:4px 0 14px}
+.head .av{width:68px;height:68px;border-radius:50%;font-size:28px}
+.pill{display:inline-block;font-size:12px;padding:2px 10px;border-radius:99px;border:1px solid var(--ok);color:var(--ok);background:#12301c}
+.pill.bad{border-color:var(--bad);color:var(--bad);background:#33121a}
+.tabs{display:flex;border-bottom:1px solid var(--line);margin-bottom:6px}
+.tabs button{flex:1;padding:11px 0;color:var(--mut);border-bottom:2px solid transparent}
+.tabs button.on{color:var(--gold);border-color:var(--gold)}
+.grp{color:var(--gold);font-size:13px;margin:16px 0 4px;font-weight:600}
+.line{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:13px 2px;border-bottom:1px solid var(--line)}
+.line .t{flex:1;min-width:0}.line b{display:block;font-weight:500}.line .v{color:var(--mut);text-align:right}
+.line.bad b{color:var(--bad)}
+.dock{position:fixed;left:0;right:0;bottom:0;display:flex;max-width:600px;margin:auto;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0));background:linear-gradient(transparent,var(--bg) 30%)}
+.give{flex:1;padding:14px;border-radius:10px;background:var(--red);border:1px solid #a3254a;font-weight:600}
+.scrim{position:fixed;inset:0;background:#000b;display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{width:100%;max-width:600px;max-height:90%;overflow:auto;background:#150f0d;border:1px solid var(--line);border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0))}
+.sheet h2{text-align:center;font-size:17px}.sheet>.sub{text-align:center;margin-bottom:8px}
+.drawer{justify-content:flex-start;align-items:stretch}
+.drw{width:78%;max-width:300px;background:#150f0d;border-right:1px solid var(--line);padding:calc(16px + env(safe-area-inset-top,0)) 12px 16px;overflow:auto}
+.drw h2{font-size:18px;color:var(--gold)}.drw .sub{margin-bottom:14px}
+.drw button{display:block;width:100%;text-align:left;padding:12px;border-radius:8px;color:var(--txt);margin-bottom:4px}
+.drw .on{background:#2a1d14;color:var(--gold)}
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;max-height:230px;overflow:auto}
+.it{padding:8px 4px;border:1px solid var(--line);border-radius:8px;text-align:center;font-size:12px;color:var(--mut)}
+.it img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+.it.on{border-color:var(--gold);color:var(--txt)}
+.two{display:flex;gap:10px}.two input:last-child{max-width:90px}
+.pri{width:100%;padding:13px;border-radius:10px;background:#7b6234;color:#fff;font-weight:600;margin-top:12px}
+.pri.bad{background:#7b1d2e}
+.sec{width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);margin-top:8px}
+.prev{display:block;max-width:100%;max-height:120px;margin:10px auto 0;border-radius:8px;object-fit:contain}
+.rainbow{font-weight:700;background:linear-gradient(90deg,#ff3b3b,#ffb02e,#f4e842,#3be06b,#38a8ff,#b45cff,#ff3b3b);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:rb 3s linear infinite}
+@keyframes rb{to{background-position:200% center}}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2b2118;border:1px solid var(--gold);padding:10px 16px;border-radius:10px;z-index:40;max-width:90%}
+@media (prefers-reduced-motion:reduce){.rainbow{animation:none;color:var(--gold);background:none}}
 </style>
 </head>
 <body>
 
-<div id="login">
-  <h1>Recharge Requests</h1>
-  <input class="field" id="lu" placeholder="Username" autocapitalize="none" autocomplete="username">
-  <input class="field" id="lp" type="password" placeholder="Password" autocomplete="current-password">
-  <div class="err" id="le"></div>
-  <button class="btn" id="lb">Login</button>
+<div id="login" class="center">
+  <form id="lform" class="login">
+    <h1>RunaPlay Admin</h1>
+    <input class="field" id="lu" placeholder="Username" autocomplete="username" autocapitalize="none" required>
+    <input class="field" id="lp" type="password" placeholder="Password" autocomplete="current-password" required>
+    <div id="lerr" class="err"></div>
+    <button class="pri" type="submit">Login</button>
+  </form>
 </div>
 
 <div id="app" hidden>
-  <h1>Pending Recharges</h1>
-  <div class="top"><button class="btn" id="rf">Refresh</button><button class="btn bad" id="lo">Logout</button></div>
-  <div id="list"></div>
+  <div class="top"><button class="ic" id="mn" aria-label="Menu">☰</button><h1 id="ttl">Dashboard</h1><button class="ic" id="lo" aria-label="Logout">⎋</button></div>
+  <main id="view"></main>
+  <div class="dock" id="dock" hidden><button class="give" id="gv">🎁 Give Item</button></div>
 </div>
+<div id="drawer" class="scrim drawer" hidden><nav class="drw" id="nav"></nav></div>
+<div id="host"></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, getDocs, query, where, runTransaction, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, where, orderBy, limit, increment, serverTimestamp, getCountFromServer, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+/* ====== SETTINGS ====== */
 const firebaseConfig = {
   apiKey: "AIzaSyCiYGrvpBSjHNmYDUJxZGmm6aALyXUhVa4",
   authDomain: "runaplay-a79a2.firebaseapp.com",
@@ -55,77 +109,522 @@ const firebaseConfig = {
 };
 const DOMAIN = "@runaplay-admin.com";
 const OWNER_EMAIL = "owner" + DOMAIN;
-const PACKS = [400000, 2000000];
+const REGIONS = ["Pakistan", "India", "Bangladesh", "Philippines", "Myanmar", "Arab"];
+
+/* Catalog pages (Banners / Frames / Store / Gifts) are now built into this panel.
+   col = Firestore collection, img = field that holds the picture link, fields = [key, label, type, options] */
+const CATALOGS = {
+  banners: { title: "Banners", col: "banners", img: "imageUrl", name: "title", sort: "order", fields: [
+    ["title", "Title", "text"], ["imageUrl", "Banner picture (720 × 200)", "text"], ["link", "Link when tapped (optional)", "text"],
+    ["order", "Order (1 shows first)", "number"], ["active", "Show in app", "bool"]] },
+  frames: { title: "Frames", col: "frames", img: "imageUrl", name: "name", fields: [
+    ["name", "Name", "text"], ["imageUrl", "Image link", "text"], ["fileUrl", "Animation file link (optional)", "text"],
+    ["kind", "Kind", "select", ["picture", "svga", "video"]], ["price", "Price in coins", "number"]] },
+  store: { title: "Store", col: "store_items", img: "image", name: "name", fields: [
+    ["name", "Name", "text"], ["type", "Type", "select", ["frame", "entry", "lock"]], ["image", "Image link", "text"],
+    ["videoUrl", "Video link (entry, optional)", "text"], ["duration", "Duration in seconds (entry)", "number"],
+    ["frameKind", "Frame kind (frames only)", "select", ["picture", "svga", "video"]], ["price", "Price in coins", "number"]] },
+  gifts: { title: "Gifts", col: "gifts", img: "image", name: "name", fields: [
+    ["name", "Name", "text"], ["image", "Image link", "text"], ["animationUrl", "Animation file link (optional)", "text"],
+    ["price", "Price in coins", "number"]] }
+};
+/* ====================== */
 
 const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
-const $ = s => document.querySelector(s);
+const $ = s => document.querySelector(s), view = $("#view");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let me = null, page = "dash", U = null, tab = "Overview", users = [];
+const owner = () => me && me.role === "owner";
+const isSpecial = v => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 99999; };
+const rid = v => (v === undefined || v === null || v === "") ? "-" : isSpecial(v) ? `<span class="rainbow">${esc(v)}</span>` : esc(v);
+const rname = u => isSpecial(u.displayId) ? `<span class="rainbow">${esc(u.name || "No name")}</span>` : esc(u.name || "No name");
 const toast = m => { const t = document.createElement("div"); t.className = "toast"; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2600); };
-let uid = null, rows = [];
+const errText = e => e.code ? e.code + " " + e.message : e.message;
+const regionOptions = sel => `<option value="">None</option>` + REGIONS.map(r => `<option ${r === sel ? "selected" : ""}>${r}</option>`).join("");
+const avatar = u => `<div class="av">${u.photo ? `<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : esc((u.name || "?")[0])}</div>`;
 
-$("#lb").onclick = async () => {
-  $("#le").textContent = "";
-  const u = $("#lu").value.trim().toLowerCase();
-  try { await signInWithEmailAndPassword(auth, u.includes("@") ? u : u + DOMAIN, $("#lp").value); }
-  catch (e) { $("#le").textContent = e.code || e.message; }
-};
-$("#lo").onclick = () => signOut(auth);
-$("#rf").onclick = () => load();
-
-onAuthStateChanged(auth, async user => {
-  if (!user) { uid = null; $("#app").hidden = true; $("#login").hidden = false; return; }
-  if ((user.email || "").toLowerCase() !== OWNER_EMAIL) {
-    await signOut(auth); $("#le").textContent = "Only the owner account can open this page."; return;
-  }
-  uid = user.uid;
-  $("#login").hidden = true; $("#app").hidden = false;
-  load();
-});
-
-async function load() {
-  $("#list").innerHTML = '<p class="sub">Loading...</p>';
-  try {
-    const snap = await getDocs(query(collection(db, "recharge_requests"), where("status", "==", "pending")));
-    rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    rows.sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
-    $("#list").innerHTML = rows.length ? rows.map(r => `<div class="card">
-      <b class="c">🪙 ${esc(r.packCoins)} &middot; $${esc(r.amountUsd)}</b>
-      <div class="sub">${esc(r.method)} &middot; TXN: <b>${esc(r.txnId)}</b></div>
-      <div class="sub">Sender: ${esc(r.senderNumber)}</div>
-      <div class="sub">User: ${esc(r.userId)}</div>
-      <div class="two"><button class="btn" data-ap="${esc(r.id)}">Approve</button><button class="btn bad" data-rj="${esc(r.id)}">Reject</button></div>
-    </div>`).join("") : '<p class="sub">No pending recharge requests.</p>';
-  } catch (e) { $("#list").innerHTML = `<p class="err">${esc(e.code || e.message)}</p>`; }
+function sheet(html) {
+  const s = document.createElement("div");
+  s.className = "scrim";
+  s.innerHTML = `<div class="sheet" role="dialog">${html}</div>`;
+  s.onclick = e => { if (e.target === s) s.remove(); };
+  $("#host").append(s);
+  s.close = () => s.remove();
+  s.q = x => s.querySelector(x);
+  return s;
 }
 
-$("#list").onclick = async e => {
-  const a = e.target.closest("[data-ap]"), j = e.target.closest("[data-rj]");
-  if (!a && !j) return;
-  const id = a ? a.dataset.ap : j.dataset.rj, r = rows.find(x => x.id === id);
-  if (!r) return;
-  const q = a ? `Approve ${r.packCoins} coins? Check that the money arrived (TXN ${r.txnId}).` : "Reject this request?";
-  if (!confirm(q)) return;
-  try {
-    await runTransaction(db, async tx => {
-      const reqRef = doc(db, "recharge_requests", id);
-      const s = await tx.get(reqRef);
-      if (!s.exists()) throw new Error("Request not found.");
-      const d = s.data();
-      if (d.status !== "pending") throw new Error("Already handled.");
-      if (a) {
-        const coins = Number(d.packCoins);
-        if (!PACKS.includes(coins)) throw new Error("Invalid pack.");
-        tx.update(reqRef, { status: "approved", reviewedAt: serverTimestamp(), reviewedBy: uid });
-        tx.update(doc(db, "users", d.userId), { coins: increment(coins) });
-        tx.set(doc(collection(db, "users", d.userId, "coin_records")), { amount: coins, note: "Recharge (" + d.method + ")", createdAt: serverTimestamp() });
-      } else {
-        tx.update(reqRef, { status: "rejected", rejectReason: "", reviewedAt: serverTimestamp(), reviewedBy: uid });
-      }
-    });
-    toast(a ? "Approved. Coins given." : "Rejected.");
-    load();
-  } catch (er) { toast(er.code || er.message); load(); }
+/* ---------- login ---------- */
+$("#lform").onsubmit = async e => {
+  e.preventDefault();
+  $("#lerr").textContent = "";
+  const u = $("#lu").value.trim().toLowerCase();
+  try { await signInWithEmailAndPassword(auth, u.includes("@") ? u : u + DOMAIN, $("#lp").value); }
+  catch (er) {
+    const m = { "auth/invalid-credential": "Wrong username or password.", "auth/user-not-found": "Wrong username or password.", "auth/wrong-password": "Wrong username or password.", "auth/operation-not-allowed": "Email/Password sign-in is not enabled in Firebase.", "auth/too-many-requests": "Too many attempts. Try again later." };
+    $("#lerr").textContent = m[er.code] || errText(er);
+  }
 };
+$("#lo").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, async user => {
+  if (!user) { me = null; $("#app").hidden = true; $("#login").hidden = false; return; }
+  try {
+    if ((user.email || "").toLowerCase() === OWNER_EMAIL) me = { role: "owner", region: "", uid: user.uid };
+    else {
+      const s = await getDoc(doc(db, "admins", user.uid));
+      if (!s.exists() || s.data().role !== "manager") { await signOut(auth); $("#lerr").textContent = "This account has no panel access."; return; }
+      me = { role: "manager", region: s.data().region || "", uid: user.uid };
+    }
+  } catch (er) { await signOut(auth); $("#lerr").textContent = er.message; return; }
+  $("#login").hidden = true; $("#app").hidden = false;
+  go("dash");
+});
+
+/* ---------- menu / pages ---------- */
+const PAGES = () => [["dash", "Dashboard"], ["users", "Users"], ["rooms", "Rooms"],
+  ...(owner() ? [["banners", "Banners"], ["frames", "Frames"], ["store", "Store"], ["gifts", "Gifts"], ["recharge", "Recharge"], ["managers", "Managers"]] : [])];
+$("#mn").onclick = () => {
+  $("#nav").innerHTML = `<h2>RunaPlay</h2><div class="sub">${owner() ? "Owner" : "Manager: " + esc(me.region || "-")}</div>` +
+    PAGES().map(([k, l]) => `<button data-p="${k}" class="${k === page ? "on" : ""}">${l}</button>`).join("");
+  $("#drawer").hidden = false;
+};
+$("#drawer").onclick = e => { const b = e.target.closest("[data-p]"); if (b) go(b.dataset.p); if (b || e.target.id === "drawer") $("#drawer").hidden = true; };
+
+const VIEWS = {
+  dash: vDash, users: vUsers, rooms: vRooms, managers: vManagers, recharge: vRecharge,
+  banners: () => vCatalog("banners"), frames: () => vCatalog("frames"), store: () => vCatalog("store"), gifts: () => vCatalog("gifts")
+};
+async function go(p) {
+  page = p; U = null;
+  $("#dock").hidden = true;
+  $("#ttl").textContent = Object.fromEntries(PAGES())[p] || "";
+  view.onclick = null; view.onchange = null;
+  view.innerHTML = '<p class="sub">Loading...</p>';
+  try { await VIEWS[p](); }
+  catch (er) { view.innerHTML = `<p class="err">${esc(errText(er))}</p><p class="sub">If this mentions "permission", the Firestore rules must allow the admin panel.</p>`; }
+}
+
+/* ---------- find user by displayId (100001) or long ID ---------- */
+async function findUser(input) {
+  const raw = String(input || "").trim();
+  if (!raw) return null;
+  if (/^\d+$/.test(raw)) {
+    const r = await getDocs(query(collection(db, "users"), where("displayId", "==", Number(raw)), limit(1)));
+    return r.empty ? null : { uid: r.docs[0].id, data: r.docs[0].data() };
+  }
+  const s = await getDoc(doc(db, "users", raw));
+  return s.exists() ? { uid: s.id, data: s.data() } : null;
+}
+
+/* ---------- dashboard ---------- */
+const stat = (l, n) => `<div class="card stat"><span class="muted">${l}</span><b>${n}</b></div>`;
+const cnt = async (name, ...c) => (await getCountFromServer(query(collection(db, name), ...c))).data().count;
+async function vDash() {
+  const sc = owner() ? [] : [where("region", "==", me.region)];
+  let h = stat("Users", await cnt("users", ...sc)) + stat("Rooms", await cnt("rooms", ...sc));
+  if (owner()) h += stat("Managers", await cnt("admins")) + stat("Blocked users", await cnt("users", where("banned", "==", true))) + stat("Pending recharges", await cnt("recharge_requests", where("status", "==", "pending")));
+  view.innerHTML = `<div class="grid">${h}</div>`;
+}
+
+/* ---------- Banners / Frames / Store / Gifts ---------- */
+async function vCatalog(key) {
+  if (!owner()) throw new Error("Only the owner can open this page.");
+  const C = CATALOGS[key];
+  const rows = (await getDocs(collection(db, C.col))).docs.map(d => ({ id: d.id, ...d.data() }));
+  if (C.sort) rows.sort((a, b) => (Number(a[C.sort]) || 9999) - (Number(b[C.sort]) || 9999));
+  const sum = r => C.fields.filter(f => !["text"].includes(f[2]) || f[0] === "type").map(f => f[0]).slice(0, 0).join("");
+  view.innerHTML = `<button class="pri" id="add" style="margin:0 0 12px">+ Add ${esc(C.title.replace(/s$/, ""))}</button>` +
+    (rows.length ? rows.map(r => {
+      const im = r[C.img];
+      const info = [r.type, r.kind, r.price !== undefined && r.price !== "" ? "🪙 " + r.price : "", r.active === false ? "hidden" : ""].filter(Boolean).map(esc).join(" · ");
+      return `<div class="row"><div class="av ${key === "banners" ? "wide" : ""}">${im ? `<img src="${esc(im)}" alt="" referrerpolicy="no-referrer">` : esc(String(r[C.name] || "?")[0])}</div><div class="t"><b>${esc(r[C.name] || "No name")}</b><small class="sub">${info || "&nbsp;"}</small></div><button class="go" data-ed="${esc(r.id)}">Edit</button></div>`;
+    }).join("") : `<p class="sub">Nothing here yet. Tap "Add" to create the first one.</p>`);
+  $("#add").onclick = () => catalogEditor(key, null);
+  view.onclick = e => { const b = e.target.closest("[data-ed]"); if (b) catalogEditor(key, rows.find(r => r.id === b.dataset.ed)); };
+}
+
+function catalogEditor(key, item) {
+  const C = CATALOGS[key], isNew = !item, d = item || {};
+  const inputs = C.fields.map(([k, label, type, opts]) => {
+    const v = d[k];
+    let el;
+    if (type === "select") el = `<select class="field" data-k="${k}">${opts.map(o => `<option ${String(v ?? opts[0]) === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+    else if (type === "bool") el = `<select class="field" data-k="${k}"><option value="1" ${v === false ? "" : "selected"}>Yes</option><option value="0" ${v === false ? "selected" : ""}>No</option></select>`;
+    else if (type === "number") el = `<input class="field" data-k="${k}" type="number" inputmode="numeric" value="${esc(v ?? "")}">`;
+    else el = `<input class="field" data-k="${k}" autocapitalize="none" value="${esc(v ?? "")}">`;
+    if (k === C.img) el += `<input type="file" accept="image/*" id="fl" hidden><div class="two" style="margin-top:8px"><button type="button" class="sec" id="up" style="margin:0">📷 Upload picture</button><button type="button" class="sec" id="clr" style="margin:0">🗑 Remove picture</button></div>`;
+    return `<label>${esc(label)}</label>${el}`;
+  }).join("");
+  const s = sheet(`<h2>${isNew ? "Add" : "Edit"} ${esc(C.title.replace(/s$/, ""))}</h2>${inputs}<img class="prev" id="pv" alt="" hidden referrerpolicy="no-referrer"><div class="err" id="em"></div>
+    <button class="pri" id="sv">Save</button>${isNew ? "" : '<button class="pri bad" id="dl">Delete</button>'}<button class="sec" id="cx">Cancel</button>`);
+  const imgInput = s.q(`[data-k="${C.img}"]`), pv = s.q("#pv");
+  const showPv = () => { const u = imgInput.value.trim(); pv.hidden = !u; if (u) pv.src = u; imgInput.style.display = u.startsWith("data:") ? "none" : ""; };
+  imgInput.oninput = showPv; showPv();
+  const em = s.q("#em");
+  s.q("#up").onclick = () => s.q("#fl").click();
+  s.q("#clr").onclick = () => { imgInput.value = ""; s.q("#fl").value = ""; showPv(); em.textContent = ""; };
+  s.q("#fl").onchange = async () => {
+    const f = s.q("#fl").files[0];
+    if (!f) return;
+    em.style.color = "var(--mut)"; em.textContent = "Uploading picture...";
+    s.q("#sv").disabled = true; s.q("#up").disabled = true;
+    try {
+      const bmp = await createImageBitmap(f), cv = document.createElement("canvas"), cx = cv.getContext("2d");
+      let url;
+      if (key === "banners") {
+        const W = 720, H = 200;
+        cv.width = W; cv.height = H;
+        const sc = Math.max(W / bmp.width, H / bmp.height), w = bmp.width * sc, h = bmp.height * sc;
+        cx.drawImage(bmp, (W - w) / 2, (H - h) / 2, w, h);
+        url = cv.toDataURL("image/jpeg", 0.85);
+      } else {
+        const sc = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
+        cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
+        cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+        url = cv.toDataURL("image/png");
+      }
+      if (url.length > 800000) throw new Error("Picture is too big. Use a smaller or simpler picture.");
+      imgInput.value = url;
+      showPv(); em.textContent = ""; em.style.color = ""; em.style.color = "";
+    } catch (er) { em.style.color = ""; em.textContent = errText(er); }
+    s.q("#sv").disabled = false; s.q("#up").disabled = false; s.q("#fl").value = "";
+  };
+  s.q("#cx").onclick = () => s.close();
+  s.q("#sv").onclick = async () => {
+    const data = {};
+    for (const [k, , type] of C.fields) {
+      const raw = s.q(`[data-k="${k}"]`).value.trim();
+      if (type === "number") data[k] = raw === "" ? 0 : Number(raw);
+      else if (type === "bool") data[k] = raw === "1";
+      else data[k] = raw;
+    }
+    if (C.fields.some(([k, , t]) => t === "number" && !Number.isFinite(data[k]))) return s.q("#em").textContent = "Numbers must be valid.";
+    if (!data[C.name]) return s.q("#em").textContent = "Name / title is required.";
+    if (!data[C.img]) return s.q("#em").textContent = "Image link is required.";
+    s.q("#sv").disabled = true;
+    try {
+      if (isNew) await addDoc(collection(db, C.col), { ...data, createdAt: serverTimestamp() });
+      else await setDoc(doc(db, C.col, item.id), data, { merge: true });
+      s.close(); toast("Saved"); go(key);
+    } catch (er) { s.q("#em").textContent = errText(er); s.q("#sv").disabled = false; }
+  };
+  if (!isNew) s.q("#dl").onclick = async () => {
+    if (!confirm("Delete this item? This cannot be undone.")) return;
+    try { await deleteDoc(doc(db, C.col, item.id)); s.close(); toast("Deleted"); go(key); }
+    catch (er) { s.q("#em").textContent = errText(er); }
+  };
+}
+
+/* ---------- users list ---------- */
+async function vUsers() {
+  const col = collection(db, "users");
+  const q = owner() ? query(col, orderBy("diamonds", "desc"), limit(300)) : query(col, where("region", "==", me.region), limit(300));
+  users = (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
+  view.innerHTML = `<div class="bar"><input class="field" id="q" placeholder="Search name or ID" inputmode="search"><button class="ic" id="fd" aria-label="Find exact ID" style="flex:none">⌕</button></div><div id="ul"></div>`;
+  const draw = () => {
+    const t = $("#q").value.trim().toLowerCase();
+    const l = users.filter(u => String(u.name || "").toLowerCase().includes(t) || u.id.toLowerCase().includes(t) || String(u.displayId ?? "").includes(t));
+    $("#ul").innerHTML = l.length ? l.map(u => `<button class="row" data-id="${esc(u.id)}">${avatar(u)}<span class="t"><b>${rname(u)}${u.banned ? " (blocked)" : ""}</b><small class="sub">${rid(u.displayId)} / ${esc(u.region || "-")}</small></span><span class="go">›</span></button>`).join("") : '<p class="sub">No users match. Use ⌕ to find an exact ID.</p>';
+  };
+  $("#q").oninput = draw; draw();
+  $("#fd").onclick = async () => {
+    try {
+      const u = await findUser($("#q").value);
+      if (!u) return toast("User not found.");
+      if (!owner() && u.data.region !== me.region) return toast("This user is not in your region.");
+      openUser(u.uid);
+    } catch (er) { toast(errText(er)); }
+  };
+  view.onclick = e => { const b = e.target.closest("[data-id]"); if (b) openUser(b.dataset.id); };
+}
+
+/* ---------- user detail ---------- */
+async function loadUser(id) {
+  const s = await getDoc(doc(db, "users", id));
+  if (!s.exists()) throw new Error("User not found.");
+  U = { id, ...s.data() };
+}
+async function openUser(id) {
+  tab = "Overview";
+  try { await loadUser(id); await renderDetail(); } catch (er) { toast(errText(er)); }
+}
+async function refresh() { await loadUser(U.id); await renderDetail(); }
+
+async function renderDetail() {
+  const d = U, ts = t => t?.toDate ? t.toDate() : null;
+  const vipTxt = k => { const t = ts(d[k + "Until"]); return t && t > new Date() ? `${k.toUpperCase()}${d[k + "Level"] || 1} until ${t.toLocaleDateString()}` : "None"; };
+  const L = (ic, t, v) => `<div class="line"><span>${ic}</span><span class="t"><b>${t}</b></span><span class="v">${v}</span></div>`;
+  const C = (ic, t, s, key, cls = "") => `<button class="line ${cls}" data-a="${key}"><span>${ic}</span><span class="t"><b>${t}</b><small class="sub">${s}</small></span><span class="v">›</span></button>`;
+  let body = "";
+  if (tab === "Overview") body = L("🛡", "Account status", d.banned ? '<span class="pill bad">Blocked</span>' : '<span class="pill">Normal</span>') + L("🌍", "Region", esc(d.region || "-")) + L("🪙", "Coins", d.coins ?? 0) + L("💎", "Diamonds", d.diamonds ?? 0) + L("👑", "VIP", vipTxt("vip")) + L("💠", "SVIP", vipTxt("svip")) + L("🆔", "Long ID", `<small>${esc(d.id)}</small>`);
+  if (tab === "Controls") body = `<div class="grp">Access controls</div>${C("⛔", d.banned ? "Unblock user" : "Block user", "Disable login access", "ban", "bad")}` +
+    (owner() ? `<div class="grp">User actions</div>${C("🌍", "Change region", esc(d.region || "None"), "region")}${C("✚", "Set short ID", "Give an ID from 1 to 99999", "setid")}${C("🪙", "Coins & diamonds", "Add or remove", "coins")}` : "");
+  if (tab === "Props") {
+    let bag = [];
+    try { bag = (await getDocs(collection(db, "users", d.id, "bag"))).docs.map(x => ({ id: x.id, ...x.data() })); } catch {}
+    body = bag.length ? bag.map(b => { const e = ts(b.expiresAt); return `<div class="line"><span class="t"><b>${esc(b.name)}</b><small class="sub">${esc(b.type)}${b.frameKind ? " · " + esc(b.frameKind) : ""}</small></span><span class="v">${e ? "until " + e.toLocaleDateString() : "forever"}</span>${owner() ? `<button class="go" data-rm="${esc(b.id)}" aria-label="Remove">✕</button>` : ""}</div>`; }).join("") : '<p class="sub" style="padding:16px 2px">No items in the Bag yet.</p>';
+  }
+  if (tab === "Identity") body = `<div class="grp">Identity</div>${L("🌍", "Region", esc(d.region || "-"))}${L("🪙", "Coin seller", d.isCoinSeller ? "Yes" : "No")}${L("💰", "Seller coins", d.sellerCoins ?? 0)}` + (owner() ? `<div class="grp">Management</div>${C("🪙", d.isCoinSeller ? "Remove coin seller" : "Make coin seller", "Seller portal access", "seller")}` : "");
+
+  $("#ttl").textContent = "User Detail";
+  $("#dock").hidden = !owner();
+  view.innerHTML = `<div class="head">${avatar(d)}<div><b style="font-size:18px">${rname(d)}</b><div class="sub">ID: ${rid(d.displayId)} · ${esc(d.region || "-")}</div></div></div>
+    <div class="tabs">${["Overview", "Controls", "Props", "Identity"].map(t => `<button data-t="${t}" class="${t === tab ? "on" : ""}">${t}</button>`).join("")}</div>${body}`;
+  view.onclick = async e => {
+    const t = e.target.closest("[data-t]"), a = e.target.closest("[data-a]"), r = e.target.closest("[data-rm]");
+    if (t) { tab = t.dataset.t; renderDetail(); }
+    else if (a) { try { await act(a.dataset.a); } catch (er) { toast(errText(er)); } }
+    else if (r && confirm("Remove this item from the Bag?")) { await deleteDoc(doc(db, "users", U.id, "bag", r.dataset.rm)); renderDetail(); }
+  };
+}
+$("#gv").onclick = () => giveMenu();
+
+async function act(a) {
+  const ref = doc(db, "users", U.id);
+  if (a === "ban") { await setDoc(ref, { banned: !U.banned }, { merge: true }); await refresh(); toast("Saved"); }
+  else if (a === "seller") { await setDoc(ref, { isCoinSeller: !U.isCoinSeller }, { merge: true }); await refresh(); toast("Saved"); }
+  else if (a === "region") {
+    const s = sheet(`<h2>Change region</h2><select class="field" id="rg" style="margin-top:12px">${regionOptions(U.region)}</select><button class="pri" id="ok">Save</button>`);
+    s.q("#ok").onclick = async () => { await setDoc(ref, { region: s.q("#rg").value }, { merge: true }); s.close(); await refresh(); toast("Saved"); };
+  }
+  else if (a === "setid") setIdSheet();
+  else if (a === "coins") coinSheet();
+}
+
+/* ---------- set short ID ---------- */
+function setIdSheet() {
+  const s = sheet(`<h2>Set short ID</h2><p class="sub">${esc(U.name || U.id)} · now ${esc(U.displayId ?? "-")}</p><input class="field" id="ni" type="number" inputmode="numeric" placeholder="New ID (1 - 99999)"><div class="err" id="nm"></div><button class="pri" id="ok">Set ID</button>`);
+  s.q("#ok").onclick = async () => {
+    const newId = Number(s.q("#ni").value), msg = t => s.q("#nm").textContent = t;
+    if (!Number.isInteger(newId) || newId < 1 || newId > 99999) return msg("ID must be a whole number from 1 to 99999.");
+    s.q("#ok").disabled = true;
+    try {
+      const taken = await findUser(String(newId));
+      if (taken && taken.uid !== U.id) { msg("This ID is already taken."); s.q("#ok").disabled = false; return; }
+      if (!confirm(`Set ID ${newId} for ${U.name || U.id}?`)) { s.q("#ok").disabled = false; return; }
+      await runTransaction(db, async tx => {
+        const idRef = doc(db, "displayIds", String(newId)), userRef = doc(db, "users", U.id);
+        const idSnap = await tx.get(idRef), userSnap = await tx.get(userRef);
+        if (idSnap.exists() && idSnap.data().uid !== U.id) throw new Error("This ID is already taken.");
+        const old = userSnap.data().displayId;
+        if (old !== undefined && old !== null && String(old) !== String(newId)) tx.delete(doc(db, "displayIds", String(old)));
+        tx.set(idRef, { uid: U.id, at: serverTimestamp() });
+        tx.update(userRef, { displayId: newId });
+      });
+      s.close(); await refresh(); toast("ID changed");
+    } catch (er) { msg(errText(er)); s.q("#ok").disabled = false; }
+  };
+}
+
+/* ---------- coins & diamonds ---------- */
+function coinSheet() {
+  const s = sheet(`<h2>Coins &amp; diamonds</h2><p class="sub">${esc(U.name || U.id)} · 🪙 ${U.coins ?? 0} · 💎 ${U.diamonds ?? 0} · Seller 🪙 ${U.sellerCoins ?? 0}</p>
+    <label>Action</label><select class="field" id="ca"><option value="add">Add</option><option value="remove">Remove</option></select>
+    <label>Where</label><select class="field" id="ct"><option value="wallet">User wallet</option><option value="seller">Coin seller portal</option></select>
+    <label>What</label><select class="field" id="cc"><option value="coins">Coins</option><option value="diamonds">Diamonds</option></select>
+    <label>Amount (whole number)</label><input class="field" id="cm" type="number" inputmode="numeric">
+    <label>Note (optional)</label><input class="field" id="cn" maxlength="60">
+    <div class="err" id="cx"></div><button class="pri" id="cg">Apply</button>`);
+  s.q("#ct").onchange = () => { const sl = s.q("#ct").value === "seller"; if (sl) s.q("#cc").value = "coins"; s.q("#cc").disabled = sl; };
+  s.q("#cg").onclick = async () => {
+    const msg = t => s.q("#cx").textContent = t;
+    const act = s.q("#ca").value, target = s.q("#ct").value, cur = target === "seller" ? "coins" : s.q("#cc").value;
+    const raw = Number(s.q("#cm").value), note = s.q("#cn").value.trim();
+    if (!Number.isInteger(raw) || raw <= 0 || raw > 1e12) return msg("Enter a whole number bigger than 0.");
+    const amount = act === "remove" ? -raw : raw, field = target === "seller" ? "sellerCoins" : cur, recCol = target === "seller" ? "seller_records" : "coin_records";
+    const n = note || (amount > 0 ? "Added by admin" : "Removed by admin");
+    if (!confirm(`${act === "remove" ? "Remove" : "Add"} ${raw} ${cur} ${act === "remove" ? "from" : "to"} ${U.name || U.id}?`)) return;
+    s.q("#cg").disabled = true;
+    try {
+      const ref = doc(db, "users", U.id);
+      await runTransaction(db, async tx => {
+        const bal = Number(((await tx.get(ref)).data() || {})[field]) || 0;
+        if (amount < 0 && bal < raw) throw new Error(`Not enough ${cur}: the user has only ${bal}.`);
+        const up = { [field]: increment(amount) };
+        if (target === "seller" && amount > 0) up.isCoinSeller = true;
+        tx.set(ref, up, { merge: true });
+        if (cur !== "diamonds") tx.set(doc(collection(db, "users", U.id, recCol)), { amount, note: n, createdAt: serverTimestamp() });
+      });
+      if (cur === "diamonds") { try { await addDoc(collection(db, "users", U.id, "diamond_records"), { amount, note: n, by: me.uid, createdAt: serverTimestamp() }); } catch (_) {} }
+      s.close(); await refresh(); toast("Done");
+    } catch (er) { msg(errText(er)); s.q("#cg").disabled = false; }
+  };
+}
+
+/* ---------- Give Item ---------- */
+function giveMenu() {
+  const rows = [["frame", "🖼", "Send Frame", "From the Frames list"], ["store", "🎁", "Send Store Item", "Frame, Entry or Room Lock"], ["vip", "👑", "Give VIP / SVIP", "Level and days"], ["coins", "🪙", "Coins & diamonds", "Add or remove"]];
+  const s = sheet(`<h2>Give item</h2><p class="sub">To ${esc(U.name || U.id)}</p>` + rows.map(r => `<button class="line" data-g="${r[0]}"><span>${r[1]}</span><span class="t"><b>${r[2]}</b><small class="sub">${r[3]}</small></span><span class="v">›</span></button>`).join(""));
+  s.onclick = e => {
+    if (e.target === s) return s.close();
+    const b = e.target.closest("[data-g]"); if (!b) return;
+    s.close();
+    const g = b.dataset.g;
+    if (g === "frame") picker("Send Frame", "frames", x => x.imageUrl, (x, days) => grantBag(x.id, { name: x.name, type: "frame", image: x.imageUrl || "", fileUrl: x.fileUrl || "", frameKind: x.kind || "picture" }, days));
+    else if (g === "store") picker("Send Store Item", "store_items", x => x.image, (x, days) => grantBag(x.id, { name: x.name, type: x.type, image: x.image, frameKind: x.type === "frame" ? (x.frameKind || "picture") : "", videoUrl: x.videoUrl || "", duration: x.duration || 0 }, days));
+    else if (g === "vip") vipSheet();
+    else coinSheet();
+  };
+}
+
+async function grantBag(itemId, payload, days) {
+  const ref = doc(db, "users", U.id, "bag", itemId), old = await getDoc(ref);
+  let expiresAt = null;
+  if (days > 0) {
+    let base = Date.now();
+    if (old.exists()) {
+      const e = old.data().expiresAt;
+      if (e === null || e === undefined) throw new Error("User already has this item forever.");
+      if (e.toDate && e.toDate().getTime() > base) base = e.toDate().getTime();
+    }
+    expiresAt = new Date(base + days * 864e5);
+  }
+  await setDoc(ref, { ...payload, source: "admin", expiresAt, acquiredAt: serverTimestamp() });
+}
+
+async function picker(title, col, imgOf, give) {
+  const s = sheet(`<h2>${esc(title)}</h2><p class="sub">To ${esc(U.name || U.id)}</p>
+    <input class="field" id="ps" placeholder="Search"><div class="picks" id="pg"><p class="sub">Loading items...</p></div>
+    <div class="two"><input class="field" id="pk" placeholder="Select an item above" readonly><input class="field" id="pd" type="number" min="0" value="7" aria-label="Days"></div>
+    <p class="sub" style="text-align:left">Days (0 = forever)</p><div class="err" id="pm"></div>
+    <button class="pri" id="pgo">Give</button><button class="sec" id="pc">Cancel</button>`);
+  let items = [], pick = null;
+  try { items = (await getDocs(collection(db, col))).docs.map(d => ({ id: d.id, ...d.data() })); } catch (er) { s.q("#pm").textContent = errText(er); }
+  const draw = () => {
+    const k = s.q("#ps").value.trim().toLowerCase(), l = items.filter(i => !k || String(i.name).toLowerCase().includes(k));
+    s.q("#pg").innerHTML = l.length ? l.map(i => `<button class="it ${pick?.id === i.id ? "on" : ""}" data-i="${esc(i.id)}">${imgOf(i) ? `<img src="${esc(imgOf(i))}" alt="" referrerpolicy="no-referrer">` : ""}${esc(i.name)}</button>`).join("") : '<p class="sub">No items found.</p>';
+  };
+  s.q("#pg").onclick = e => { const b = e.target.closest("[data-i]"); if (b) { pick = items.find(i => i.id === b.dataset.i); s.q("#pk").value = pick.name; draw(); } };
+  s.q("#ps").oninput = draw; draw();
+  s.q("#pc").onclick = () => s.close();
+  s.q("#pgo").onclick = async () => {
+    const days = parseInt(s.q("#pd").value, 10);
+    if (!pick) return s.q("#pm").textContent = "Pick an item first.";
+    if (!Number.isInteger(days) || days < 0 || days > 3650) return s.q("#pm").textContent = "Days must be from 0 to 3650.";
+    if (!confirm(`Give "${pick.name}" (${days > 0 ? days + " days" : "forever"}) to ${U.name || U.id}?`)) return;
+    s.q("#pgo").disabled = true;
+    try { await give(pick, days); s.close(); toast("Item given"); if (tab === "Props") renderDetail(); }
+    catch (er) { s.q("#pm").textContent = errText(er); s.q("#pgo").disabled = false; }
+  };
+}
+
+function vipSheet() {
+  const s = sheet(`<h2>Give VIP / SVIP</h2><p class="sub">Free gift. No coins are taken.</p>
+    <label>Type</label><select class="field" id="vt"><option value="vip">VIP</option><option value="svip">SVIP</option></select>
+    <label>Level (1 - 10)</label><select class="field" id="vl">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join("")}</select>
+    <label>Days</label><input class="field" id="vd" type="number" inputmode="numeric" value="30">
+    <div class="err" id="vm"></div><button class="pri" id="vg">Give</button><button class="pri bad" id="vr">Remove selected type</button>`);
+  const log = async note => { try { await addDoc(collection(db, "users", U.id, "vip_records"), { note, by: me.uid, createdAt: serverTimestamp() }); } catch (_) {} };
+  s.q("#vg").onclick = async () => {
+    const t = s.q("#vt").value, lvl = Number(s.q("#vl").value), days = parseInt(s.q("#vd").value, 10), msg = x => s.q("#vm").textContent = x;
+    if (!Number.isInteger(days) || days < 1 || days > 3650) return msg("Days must be from 1 to 3650.");
+    const label = t.toUpperCase() + lvl;
+    if (!confirm(`Give ${label} for ${days} days to ${U.name || U.id}?`)) return;
+    try {
+      const oldMs = U[t + "Until"]?.toDate ? U[t + "Until"].toDate().getTime() : 0;
+      const base = (oldMs > Date.now() && Number(U[t + "Level"]) === lvl) ? oldMs : Date.now();
+      await setDoc(doc(db, "users", U.id), { [t + "Level"]: lvl, [t + "Until"]: new Date(base + days * 864e5) }, { merge: true });
+      await log(`${label} ${days} days (given by owner)`);
+      s.close(); await refresh(); toast("Done");
+    } catch (er) { msg(errText(er)); }
+  };
+  s.q("#vr").onclick = async () => {
+    const t = s.q("#vt").value;
+    if (!confirm(`Remove ${t.toUpperCase()} from ${U.name || U.id}?`)) return;
+    try {
+      await setDoc(doc(db, "users", U.id), { [t + "Level"]: 0, [t + "Until"]: new Date(Date.now() - 1000) }, { merge: true });
+      await log(`${t.toUpperCase()} removed by owner`);
+      s.close(); await refresh(); toast("Removed");
+    } catch (er) { s.q("#vm").textContent = errText(er); }
+  };
+}
+
+/* ---------- rooms ---------- */
+async function vRooms() {
+  const col = collection(db, "rooms");
+  const q = owner() ? query(col, orderBy("createdAt", "desc"), limit(200)) : query(col, where("region", "==", me.region), limit(200));
+  const rows = (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
+  view.innerHTML = rows.length ? rows.map(r => `<div class="row"><div class="t"><b>${esc(r.title)}</b><small class="sub">Host: ${esc(r.hostName)} · ${esc(r.region || "-")}</small></div><button class="go" data-del="${esc(r.id)}">Delete</button></div>`).join("") : '<p class="sub">No rooms</p>';
+  view.onclick = async e => {
+    const b = e.target.closest("[data-del]");
+    if (!b || !confirm("Delete this room?")) return;
+    await deleteDoc(doc(db, "rooms", b.dataset.del)); go("rooms");
+  };
+}
+
+/* ---------- recharge requests ---------- */
+let rStatus = "pending";
+async function vRecharge() {
+  if (!owner()) throw new Error("Only the owner can open this page.");
+  const snap = await getDocs(query(collection(db, "recharge_requests"), where("status", "==", rStatus), limit(100)));
+  const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const t = x => x.createdAt?.seconds || 0;
+  rows.sort((a, b) => rStatus === "pending" ? t(a) - t(b) : t(b) - t(a));
+  const tabs = `<div class="tabs">${["pending", "approved", "rejected"].map(s => `<button data-st="${s}" class="${s === rStatus ? "on" : ""}">${s[0].toUpperCase() + s.slice(1)}</button>`).join("")}</div><div style="height:10px"></div>`;
+  const when = r => r.createdAt?.toDate ? r.createdAt.toDate().toLocaleString() : "";
+  const btns = r => rStatus === "pending"
+    ? `<div class="two" style="margin-top:10px"><button class="pri" style="margin:0" data-ap="${esc(r.id)}">Approve</button><button class="pri bad" style="margin:0" data-rj="${esc(r.id)}">Reject</button></div>`
+    : rStatus === "rejected"
+      ? `<div style="margin-top:10px"><button class="pri" style="margin:0" data-ap="${esc(r.id)}">Money arrived? Approve now</button></div>`
+      : "";
+  view.innerHTML = tabs + (rows.length ? rows.map(r => `<div class="card" style="margin-bottom:10px"><b style="color:var(--gold);font-size:17px">🪙 ${esc(r.packCoins)} · $${esc(r.amountUsd)}</b><div class="sub">${esc(r.method)} · TXN: <b>${esc(r.txnId)}</b></div><div class="sub">Sender: ${esc(r.senderNumber)}</div><div class="sub" style="word-break:break-all">User: ${esc(r.userId)}</div><div class="sub">${esc(when(r))}</div>${btns(r)}</div>`).join("") : `<p class="sub">No ${esc(rStatus)} requests.</p>`);
+  view.onclick = async e => {
+    const st = e.target.closest("[data-st]");
+    if (st) { rStatus = st.dataset.st; return go("recharge"); }
+    const a = e.target.closest("[data-ap]"), j = e.target.closest("[data-rj]");
+    if (!a && !j) return;
+    const id = a ? a.dataset.ap : j.dataset.rj, r = rows.find(x => x.id === id);
+    if (!r) return;
+    if (!confirm(a ? `Approve ${r.packCoins} coins? First check in your EasyPaisa / JazzCash app that the money arrived (TXN ${r.txnId}).` : "Reject this request?")) return;
+    try {
+      await runTransaction(db, async tx => {
+        const reqRef = doc(db, "recharge_requests", id);
+        const s = await tx.get(reqRef);
+        if (!s.exists()) throw new Error("Request not found.");
+        const d = s.data();
+        if (a ? !["pending", "rejected"].includes(d.status) : d.status !== "pending") throw new Error("Already handled.");
+        if (a) {
+          const coins = Number(d.packCoins);
+          if (![400000, 2000000].includes(coins)) throw new Error("Invalid pack.");
+          tx.update(reqRef, { status: "approved", reviewedAt: serverTimestamp(), reviewedBy: me.uid });
+          tx.update(doc(db, "users", d.userId), { coins: increment(coins) });
+          tx.set(doc(collection(db, "users", d.userId, "coin_records")), { amount: coins, note: "Recharge (" + d.method + ")", createdAt: serverTimestamp() });
+        } else {
+          tx.update(reqRef, { status: "rejected", rejectReason: "", reviewedAt: serverTimestamp(), reviewedBy: me.uid });
+        }
+      });
+      toast(a ? "Approved. Coins given." : "Rejected.");
+      go("recharge");
+    } catch (er) { toast(errText(er)); go("recharge"); }
+  };
+}
+
+/* ---------- managers ---------- */
+async function vManagers() {
+  const rows = (await getDocs(collection(db, "admins"))).docs.map(d => ({ id: d.id, ...d.data() }));
+  view.innerHTML = `<button class="pri" id="add" style="margin:0 0 12px">+ New country manager</button>` +
+    (rows.length ? rows.map(m => `<div class="row"><div class="t"><b>${esc(m.username || m.email)}</b><small class="sub">Country manager</small></div><select class="field" data-reg="${esc(m.id)}" style="width:auto">${regionOptions(m.region)}</select><button class="go" data-del="${esc(m.id)}">Remove</button></div>`).join("") : '<p class="sub">No managers yet</p>') +
+    `<p class="sub" style="margin-top:10px">Remove = the manager can no longer open this panel. The login itself can be deleted in Firebase Console &gt; Authentication.</p>`;
+  $("#add").onclick = () => {
+    const s = sheet(`<h2>New country manager</h2><label>Username</label><input class="field" id="mu" autocapitalize="none"><label>Password (min 6 characters)</label><input class="field" id="mp"><label>Country / Region</label><select class="field" id="mr">${regionOptions("")}</select><div class="err" id="mm"></div><button class="pri" id="ok">Create</button>`);
+    s.q("#ok").onclick = async () => {
+      const u = s.q("#mu").value.trim().toLowerCase(), p = s.q("#mp").value, r = s.q("#mr").value;
+      if (!u || p.length < 6 || !r) return s.q("#mm").textContent = "Fill username, password (6+) and country.";
+      s.q("#ok").disabled = true;
+      try {
+        const email = u.includes("@") ? u : u + DOMAIN;
+        const sAuth = getAuth(initializeApp(firebaseConfig, "sec" + Date.now()));
+        const cred = await createUserWithEmailAndPassword(sAuth, email, p);
+        await setDoc(doc(db, "admins", cred.user.uid), { role: "manager", region: r, email, username: u, createdAt: serverTimestamp() });
+        await signOut(sAuth);
+        s.close(); go("managers");
+      } catch (er) { s.q("#mm").textContent = errText(er); s.q("#ok").disabled = false; }
+    };
+  };
+  view.onchange = async e => { const s = e.target.closest("[data-reg]"); if (s) await setDoc(doc(db, "admins", s.dataset.reg), { region: s.value }, { merge: true }); };
+  view.onclick = async e => { const d = e.target.closest("[data-del]"); if (d && confirm("Remove this manager's access?")) { await deleteDoc(doc(db, "admins", d.dataset.del)); go("managers"); } };
+}
 </script>
 </body>
 </html>
