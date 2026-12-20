@@ -1,12 +1,9 @@
-import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 
-// TODO: اپنے اصل اکاؤنٹ کی تفصیل یہاں لکھیں
+// TODO: اکاؤنٹ کا نام یہاں لکھیں (YOUR NAME کی جگہ)
 const kAccounts = {
   'easypaisa': {'label': 'EasyPaisa', 'number': '03056182508', 'name': 'YOUR NAME'},
   'jazzcash': {'label': 'JazzCash', 'number': '03056182508', 'name': 'YOUR NAME'},
@@ -29,26 +26,18 @@ class RechargeScreen extends StatefulWidget {
 class _RechargeScreenState extends State<RechargeScreen> {
   String _method = 'easypaisa';
   final _txnCtrl = TextEditingController();
-  File? _shot;
+  final _senderCtrl = TextEditingController();
   bool _busy = false;
 
   @override
   void dispose() {
     _txnCtrl.dispose();
+    _senderCtrl.dispose();
     super.dispose();
   }
 
   void _msg(String t) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
-
-  Future<void> _pick() async {
-    final x = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 70,
-      maxWidth: 1280,
-    );
-    if (x != null) setState(() => _shot = File(x.path));
-  }
 
   Future<void> _submit() async {
     final user = FirebaseAuth.instance.currentUser;
@@ -56,19 +45,17 @@ class _RechargeScreenState extends State<RechargeScreen> {
         .trim()
         .toUpperCase()
         .replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    final sender = _senderCtrl.text.trim();
     if (user == null) return _msg('پہلے لاگ اِن کریں');
     if (txn.length < 6) return _msg('درست ٹرانزیکشن آئی ڈی لکھیں');
-    if (_shot == null) return _msg('اسکرین شاٹ شامل کریں');
+    if (!RegExp(r'^03\d{9}$').hasMatch(sender)) {
+      return _msg('اپنا وہ نمبر لکھیں جس سے رقم بھیجی (03XXXXXXXXX)');
+    }
 
     setState(() => _busy = true);
     try {
       // ڈاکومنٹ کی آئی ڈی = method_txn، اس سے ایک ٹرانزیکشن دوبارہ استعمال نہیں ہو سکتی
       final id = '${_method}_$txn';
-      final ref = FirebaseStorage.instance
-          .ref('recharge_screenshots/${user.uid}/$id.jpg');
-      await ref.putFile(_shot!);
-      final url = await ref.getDownloadURL();
-
       await FirebaseFirestore.instance
           .collection('recharge_requests')
           .doc(id)
@@ -78,7 +65,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
         'amountUsd': kPackPriceUsd[widget.packCoins],
         'method': _method,
         'txnId': txn,
-        'screenshotUrl': url,
+        'senderNumber': sender,
         'status': 'pending',
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -139,7 +126,8 @@ class _RechargeScreenState extends State<RechargeScreen> {
           ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text('اوپر والے نمبر پر رقم بھیجیں، پھر نیچے ٹرانزیکشن آئی ڈی اور اسکرین شاٹ جمع کرائیں۔'),
+            child: Text(
+                'اوپر والے نمبر پر رقم بھیجیں، پھر نیچے ٹرانزیکشن آئی ڈی اور اپنا نمبر لکھ کر جمع کرائیں۔'),
           ),
           TextField(
             controller: _txnCtrl,
@@ -149,16 +137,15 @@ class _RechargeScreenState extends State<RechargeScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _pick,
-            icon: const Icon(Icons.image),
-            label: Text(_shot == null ? 'اسکرین شاٹ چنیں' : 'اسکرین شاٹ منتخب ہو گیا'),
-          ),
-          if (_shot != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Image.file(_shot!, height: 160),
+          TextField(
+            controller: _senderCtrl,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(
+              labelText: 'Your number (جس سے رقم بھیجی)',
+              hintText: '03XXXXXXXXX',
+              border: OutlineInputBorder(),
             ),
+          ),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _busy ? null : _submit,
