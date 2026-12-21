@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'coins_seller_screen.dart';
 import 'cp_space_screen.dart' show openCpSpace;
 import 'daily_checkin_dialog.dart';
 import 'family_screen.dart' as new_family;
@@ -545,6 +546,12 @@ class _BannerSliderState extends State<_BannerSlider> {
   }
 
   Future<void> _open(String link) async {
+    // ایڈمن پینل میں بینر کے link میں coins_seller لکھا ہو تو ایپ کی اپنی اسکرین کھلے
+    if (link.trim() == 'coins_seller') {
+      Navigator.push(context,
+          MaterialPageRoute(builder: (_) => const CoinsSellerScreen()));
+      return;
+    }
     final uri = Uri.tryParse(link);
     if (uri == null) return;
     try {
@@ -581,7 +588,7 @@ class _BannerSliderState extends State<_BannerSlider> {
               title: (m['title'] ?? '') as String,
               subtitle: '',
               imageUrl: url,
-              link: lnk.startsWith('http')
+              link: (lnk.startsWith('http') || lnk == 'coins_seller')
                   ? lnk
                   : (sub.startsWith('http') ? sub : ''),
             ));
