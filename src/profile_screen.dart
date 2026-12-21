@@ -481,8 +481,6 @@ class ProfileScreen extends StatelessWidget {
                 style: const TextStyle(fontSize: 34, color: Colors.white)),
       ),
     );
-    final nameColor = tier == null ? const Color(0xFFE0A526) : Colors.white;
-
     // بیگ والا فریم پہلے، ورنہ VIP فریم، ورنہ سادہ اوتار
     final Widget framedAvatar = hasFrame
         ? EquippedFrame(size: 76, frameUrl: frameUrl, child: avatar)
@@ -490,108 +488,112 @@ class ProfileScreen extends StatelessWidget {
             ? avatar
             : VipFrame(size: 72, tier: tier, child: avatar));
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
-      decoration: BoxDecoration(
-        color: tier == null ? Colors.white : null,
-        gradient: tier == null
-            ? null
-            : LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [tier.dark, tier.mid],
-              ),
-        borderRadius:
-            const BorderRadius.vertical(bottom: Radius.circular(28)),
+    void openProfile() => _open(context, 'Profile',
+        page: UserFullProfilePage(
+            uid: FirebaseAuth.instance.currentUser!.uid));
+    const purple = Color(0xFF6A1FB5);
+
+    return Stack(children: [
+      // cover: RunaPlay ki apni tasveer
+      SizedBox(
+        height: 230,
+        width: double.infinity,
+        child: Image.asset('profile_cover.png', fit: BoxFit.cover),
       ),
-      child: Column(children: [
-        if (tier != null) ...[
-          TierBanner(tier: tier),
-          const SizedBox(height: 12),
-        ],
-        Row(children: [
-          GestureDetector(
-            onTap: () => _open(context, 'Profile',
-                page: UserFullProfilePage(
-                    uid: FirebaseAuth.instance.currentUser!.uid)),
-            child: framedAvatar,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              RainbowText(name,
-                  enabled: special,
-                  style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                      color: nameColor)),
-              const SizedBox(height: 4),
-              Wrap(spacing: 6, runSpacing: 4, children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                      color: special ? Colors.black87 : Colors.blue,
-                      borderRadius: BorderRadius.circular(12)),
-                  child: RainbowText('ID $userId',
-                      enabled: special,
-                      style: const TextStyle(color: Colors.white)),
-                ),
-                if (country.isNotEmpty)
-                  _badge(
-                    '${_kRegionFlags[country] ?? '🌍'} $country',
-                    tier == null
-                        ? const Color(0xFFF6F0E7)
-                        : const Color(0x33FFFFFF),
-                    tier == null ? const Color(0xFF8A5A0C) : Colors.white,
+      Container(
+        margin: const EdgeInsets.only(top: 205),
+        padding: const EdgeInsets.only(bottom: 14),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: Column(children: [
+          SizedBox(
+            height: 96,
+            child: Row(children: [
+              const SizedBox(width: 128),
+              Expanded(
+                child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      RainbowText(name,
+                          enabled: special,
+                          style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFC0566B))),
+                      const SizedBox(height: 4),
+                      Row(children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 2),
+                          decoration: BoxDecoration(
+                              color: Colors.blue,
+                              borderRadius: BorderRadius.circular(12)),
+                          child: const Text('ID',
+                              style: TextStyle(color: Colors.white)),
+                        ),
+                        const SizedBox(width: 6),
+                        RainbowText(userId,
+                            enabled: special,
+                            style: const TextStyle(
+                                fontSize: 18, color: Color(0xFFC0566B))),
+                        const SizedBox(width: 6),
+                        GestureDetector(
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: userId));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('ID copied')));
+                          },
+                          child: const Icon(Icons.copy,
+                              size: 18, color: Colors.grey),
+                        ),
+                      ]),
+                    ]),
+              ),
+              IconButton(
+                icon: const Icon(Icons.edit_square, color: Colors.grey),
+                onPressed: () => _open(
+                  context,
+                  'Edit Profile',
+                  page: EditProfilePage(
+                    name: name,
+                    photoUrl: photoUrl,
+                    country: country,
+                    countryLocked: countryLocked,
                   ),
-                if (tier != null) _badge(tier.label, tier.mid, tier.accent),
-              ]),
+                ),
+              ),
             ]),
           ),
-          IconButton(
-            icon: Icon(Icons.edit_square,
-                color: tier == null ? Colors.black54 : Colors.white70),
-            onPressed: () => _open(
-              context,
-              'Edit Profile',
-              page: EditProfilePage(
-                name: name,
-                photoUrl: photoUrl,
-                country: country,
-                countryLocked: countryLocked,
-              ),
-            ),
-          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: _stat(following, 'Following', purple)),
+            Container(width: 1, height: 36, color: Colors.black12),
+            Expanded(child: _stat(visitors, 'Visitors', purple)),
+            Container(width: 1, height: 36, color: Colors.black12),
+            Expanded(child: _stat(followers, 'Followers', purple)),
+          ]),
         ]),
-        const SizedBox(height: 20),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-          _stat(following, 'Following', tier),
-          _stat(visitors, 'Visitors', tier),
-          _stat(followers, 'Followers', tier),
-        ]),
-      ]),
-    );
+      ),
+      Positioned(
+        left: 10,
+        top: 180,
+        child: GestureDetector(
+          onTap: openProfile,
+          child: SizedBox(
+              width: 112, height: 112, child: Center(child: framedAvatar)),
+        ),
+      ),
+    ]);
   }
 
-  Widget _badge(String text, Color bg, Color fg) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-            color: bg, borderRadius: BorderRadius.circular(12)),
-        child: Text(text,
-            style: TextStyle(color: fg, fontWeight: FontWeight.bold)),
-      );
-
-  Widget _stat(int n, String label, VipTier? tier) => Column(children: [
+  Widget _stat(int n, String label, Color color) => Column(children: [
         Text('$n',
             style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: tier == null ? const Color(0xFF8A5A0C) : tier.accent)),
-        Text(label,
-            style: TextStyle(
-                color: tier == null ? Colors.grey : Colors.white70)),
+                fontSize: 26, fontWeight: FontWeight.bold, color: color)),
+        Text(label, style: const TextStyle(color: Colors.grey)),
       ]);
 
   /// VIP / SVIP card: poora card PNG tasveer hai (me_vip.png / me_svip.png).
