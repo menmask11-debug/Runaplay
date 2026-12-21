@@ -501,7 +501,8 @@ class ProfileScreen extends StatelessWidget {
       SizedBox(
         height: 230,
         width: double.infinity,
-        child: Image.asset('profile_cover.png', fit: BoxFit.cover),
+        child: Image.asset('profile_cover.png',
+            fit: BoxFit.cover, alignment: const Alignment(0.85, 0)),
       ),
       Container(
         margin: const EdgeInsets.only(top: 205),
