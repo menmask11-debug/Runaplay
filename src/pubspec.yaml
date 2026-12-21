@@ -26,6 +26,7 @@ flutter:
   assets:
     - icon.png
     - coin.png
+    - agency_bg.png
     - banner_frame.png
     - cp.png
     - family.png

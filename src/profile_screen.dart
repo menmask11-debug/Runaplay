@@ -999,6 +999,168 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
     }
   }
 
+  static const _gold = Color(0xFFFFC83D);
+  static const _panel = Color(0xE63D0710);
+  String? _foundName; // Confirm ke baad user ka naam
+
+  Future<void> _confirmUser() async {
+    final id = int.tryParse(_idCtrl.text.trim());
+    if (id == null) return _toast('Enter a valid user ID');
+    try {
+      final q = await FirebaseFirestore.instance
+          .collection('users')
+          .where('displayId', isEqualTo: id)
+          .limit(1)
+          .get();
+      if (!mounted || _idCtrl.text.trim() != '$id') return;
+      if (q.docs.isEmpty) {
+        setState(() => _foundName = null);
+        return _toast('User not found');
+      }
+      final n = (q.docs.first.data()['name'] ?? '').toString().trim();
+      setState(() => _foundName = n.isEmpty ? 'ID $id' : n);
+    } catch (e) {
+      if (mounted) _toast('Failed: $e');
+    }
+  }
+
+  /// Apne portal ke coins doosre Coin Seller ke portal mein bhejna.
+  Future<void> _transfer() async {
+    final me = FirebaseAuth.instance.currentUser;
+    if (me == null) return;
+    var idText = '';
+    var amtText = '';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Transfer to Coin Seller'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+              keyboardType: TextInputType.number,
+              onChanged: (v) => idText = v,
+              decoration: const InputDecoration(labelText: 'Seller ID')),
+          TextField(
+              keyboardType: TextInputType.number,
+              onChanged: (v) => amtText = v,
+              decoration: const InputDecoration(labelText: 'Coins')),
+        ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Transfer')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final id = int.tryParse(idText.trim());
+    final amount = int.tryParse(amtText.trim());
+    if (id == null || amount == null || amount <= 0) {
+      return _toast('Enter a valid ID and amount');
+    }
+    setState(() => _busy = true);
+    try {
+      final db = FirebaseFirestore.instance;
+      final q = await db
+          .collection('users')
+          .where('displayId', isEqualTo: id)
+          .limit(1)
+          .get();
+      if (!mounted) return;
+      if (q.docs.isEmpty) return _toast('User not found');
+      if (q.docs.first.id == me.uid) return _toast('This is your own ID');
+      if (q.docs.first.data()['isCoinSeller'] != true) {
+        return _toast('This user is not a Coin Seller');
+      }
+      final target = q.docs.first.reference;
+      final myRef = db.collection('users').doc(me.uid);
+      await db.runTransaction((tx) async {
+        final snap = await tx.get(myRef);
+        final stock = ((snap.data()?['sellerCoins'] ?? 0) as num).toInt();
+        if (stock < amount) throw Exception('not_enough');
+        tx.update(myRef, {'sellerCoins': FieldValue.increment(-amount)});
+        tx.update(target, {'sellerCoins': FieldValue.increment(amount)});
+        tx.set(myRef.collection('seller_records').doc(), {
+          'amount': -amount,
+          'note': 'Transfer to seller ID $id',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      });
+      if (mounted) _toast('Transferred $amount coins to ID $id');
+    } catch (e) {
+      if (mounted) {
+        _toast(e.toString().contains('not_enough')
+            ? 'Not enough coins in your portal'
+            : 'Failed: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _showRecords(CollectionReference<Map<String, dynamic>> ref) {
+    final stream =
+        ref.orderBy('createdAt', descending: true).limit(50).snapshots();
+    showModalBottomSheet(
+      context: context,
+      builder: (_) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: stream,
+        builder: (context, snap) {
+          if (snap.hasError) return Center(child: Text('${snap.error}'));
+          final docs = snap.data?.docs ?? [];
+          if (docs.isEmpty) return const Center(child: Text('No records yet'));
+          return ListView(children: [
+            for (final d in docs)
+              ListTile(
+                title: Text('${d.data()['note'] ?? ''}'),
+                trailing: Text('${d.data()['amount'] ?? 0}'),
+              ),
+          ]);
+        },
+      ),
+    );
+  }
+
+  Widget _box(Widget child) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: _panel,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: _gold),
+        ),
+        child: child,
+      );
+
+  Widget _goldButton(String text, VoidCallback? onTap) => FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: _gold,
+          foregroundColor: const Color(0xFF3A2600),
+          disabledBackgroundColor: const Color(0x55FFC83D),
+          minimumSize: const Size(0, 48),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        onPressed: onTap,
+        child: Text(text, style: const TextStyle(fontWeight: FontWeight.w800)),
+      );
+
+  InputDecoration _field(String hint) => InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: Colors.white54),
+        filled: true,
+        fillColor: const Color(0xFF22040A),
+        enabledBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: Color(0x88FFC83D))),
+        disabledBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: Color(0x44FFC83D))),
+        focusedBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: _gold)),
+      );
+
   Future<void> _send() async {
     final me = FirebaseAuth.instance.currentUser;
     if (me == null) return;
@@ -1078,6 +1240,7 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
 
       _idCtrl.clear();
       _amtCtrl.clear();
+      if (mounted) setState(() => _foundName = null);
       _toast('Sent $amount coins to ID $id');
     } catch (e) {
       debugPrint('RECHARGE ERROR: $e');
@@ -1101,133 +1264,163 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
     final userRef = FirebaseFirestore.instance.collection('users').doc(uid);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Recharge Agency')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      backgroundColor: const Color(0xFF160205),
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
+        title: const Text('Recharge Agency'),
+        actions: [
+          IconButton(
+              icon: const Icon(Icons.refresh),
+              onPressed: () {
+                setState(() {});
+                _toast('Updated');
+              }),
+        ],
+      ),
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(
+          image: DecorationImage(
+              image: AssetImage('agency_bg.png'), fit: BoxFit.cover),
+        ),
+        child: SafeArea(
+          child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
             stream: userRef.snapshots(),
             builder: (context, snap) {
-              final stock =
-                  ((snap.data?.data()?['sellerCoins'] ?? 0) as num).toInt();
-              return Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  gradient: const LinearGradient(
-                      colors: [Color(0xFF725116), Color(0xFFE9B863)]),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Coins in your portal',
-                        style: TextStyle(color: Colors.white70)),
-                    const SizedBox(height: 6),
-                    Text('$stock',
-                        style: const TextStyle(
-                            fontSize: 34,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.amber)),
-                  ],
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-            stream: userRef.snapshots(),
-            builder: (context, snap) {
-              final phone =
-                  (snap.data?.data()?['sellerPhone'] ?? '').toString();
-              return Card(
-                child: ListTile(
-                  leading: const Icon(Icons.phone, color: Colors.green),
-                  title: const Text('WhatsApp Number'),
-                  subtitle: Text(phone.isEmpty ? 'No number yet' : phone),
-                  trailing: const Icon(Icons.edit),
-                  onTap: snap.hasData ? () => _editPhone(phone) : null,
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 20),
-          TextField(
-            controller: _idCtrl,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'User ID',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _amtCtrl,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Coins to send',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 50,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFFFB82E),
-                foregroundColor: const Color(0xFF664710),
-              ),
-              onPressed: _busy ? null : _send,
-              child: _busy
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Send coins',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-            ),
-          ),
-          const SizedBox(height: 24),
-          const Text('Recent',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: userRef
-                .collection('seller_records')
-                .orderBy('createdAt', descending: true)
-                .limit(20)
-                .snapshots(),
-            builder: (context, snap) {
-              final docs = snap.data?.docs ?? [];
-              if (docs.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Text('No records yet',
-                      style: TextStyle(color: Colors.black54)),
-                );
-              }
-              return Column(
+              final m = snap.data?.data() ?? {};
+              final stock = ((m['sellerCoins'] ?? 0) as num).toInt();
+              final phone = (m['sellerPhone'] ?? '').toString();
+              final name = (m['name'] ?? m['displayName'] ?? 'User').toString();
+              final photo = (m['photoUrl'] ?? m['photoURL'] ?? '').toString();
+              final hasPhoto = photo.startsWith('http');
+              return ListView(
+                padding: const EdgeInsets.all(14),
                 children: [
-                  for (final d in docs)
-                    ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text('${d.data()['note'] ?? ''}'),
-                      trailing: Text(
-                        '${((d.data()['amount'] ?? 0) as num) > 0 ? '+' : ''}${d.data()['amount'] ?? 0}',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: ((d.data()['amount'] ?? 0) as num) >= 0
-                              ? Colors.green
-                              : Colors.redAccent,
-                        ),
+                  _box(Row(children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('My coins',
+                              style: TextStyle(color: Colors.white70)),
+                          const SizedBox(height: 6),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Image.asset('coin.png', width: 30, height: 30),
+                              const SizedBox(width: 8),
+                              Text('$stock',
+                                  style: const TextStyle(
+                                      color: _gold,
+                                      fontSize: 30,
+                                      fontWeight: FontWeight.w900)),
+                            ]),
+                          ),
+                        ],
                       ),
                     ),
+                    const SizedBox(width: 10),
+                    _goldButton('Recharge',
+                        () => _toast('Stock ke liye admin se rabta karein')),
+                  ])),
+                  _box(Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _idCtrl,
+                            enabled: !_busy,
+                            keyboardType: TextInputType.number,
+                            style: const TextStyle(color: Colors.white),
+                            onChanged: (_) {
+                              if (_foundName != null) {
+                                setState(() => _foundName = null);
+                              }
+                            },
+                            decoration: _field('Enter user ID'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        _goldButton('Confirm', _busy ? null : _confirmUser),
+                      ]),
+                      const SizedBox(height: 10),
+                      Text(
+                          _foundName == null
+                              ? 'Amount'
+                              : 'Amount (to $_foundName)',
+                          style: const TextStyle(
+                              color: _gold, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _amtCtrl,
+                        enabled: _foundName != null && !_busy,
+                        keyboardType: TextInputType.number,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: _field(_foundName == null
+                            ? 'Pehle user ID confirm karein'
+                            : 'Coins to send'),
+                      ),
+                      const SizedBox(height: 14),
+                      _goldButton('Recharge Now',
+                          _foundName == null || _busy ? null : _send),
+                    ],
+                  )),
+                  _box(Row(children: [
+                    CircleAvatar(
+                      radius: 30,
+                      backgroundColor: _gold,
+                      child: CircleAvatar(
+                        radius: 27,
+                        backgroundImage: hasPhoto ? NetworkImage(photo) : null,
+                        child: hasPhoto ? null : const Icon(Icons.person),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: _gold,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold)),
+                          Text('ID:${m['displayId'] ?? ''}',
+                              style: const TextStyle(color: Colors.white70)),
+                          Text(
+                              'Phone Number: ${phone.isEmpty ? 'No number yet' : phone}',
+                              style: const TextStyle(color: Colors.white70)),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.edit_square, color: Colors.white),
+                      onPressed: snap.hasData ? () => _editPhone(phone) : null,
+                    ),
+                  ])),
+                  Row(children: [
+                    Expanded(
+                        child: _goldButton(
+                            'Record',
+                            () => _showRecords(
+                                userRef.collection('seller_records')))),
+                    const SizedBox(width: 12),
+                    Expanded(
+                        child: _goldButton(
+                            'Transfer', _busy ? null : _transfer)),
+                  ]),
                 ],
               );
             },
           ),
-        ],
+        ),
       ),
     );
   }
