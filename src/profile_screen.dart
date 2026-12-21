@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
@@ -959,6 +960,45 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
   void _toast(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
+  Future<void> _editPhone(String current) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    var value = current;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Edit WhatsApp Number'),
+        content: TextFormField(
+          initialValue: current,
+          onChanged: (v) => value = v,
+          keyboardType: TextInputType.phone,
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),
+            LengthLimitingTextInputFormatter(20),
+          ],
+          decoration: const InputDecoration(hintText: '+92 3XXXXXXXXX'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, value.trim()),
+              child: const Text('Save')),
+        ],
+      ),
+    );
+    if (result == null || !mounted) return;
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .set({'sellerPhone': result}, SetOptions(merge: true));
+      if (mounted) _toast('Number saved');
+    } catch (e) {
+      if (mounted) _toast('Save failed: $e');
+    }
+  }
+
   Future<void> _send() async {
     final me = FirebaseAuth.instance.currentUser;
     if (me == null) return;
@@ -1089,6 +1129,23 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
                             fontWeight: FontWeight.bold,
                             color: Colors.amber)),
                   ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: userRef.snapshots(),
+            builder: (context, snap) {
+              final phone =
+                  (snap.data?.data()?['sellerPhone'] ?? '').toString();
+              return Card(
+                child: ListTile(
+                  leading: const Icon(Icons.phone, color: Colors.green),
+                  title: const Text('WhatsApp Number'),
+                  subtitle: Text(phone.isEmpty ? 'No number yet' : phone),
+                  trailing: const Icon(Icons.edit),
+                  onTap: snap.hasData ? () => _editPhone(phone) : null,
                 ),
               );
             },

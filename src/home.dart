@@ -36,17 +36,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _tab = 0;
   Timer? _presenceTimer;
 
-  // Coins Seller اسکرین میں Online / Recently Active / Offline دکھانے کے لیے
-  // ایپ کھلی ہو تو ہر 2 منٹ بعد users/{uid}.lastSeen اپڈیٹ ہوتا رہتا ہے
-  Future<void> _touchPresence() async {
+  // Coins Seller اسکرین میں Online / Offline دکھانے کے لیے
+  // ایپ کھلی ہو تو ہر 1 منٹ بعد users/{uid}.lastSeen اپڈیٹ ہوتا رہتا ہے
+  Future<void> _touchPresence({bool online = true}) async {
     final u = FirebaseAuth.instance.currentUser;
     if (u == null) return;
     try {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(u.uid)
-          .set({'lastSeen': FieldValue.serverTimestamp()},
-              SetOptions(merge: true));
+      await FirebaseFirestore.instance.collection('users').doc(u.uid).set(
+          {'isOnline': online, 'lastSeen': FieldValue.serverTimestamp()},
+          SetOptions(merge: true));
     } catch (_) {}
   }
 
@@ -56,12 +54,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _touchPresence();
     _presenceTimer =
-        Timer.periodic(const Duration(minutes: 2), (_) => _touchPresence());
+        Timer.periodic(const Duration(minutes: 1), (_) {
+      // ایپ سامنے ہو تو ہی Online
+      final s = WidgetsBinding.instance.lifecycleState;
+      if (s == null || s == AppLifecycleState.resumed) _touchPresence();
+    });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _touchPresence();
+    if (state == AppLifecycleState.paused) _touchPresence(online: false);
   }
 
   @override
