@@ -13,7 +13,6 @@ import 'account_login.dart';
 import 'bag_screen.dart';
 import 'cp_space_screen.dart';
 import 'equipped_frame.dart';
-import 'role_tags.dart';
 import 'family_screen.dart';
 import 'store_screen.dart';
 import 'user_profile_view.dart';
@@ -296,7 +295,6 @@ class _MeTabState extends State<MeTab> {
           svipLevel: n('svipLevel'),
           isCoinSeller: d['isCoinSeller'] == true,
           sellerCoins: n('sellerCoins'),
-          roleData: d,
           frameUrl: frameUrlFrom(d), // بیگ سے لگایا ہوا فریم
         );
       },
@@ -320,7 +318,6 @@ class ProfileScreen extends StatelessWidget {
   final bool isCoinSeller;
   final int sellerCoins;
   final String? frameUrl;
-  final Map<String, dynamic> roleData;
 
   const ProfileScreen({
     super.key,
@@ -339,7 +336,6 @@ class ProfileScreen extends StatelessWidget {
     this.isCoinSeller = false,
     this.sellerCoins = 0,
     this.frameUrl,
-    this.roleData = const {},
   });
 
   void _open(BuildContext context, String title, {Widget? page}) {
@@ -551,7 +547,6 @@ class ProfileScreen extends StatelessWidget {
                     tier == null ? const Color(0xFF8A5A0C) : Colors.white,
                   ),
                 if (tier != null) _badge(tier.label, tier.mid, tier.accent),
-                ...roleTags(roleData),
               ]),
             ]),
           ),
