@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 /// Coins Seller اسکرین: وہ سارے یوزرز جنہیں ایڈمن نے Coin Seller (Recharge Agency)
 /// بنایا ہے (users میں isCoinSeller == true)۔ جس کے sellerCoins زیادہ ہوں وہ سب سے اوپر۔
@@ -28,6 +29,15 @@ String _fmtCoins(int n) {
   if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(2)}M';
   if (n >= 1000) return '${(n / 1000).toStringAsFixed(2)}K';
   return '$n';
+}
+
+/// lastSeen کے حساب سے حالت: 3 منٹ تک Online، 24 گھنٹے تک Recently Active، ورنہ Offline
+String _statusOf(dynamic lastSeen) {
+  if (lastSeen is! Timestamp) return 'offline';
+  final mins = DateTime.now().difference(lastSeen.toDate()).inMinutes;
+  if (mins <= 3) return 'online';
+  if (mins <= 24 * 60) return 'recent';
+  return 'offline';
 }
 
 class CoinsSellerScreen extends StatelessWidget {
@@ -170,6 +180,7 @@ class CoinsSellerScreen extends StatelessWidget {
                       flag: _flags[_s(d['country'])] ?? '🌍',
                       phone: phone,
                       coins: ((d['sellerCoins'] ?? 0) as num).toInt(),
+                      status: _statusOf(d['lastSeen']),
                       canEdit: uid == myUid,
                       onEdit: () => _editPhone(context, uid, phone),
                     );
@@ -187,6 +198,7 @@ class CoinsSellerScreen extends StatelessWidget {
 class _SellerCard extends StatelessWidget {
   final String name, photo, displayId, flag, phone;
   final int coins;
+  final String status;
   final bool canEdit;
   final VoidCallback onEdit;
 
@@ -197,6 +209,7 @@ class _SellerCard extends StatelessWidget {
     required this.flag,
     required this.phone,
     required this.coins,
+    required this.status,
     required this.canEdit,
     required this.onEdit,
   });
@@ -219,7 +232,7 @@ class _SellerCard extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 18, 22, 16),
+            padding: const EdgeInsets.fromLTRB(20, 18, 16, 16),
             child: Row(
               children: [
                 CircleAvatar(
@@ -252,42 +265,108 @@ class _SellerCard extends StatelessWidget {
                         Text(flag),
                       ]),
                       const SizedBox(height: 3),
-                      Text('ID: $displayId',
-                          style: const TextStyle(
-                              color: Colors.white70, fontSize: 13)),
-                      const SizedBox(height: 2),
                       Row(children: [
-                        const Icon(Icons.phone,
-                            size: 14, color: Colors.greenAccent),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(phone.isEmpty ? 'No number yet' : phone,
-                              overflow: TextOverflow.ellipsis,
+                        // سنہری ID بیج
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 1),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                                colors: [Color(0xFFFFE27A), Color(0xFFE09A12)]),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: const Text('ID',
                               style: TextStyle(
-                                  fontSize: 13,
+                                  color: Color(0xFF5A3A00),
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w900)),
+                        ),
+                        const SizedBox(width: 6),
+                        Text('ID:$displayId',
+                            style: const TextStyle(
+                                color: Colors.white70, fontSize: 14)),
+                      ]),
+                      const SizedBox(height: 2),
+                      // پورا نمبر ہمیشہ دکھے: جگہ کم ہو تو لکھائی خود چھوٹی ہو جاتی ہے،
+                      // کٹتی نہیں
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const FaIcon(FontAwesomeIcons.whatsapp,
+                              size: 16, color: Colors.white),
+                          const SizedBox(width: 6),
+                          Text(phone.isEmpty ? 'No number yet' : phone,
+                              softWrap: false,
+                              style: TextStyle(
+                                  fontSize: 14,
                                   color: phone.isEmpty
                                       ? Colors.white38
                                       : Colors.white)),
-                        ),
-                        if (canEdit)
-                          GestureDetector(
-                            onTap: onEdit,
-                            child: const Padding(
-                              padding: EdgeInsets.only(left: 8),
-                              child: Icon(Icons.edit, size: 18, color: _gold),
+                          if (canEdit)
+                            GestureDetector(
+                              onTap: onEdit,
+                              child: const Padding(
+                                padding: EdgeInsets.only(left: 8),
+                                child:
+                                    Icon(Icons.edit, size: 18, color: _gold),
+                              ),
                             ),
-                          ),
-                      ]),
+                        ]),
+                      ),
                     ],
                   ),
                 ),
-                const Icon(Icons.monetization_on, color: _gold, size: 20),
-                const SizedBox(width: 4),
-                Text(_fmtCoins(coins),
-                    style: const TextStyle(
-                        color: _gold,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold)),
+                // ایپ کا اپنا کوائن آئیکن (coin.png) اور اس کے نیچے حالت
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      Image.asset('coin.png', width: 22, height: 22),
+                      const SizedBox(width: 3),
+                      Text(_fmtCoins(coins),
+                          style: const TextStyle(
+                              color: _gold,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800)),
+                    ]),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.black26,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: status == 'online'
+                                ? Colors.greenAccent
+                                : status == 'recent'
+                                    ? Colors.orangeAccent
+                                    : Colors.white54,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          status == 'online'
+                              ? 'Online'
+                              : status == 'recent'
+                                  ? 'Recently Active'
+                                  : 'Offline',
+                          style: const TextStyle(
+                              color: Colors.white70, fontSize: 11),
+                        ),
+                      ]),
+                    ),
+                  ],
+                ),
+                const Icon(Icons.chevron_right, color: _gold, size: 20),
               ],
             ),
           ),
