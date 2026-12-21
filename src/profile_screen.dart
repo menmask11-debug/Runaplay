@@ -295,6 +295,7 @@ class _MeTabState extends State<MeTab> {
           svipLevel: n('svipLevel'),
           isCoinSeller: d['isCoinSeller'] == true,
           sellerCoins: n('sellerCoins'),
+          gender: (d['gender'] ?? '') as String,
           frameUrl: frameUrlFrom(d), // بیگ سے لگایا ہوا فریم
         );
       },
@@ -318,6 +319,7 @@ class ProfileScreen extends StatelessWidget {
   final bool isCoinSeller;
   final int sellerCoins;
   final String? frameUrl;
+  final String gender;
 
   const ProfileScreen({
     super.key,
@@ -336,6 +338,7 @@ class ProfileScreen extends StatelessWidget {
     this.isCoinSeller = false,
     this.sellerCoins = 0,
     this.frameUrl,
+    this.gender = '',
   });
 
   void _open(BuildContext context, String title, {Widget? page}) {
@@ -517,12 +520,20 @@ class ProfileScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      RainbowText(name,
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        Flexible(
+                          child: RainbowText(name,
                           enabled: special,
                           style: const TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFFC0566B))),
+                        ),
+                        if (gender.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          GenderBadge(gender: gender),
+                        ],
+                      ]),
                       const SizedBox(height: 4),
                       Row(children: [
                         Container(
@@ -701,235 +712,371 @@ class EditProfilePage extends StatefulWidget {
 }
 
 class _EditProfilePageState extends State<EditProfilePage> {
-  late final TextEditingController _nameCtrl =
-      TextEditingController(text: widget.name);
-  late String _country = widget.country;
-  File? _picked;
-  bool _saving = false;
+  static const _ink = Color(0xFF3B1E45);
+  bool _busy = false;
 
-  @override
-  void dispose() {
-    _nameCtrl.dispose();
-    super.dispose();
+  DocumentReference<Map<String, dynamic>> get _ref => FirebaseFirestore.instance
+      .collection('users')
+      .doc(FirebaseAuth.instance.currentUser!.uid);
+
+  void _toast(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
   }
 
-  void _toast(String m) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
-
-  Future<void> _pick() async {
+  Future<bool> _write(Map<String, dynamic> data) async {
     try {
-      final x = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 800,
-        maxHeight: 800,
-        imageQuality: 80,
-      );
-      if (x != null) setState(() => _picked = File(x.path));
+      await _ref.set(data, SetOptions(merge: true));
+      return true;
     } catch (_) {
-      _toast('Could not open gallery');
+      _toast('Save failed. Try again.');
+      return false;
     }
   }
 
-  /// Tasveer Cloudinary par upload karta hai aur https link wapas deta hai.
-  Future<String?> _uploadToCloudinary(File file) async {
+  /// Gallery se tasveer le kar Cloudinary par upload karta hai.
+  Future<String?> _pickAndUpload() async {
     try {
-      final uri = Uri.parse(
-          'https://api.cloudinary.com/v1_1/umohbbwi/image/upload');
-      final request = http.MultipartRequest('POST', uri)
+      final x = await ImagePicker().pickImage(
+          source: ImageSource.gallery,
+          maxWidth: 800,
+          maxHeight: 800,
+          imageQuality: 80);
+      if (x == null) return null;
+      if (mounted) setState(() => _busy = true);
+      final request = http.MultipartRequest('POST',
+          Uri.parse('https://api.cloudinary.com/v1_1/umohbbwi/image/upload'))
         ..fields['upload_preset'] = 'runaplay_profiles'
-        ..files.add(await http.MultipartFile.fromPath('file', file.path));
+        ..files.add(await http.MultipartFile.fromPath('file', x.path));
       final response = await request.send();
       final body = await response.stream.bytesToString();
       if (response.statusCode == 200) {
         return jsonDecode(body)['secure_url'] as String;
       }
-      debugPrint('Cloudinary error: $body');
-    } catch (e) {
-      debugPrint('Cloudinary exception: $e');
+      _toast('Photo upload failed');
+    } catch (_) {
+      _toast('Photo upload failed');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
     return null;
   }
 
-  Future<void> _save() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
-    final newName = _nameCtrl.text.trim();
-    if (newName.isEmpty) {
-      _toast('Name cannot be empty');
-      return;
-    }
-    if (newName.length > 20) {
-      _toast('Name can be at most 20 characters');
-      return;
-    }
-
-    setState(() => _saving = true);
-
-    // 1) tasveer upload (Cloudinary)
-    String? newPhotoUrl;
-    if (_picked != null) {
-      newPhotoUrl = await _uploadToCloudinary(_picked!);
-      if (newPhotoUrl == null) {
-        if (mounted) {
-          setState(() => _saving = false);
-          _toast('Photo upload failed. Please try again.');
-        }
-        return;
-      }
-    }
-
-    // 2) Firestore mein save (region ka ek baar wala rule yahin lagta hai)
-    final userRef =
-        FirebaseFirestore.instance.collection('users').doc(user.uid);
+  Future<void> _changePhoto() async {
+    final url = await _pickAndUpload();
+    if (url == null || !await _write({'photoUrl': url})) return;
     try {
-      await FirebaseFirestore.instance.runTransaction((tx) async {
-        final snap = await tx.get(userRef);
-        final data = snap.data() ?? {};
-        final stored = ((data['country'] ?? '') as String).trim();
-        final locked = data['countryChanged'] == true;
-
-        final update = <String, dynamic>{'name': newName};
-        if (newPhotoUrl != null) update['photoUrl'] = newPhotoUrl;
-
-        if (_country.isNotEmpty && _country != stored) {
-          if (locked) throw Exception('region_locked');
-          update['country'] = _country;
-          // pehli dafa region chunna "change" nahi ginta; uske baad badalna
-          // ek change hai aur region lock ho jata hai.
-          if (stored.isNotEmpty) update['countryChanged'] = true;
-        }
-        tx.set(userRef, update, SetOptions(merge: true));
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() => _saving = false);
-        _toast(e.toString().contains('region_locked')
-            ? 'Region can no longer be changed'
-            : 'Save failed. Try again.');
-      }
-      return;
-    }
-
-    // 3) Firebase Auth profile bhi update (zaroori nahi, fail ho to chalega)
-    try {
-      await user.updateDisplayName(newName);
-      if (newPhotoUrl != null) await user.updatePhotoURL(newPhotoUrl);
+      await FirebaseAuth.instance.currentUser?.updatePhotoURL(url);
     } catch (_) {}
-
-    if (!mounted) return;
-    _toast('Profile updated');
-    Navigator.of(context).pop();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final hasNet = (widget.photoUrl ?? '').isNotEmpty;
-    ImageProvider? img;
-    if (_picked != null) {
-      img = FileImage(_picked!);
-    } else if (hasNet) {
-      img = NetworkImage(widget.photoUrl!);
-    }
-    final initial = widget.name.isNotEmpty ? widget.name[0].toUpperCase() : '?';
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Edit Profile'),
+  Future<String?> _ask(String title, String current, int max, int lines) {
+    var value = current;
+    return showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(title),
+        content: TextFormField(
+          initialValue: current,
+          maxLength: max,
+          maxLines: lines,
+          autofocus: true,
+          onChanged: (v) => value = v,
+        ),
         actions: [
           TextButton(
-            onPressed: _saving ? null : _save,
-            child: _saving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('Save',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Center(
-            child: GestureDetector(
-              onTap: _saving ? null : _pick,
-              child: Stack(
-                children: [
-                  CircleAvatar(
-                    radius: 56,
-                    backgroundColor: const Color(0xFF8A5A0C),
-                    backgroundImage: img,
-                    child: img == null
-                        ? Text(initial,
-                            style: const TextStyle(
-                                fontSize: 44, color: Colors.white))
-                        : null,
-                  ),
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: const BoxDecoration(
-                          shape: BoxShape.circle, color: Color(0xFFFFB82E)),
-                      child: const Icon(Icons.camera_alt,
-                          size: 18, color: Color(0xFF664710)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Center(
-            child: Text('Tap to change photo',
-                style: TextStyle(color: Colors.black54, fontSize: 12)),
-          ),
-          const SizedBox(height: 24),
-          TextField(
-            controller: _nameCtrl,
-            maxLength: 20,
-            decoration: const InputDecoration(
-              labelText: 'Name',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            value: _kRegionFlags.containsKey(_country) ? _country : null,
-            decoration: const InputDecoration(
-              labelText: 'Region',
-              border: OutlineInputBorder(),
-            ),
-            hint: const Text('Select region'),
-            items: [
-              for (final e in _kRegionFlags.entries)
-                DropdownMenuItem(
-                  value: e.key,
-                  child: Text('${e.value}  ${e.key}'),
-                ),
-            ],
-            onChanged: widget.countryLocked || _saving
-                ? null
-                : (v) => setState(() => _country = v ?? _country),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            widget.countryLocked
-                ? 'Your region is locked. It can only be changed by the admin.'
-                : (widget.country.isEmpty
-                    ? 'Choose your region. After that you can change it only once.'
-                    : 'You can change your region only once. After that it is locked.'),
-            style: TextStyle(
-              fontSize: 12,
-              color: widget.countryLocked ? Colors.redAccent : Colors.black54,
-            ),
-          ),
+              onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, value.trim()),
+              child: const Text('Save')),
         ],
       ),
     );
   }
+
+  Future<String?> _choose(Map<String, String> options) {
+    return showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          for (final e in options.entries)
+            ListTile(
+                title: Text(e.value), onTap: () => Navigator.pop(c, e.key)),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _editName(String current) async {
+    final v = await _ask('User Name', current, 20, 1);
+    if (v == null) return;
+    if (v.isEmpty) return _toast('Name cannot be empty');
+    if (!await _write({'name': v})) return;
+    try {
+      await FirebaseAuth.instance.currentUser?.updateDisplayName(v);
+    } catch (_) {}
+  }
+
+  Future<void> _editGender() async {
+    final v = await _choose(const {'Male': 'Male', 'Female': 'Female'});
+    if (v != null) await _write({'gender': v});
+  }
+
+  Future<void> _editBirthday() async {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: DateTime(2000),
+      firstDate: DateTime(1940),
+      lastDate: DateTime.now(),
+    );
+    if (d == null) return;
+    String two(int n) => n.toString().padLeft(2, '0');
+    await _write({'birthday': '${two(d.day)}/${two(d.month)}/${d.year}'});
+  }
+
+  Future<void> _editCountry() async {
+    final v = await _choose({
+      for (final e in _kRegionFlags.entries) e.key: '${e.value}  ${e.key}'
+    });
+    if (v == null) return;
+    try {
+      await FirebaseFirestore.instance.runTransaction((tx) async {
+        final data = (await tx.get(_ref)).data() ?? {};
+        final stored = ((data['country'] ?? '') as String).trim();
+        if (v == stored) return;
+        if (data['countryChanged'] == true) throw Exception('region_locked');
+        tx.set(
+            _ref,
+            {'country': v, if (stored.isNotEmpty) 'countryChanged': true},
+            SetOptions(merge: true));
+      });
+    } catch (_) {
+      _toast('Region could not be changed');
+    }
+  }
+
+  Future<void> _albumTap(List<String> album, int i) async {
+    if (i < album.length) {
+      final v = await _choose(const {'remove': 'Remove photo'});
+      if (v != null) await _write({'album': [...album]..removeAt(i)});
+      return;
+    }
+    final url = await _pickAndUpload();
+    if (url != null) await _write({'album': [...album, url]});
+  }
+
+  Widget _card(Widget child) => Container(
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+            color: Colors.white, borderRadius: BorderRadius.circular(18)),
+        child: child,
+      );
+
+  Widget _row(String label, String value, VoidCallback? onTap) => InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(children: [
+            Text(label, style: const TextStyle(fontSize: 15, color: _ink)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(value,
+                  textAlign: TextAlign.right,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 15, color: Colors.grey)),
+            ),
+            Icon(Icons.chevron_right,
+                color: onTap == null ? Colors.transparent : Colors.grey),
+          ]),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: ThemeData(
+          brightness: Brightness.light,
+          colorSchemeSeed: const Color(0xFF7B1FA2)),
+      child: Scaffold(
+        backgroundColor: const Color(0xFFFDF5FE),
+        body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: _ref.snapshots(),
+          builder: (context, snap) {
+            final d = snap.data?.data() ?? {};
+            final name = (d['name'] ?? widget.name) as String;
+            final photo = (d['photoUrl'] ?? widget.photoUrl ?? '') as String;
+            final gender = (d['gender'] ?? '') as String;
+            final birthday = (d['birthday'] ?? '') as String;
+            final country = (d['country'] ?? widget.country) as String;
+            final bio = (d['bio'] ?? '') as String;
+            final locked = d['countryChanged'] == true;
+            final album = List<String>.from(d['album'] ?? const []);
+
+            return Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0, 0.15, 0.35],
+                  colors: [
+                    Color(0xFF8B4DFF),
+                    Color(0xFFF0CCFF),
+                    Color(0xFFFDF5FE),
+                  ],
+                ),
+              ),
+              child: SafeArea(
+                child: ListView(children: [
+                  Row(children: [
+                    IconButton(
+                        icon: const Icon(Icons.arrow_back_ios_new),
+                        onPressed: () => Navigator.pop(context)),
+                    const Expanded(
+                      child: Text('Edit Information',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 20, color: _ink)),
+                    ),
+                    const SizedBox(width: 48),
+                  ]),
+                  if (_busy) const LinearProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Center(
+                    child: GestureDetector(
+                      onTap: _busy ? null : _changePhoto,
+                      child: Container(
+                        width: 78,
+                        height: 78,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF7B1FA2),
+                          borderRadius: BorderRadius.circular(18),
+                          image: photo.isEmpty
+                              ? null
+                              : DecorationImage(
+                                  image: NetworkImage(photo),
+                                  fit: BoxFit.cover),
+                        ),
+                        child: photo.isNotEmpty
+                            ? null
+                            : Text(
+                                name.isEmpty ? '?' : name[0].toUpperCase(),
+                                style: const TextStyle(
+                                    fontSize: 40, color: Colors.white)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text(name,
+                        style: const TextStyle(fontSize: 16, color: _ink)),
+                    if (gender.isNotEmpty) ...[
+                      const SizedBox(width: 4),
+                      GenderBadge(gender: gender),
+                    ],
+                  ]),
+                  const SizedBox(height: 16),
+                  _card(Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _row('User Name', name, () => _editName(name)),
+                        _row('Gender', gender, _editGender),
+                        _row('Birthday', birthday, _editBirthday),
+                        _row('Country', country, locked ? null : _editCountry),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Text('About Me',
+                              style: TextStyle(fontSize: 15, color: _ink)),
+                        ),
+                        GestureDetector(
+                          onTap: () async {
+                            final v = await _ask('About Me', bio, 150, 5);
+                            if (v != null) await _write({'bio': v});
+                          },
+                          child: Container(
+                            width: double.infinity,
+                            height: 130,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                                color: const Color(0xFFF5F5F5),
+                                borderRadius: BorderRadius.circular(14)),
+                            child: Column(children: [
+                              Expanded(
+                                child: Align(
+                                    alignment: Alignment.topLeft,
+                                    child: Text(bio)),
+                              ),
+                              Align(
+                                alignment: Alignment.bottomRight,
+                                child: Text('${bio.length}/150',
+                                    style:
+                                        const TextStyle(color: Colors.grey)),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ])),
+                  _card(Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Text('Photo Album',
+                              style: TextStyle(fontSize: 15, color: _ink)),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(children: [
+                          for (var i = 0; i < 4; i++)
+                            Expanded(
+                              child: GestureDetector(
+                                onTap:
+                                    _busy ? null : () => _albumTap(album, i),
+                                child: AspectRatio(
+                                  aspectRatio: 1,
+                                  child: Container(
+                                    margin: const EdgeInsets.all(3),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF5F5F5),
+                                      borderRadius: BorderRadius.circular(14),
+                                      image: i < album.length
+                                          ? DecorationImage(
+                                              image: NetworkImage(album[i]),
+                                              fit: BoxFit.cover)
+                                          : null,
+                                    ),
+                                    child: i < album.length
+                                        ? null
+                                        : const Icon(Icons.add,
+                                            size: 32, color: Colors.grey),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ]),
+                      ])),
+                ]),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class GenderBadge extends StatelessWidget {
+  final String gender;
+  const GenderBadge({super.key, required this.gender});
+
+  @override
+  Widget build(BuildContext context) => CircleAvatar(
+        radius: 10,
+        backgroundColor: gender == 'Female'
+            ? const Color(0xFFFF5C93)
+            : const Color(0xFF00CFE8),
+        child: Icon(gender == 'Female' ? Icons.female : Icons.male,
+            size: 15, color: Colors.white),
+      );
 }
 
 // Purani VipScreen hata di gayi. Agar koi doosri file ab bhi VipScreen use
