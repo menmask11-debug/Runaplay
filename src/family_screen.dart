@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 const int kCreateFamilyCost = 1000000; // 10 lakh coins
 
@@ -291,48 +295,86 @@ class _FamilyScreenState extends State<FamilyScreen> {
         ),
       );
 
-  Future<void> _onCreate() async {
-    final ctrl = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Create family'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-              controller: ctrl,
-              decoration: const InputDecoration(hintText: 'Family name')),
-          const SizedBox(height: 12),
-          Text('Cost: ${formatScore(kCreateFamilyCost)} coins'),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-          TextButton(
-              onPressed: () => Navigator.pop(c, ctrl.text.trim()),
-              child: const Text('Create')),
-        ],
-      ),
-    );
-    if (name == null || name.isEmpty) return;
+  void _onCreate() {
+    Navigator.push(context,
+        MaterialPageRoute(builder: (_) => const CreateFamilyScreen()));
+  }
+}
+
+const _ink = Color(0xFF4A2A55);
+const _hint = Color(0xFF8C7F99);
+
+/// "Create Family" ka poora page.
+class CreateFamilyScreen extends StatefulWidget {
+  const CreateFamilyScreen({super.key});
+  @override
+  State<CreateFamilyScreen> createState() => _CreateFamilyScreenState();
+}
+
+class _CreateFamilyScreenState extends State<CreateFamilyScreen> {
+  final _name = TextEditingController();
+  final _notice = TextEditingController();
+  String? _coverPath;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _notice.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickCover() async {
+    final x = await ImagePicker().pickImage(
+        source: ImageSource.gallery, maxWidth: 800, imageQuality: 80);
+    if (x != null && mounted) setState(() => _coverPath = x.path);
+  }
+
+  void _msg(String t) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+
+  Future<void> _create() async {
+    final name = _name.text.trim();
+    if (name.isEmpty || _busy) return;
+    setState(() => _busy = true);
 
     final uid = FirebaseAuth.instance.currentUser!.uid;
     final db = FirebaseFirestore.instance;
     final userRef = db.collection('users').doc(uid);
     final famRef = db.collection('families').doc();
 
+    void check(Map<String, dynamic>? u) {
+      if (u?['familyId'] != null) throw 'Aap pehle se family mein hain';
+      if (((u?['coins'] ?? 0) as num) < kCreateFamilyCost) {
+        throw 'Coins kaafi nahi hain';
+      }
+    }
+
     try {
+      // upload se pehle check, taake bekaar upload na ho
+      check((await userRef.get()).data());
+
+      var avatar = '';
+      if (_coverPath != null) {
+        final ref =
+            FirebaseStorage.instance.ref('families/${famRef.id}/cover.jpg');
+        await ref.putFile(File(_coverPath!));
+        avatar = await ref.getDownloadURL();
+      }
+
       await db.runTransaction((tx) async {
         final u = await tx.get(userRef);
+        check(u.data());
         final coins = ((u.data()?['coins'] ?? 0) as num).toInt();
-        if (u.data()?['familyId'] != null) throw 'Aap pehle se family mein hain';
-        if (coins < kCreateFamilyCost) throw 'Coins kaafi nahi hain';
         tx.update(userRef, {
           'coins': coins - kCreateFamilyCost,
           'familyId': famRef.id,
         });
         tx.set(famRef, {
           'name': name,
+          'announcement': _notice.text.trim(),
           'ownerId': uid,
-          'avatar': '',
+          'avatar': avatar,
           'weeklyScore': 0,
           'monthlyScore': 0,
           'memberCount': 1,
@@ -341,15 +383,163 @@ class _FamilyScreenState extends State<FamilyScreen> {
         tx.set(famRef.collection('members').doc(uid),
             {'role': 'owner', 'joinedAt': FieldValue.serverTimestamp()});
       });
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Family created!')));
-      }
+      if (!mounted) return;
+      _msg('Family created!');
+      Navigator.pop(context);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+        setState(() => _busy = false);
+        _msg('$e');
       }
     }
+  }
+
+  Widget _label(String t) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(t,
+            style: const TextStyle(
+                color: _ink, fontSize: 15, fontWeight: FontWeight.w600)),
+      );
+
+  Widget _field(TextEditingController c, String hint, int max, int lines) =>
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: Colors.white, borderRadius: BorderRadius.circular(12)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          TextField(
+            controller: c,
+            maxLength: max,
+            minLines: lines,
+            maxLines: lines,
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(color: _ink, fontSize: 14),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: const TextStyle(color: _hint, fontSize: 14),
+              counterText: '',
+              isCollapsed: true,
+              border: InputBorder.none,
+            ),
+          ),
+          Text('${c.text.characters.length}/$max',
+              style: const TextStyle(color: _ink, fontSize: 12)),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = _name.text.trim().isNotEmpty;
+    return Scaffold(
+      body: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0, 0.15, 0.4, 1],
+              colors: [
+                Color(0xFF8A4FFF),
+                Color(0xFFF2CEFD),
+                Color(0xFFFEF6FD),
+                Color(0xFFFEF6FD)
+              ]),
+        ),
+        child: SafeArea(
+          child: Column(children: [
+            SizedBox(
+              height: 52,
+              child: Stack(alignment: Alignment.center, children: [
+                const Text('Create Family',
+                    style: TextStyle(
+                        color: _ink,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600)),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: IconButton(
+                    icon: const Icon(Icons.arrow_back_ios_new, color: _ink),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ),
+              ]),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(22, 24, 22, 16),
+                children: [
+                  Center(
+                    child: GestureDetector(
+                      onTap: _busy ? null : _pickCover,
+                      child: Column(children: [
+                        Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(
+                            color: const Color(0x1A8A5AA8),
+                            borderRadius: BorderRadius.circular(20),
+                            image: _coverPath == null
+                                ? null
+                                : DecorationImage(
+                                    image: FileImage(File(_coverPath!)),
+                                    fit: BoxFit.cover),
+                          ),
+                          child: _coverPath == null
+                              ? const Icon(Icons.add, color: _hint, size: 36)
+                              : null,
+                        ),
+                        const SizedBox(height: 8),
+                        const Text('Edit Cover',
+                            style: TextStyle(
+                                color: _ink,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600)),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _label('Family Name'),
+                  _field(_name, 'Create a name for your family', 20, 2),
+                  const SizedBox(height: 28),
+                  _label('Family Announcement'),
+                  _field(_notice, 'Input an announcement for your family', 100, 7),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
+              child: GestureDetector(
+                onTap: _create,
+                child: Container(
+                  height: 50,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(25),
+                    gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: ready
+                            ? const [Color(0xFFC9A2FF), Color(0xFF8A4FFF)]
+                            : const [Color(0xFFBDBDBD), Color(0xFF858585)]),
+                  ),
+                  child: _busy
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2.5, color: Colors.white))
+                      : Text('Create With $kCreateFamilyCost Coins',
+                          style: TextStyle(
+                              color: ready ? Colors.white : _ink,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 }
 
