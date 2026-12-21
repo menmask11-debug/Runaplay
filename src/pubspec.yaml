@@ -25,6 +25,16 @@ flutter:
   uses-material-design: true
   assets:
     - icon.png
+    - tag_manager.png
+    - tag_super_admin.png
+    - tag_admin.png
+    - tag_bd_leader.png
+    - tag_bd.png
+    - tag_agency.png
+    - tag_host.png
+    - tag_cs.png
+    - tag_assistant.png
+    - tag_coin_seller.png
     - coin.png
     - agency_bg.png
     - banner_frame.png
