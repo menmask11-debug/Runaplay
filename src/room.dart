@@ -151,7 +151,10 @@ class _RoomScreenState extends State<RoomScreen> {
   String? _status;
   String? _uploadedCover;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _meSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _muteSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _giftSub;
+  Set<int> _mutedSeats = {}; // ہوسٹ کی میوٹ کی ہوئی سیٹیں
+  bool _inviteOpen = false;
   Timer? _fxTimer;
   String? _fxImage;
   String? _fxEmoji;
@@ -459,6 +462,7 @@ class _RoomScreenState extends State<RoomScreen> {
       'muted': false,
     });
     _meSub = _me.snapshots().listen(_onMeChanged);
+    _muteSub = _room.snapshots().listen(_onRoomChanged);
     try {
       final engine = createAgoraRtcEngine();
       _engine = engine;
@@ -471,12 +475,8 @@ class _RoomScreenState extends State<RoomScreen> {
         onJoinChannelSuccess: (connection, elapsed) {
           if (!mounted) return;
           setState(() => _status = null);
-          _toast('چینل جڑ گیا');
           // مائیک پر پہلے سے ہیں تو دوبارہ publish کریں
           if (_onMic && !_muted) _startPublishing();
-        },
-        onUserJoined: (connection, uid, elapsed) {
-          _toast('دوسرا یوزر جڑ گیا: $uid');
         },
         onError: (err, msg) {
           if (mounted) setState(() => _status = 'Audio error: ${err.name} $msg');
@@ -488,6 +488,7 @@ class _RoomScreenState extends State<RoomScreen> {
         },
       ));
       await engine.enableAudio();
+      // ہر یوزر (ہوسٹ بھی) پہلے صرف سننے والا بن کر داخل ہوتا ہے
       await engine.joinChannel(
         token: _isHost ? kHostToken : kGuestToken,
         channelId: kTestChannel,
@@ -499,7 +500,6 @@ class _RoomScreenState extends State<RoomScreen> {
           publishMicrophoneTrack: false,
         ),
       );
-      if (_isHost) await _takeSeat(1);
     } catch (e) {
       if (mounted) setState(() => _status = 'Audio error: $e');
     }
@@ -514,14 +514,54 @@ class _RoomScreenState extends State<RoomScreen> {
       _stopPublishing();
       if (mounted) setState(() => _onMic = false);
     }
+    final invite = (s.data()?['invite'] as num?)?.toInt();
+    if (invite != null && !_inviteOpen) _showInvite(invite);
   }
 
-  Future<void> _startPublishing() async {
+  /// سیٹ میوٹ ہو تو اس پر بیٹھے یوزر کا مائیک بند کرتا ہے
+  void _onRoomChanged(DocumentSnapshot<Map<String, dynamic>> s) {
+    _mutedSeats = ((s.data()?['mutedSeats'] ?? const []) as List)
+        .map((e) => (e as num).toInt())
+        .toSet();
+    if (_mySeat != null && !_muted && _mutedSeats.contains(_mySeat)) {
+      _toggleMute();
+    }
+  }
+
+  /// ہوسٹ کا بھیجا ہوا مائیک دعوت نامہ
+  Future<void> _showInvite(int seat) async {
+    if (!mounted) return;
+    _inviteOpen = true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Mic invitation'),
+        content: Text('The host invited you to take mic No.$seat'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Take the Mic')),
+        ],
+      ),
+    );
+    try {
+      if (!mounted) return;
+      await _me.update({'invite': FieldValue.delete()});
+      if (ok == true) await _takeSeat(seat, true);
+    } finally {
+      _inviteOpen = false;
+    }
+  }
+
+  Future<void> _startPublishing({bool muted = false}) async {
     await _engine?.updateChannelMediaOptions(const ChannelMediaOptions(
       clientRoleType: ClientRoleType.clientRoleBroadcaster,
       publishMicrophoneTrack: true,
     ));
-    await _engine?.muteLocalAudioStream(false);
+    await _engine?.muteLocalAudioStream(muted);
   }
 
   Future<void> _stopPublishing() async {
@@ -533,7 +573,7 @@ class _RoomScreenState extends State<RoomScreen> {
 
   /// Claims a seat (a specific one, or the first free one) in a transaction
   /// so two people can never take the same seat. Returns the seat number.
-  Future<int?> _claimSeat(int? wanted) async {
+  Future<int?> _claimSeat(int? wanted, bool invited) async {
     final perm = await Permission.microphone.request();
     if (!perm.isGranted) {
       if (mounted) setState(() => _status = 'Microphone permission needed');
@@ -544,7 +584,9 @@ class _RoomScreenState extends State<RoomScreen> {
       return await _db.runTransaction<int>((tx) async {
         final snap = await tx.get(_room);
         final data = snap.data() ?? {};
-        if (!_isHost && (data['micPermission'] ?? 'All') == 'Host only') {
+        if (!_isHost &&
+            !invited &&
+            (data['micPermission'] ?? 'All') == 'Host only') {
           throw 'Only the host can take the mic';
         }
         final locked = ((data['lockedSeats'] ?? const []) as List)
@@ -604,15 +646,17 @@ class _RoomScreenState extends State<RoomScreen> {
     } catch (_) {}
   }
 
-  Future<void> _takeSeat([int? wanted]) async {
-    final seat = await _claimSeat(wanted);
+  Future<void> _takeSeat([int? wanted, bool invited = false]) async {
+    final seat = await _claimSeat(wanted, invited);
     if (seat == null) return;
-    await _startPublishing();
+    final muted = _mutedSeats.contains(seat);
+    await _startPublishing(muted: muted);
+    if (muted) await _me.update({'muted': true});
     if (mounted) {
       setState(() {
         _mySeat = seat;
         _onMic = true;
-        _muted = false;
+        _muted = muted;
         _status = null;
       });
     }
@@ -633,6 +677,10 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Future<void> _toggleMute() async {
     final next = !_muted;
+    if (!next && !_isHost && _mutedSeats.contains(_mySeat)) {
+      _toast('This mic is muted by the host');
+      return;
+    }
     await _engine?.muteLocalAudioStream(next);
     await _me.update({'muted': next});
     if (mounted) setState(() => _muted = next);
@@ -685,19 +733,120 @@ class _RoomScreenState extends State<RoomScreen> {
       setState(() => _target = s.userId!);
       return;
     }
-    if (s.locked) {
+    _emptySeatSheet(s);
+  }
+
+  /// خالی سیٹ پر ٹیپ کرنے سے کھلنے والے آپشن
+  Future<void> _emptySeatSheet(MicSeat s) async {
+    if (s.locked && !_isHost) {
       _toast('This seat is locked');
       return;
     }
-    _takeSeat(s.number);
+    final seatMuted = _mutedSeats.contains(s.number);
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (c) {
+        Widget item(String label, String? value) => ListTile(
+              title: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 17),
+              ),
+              onTap: () => Navigator.pop(c, value),
+            );
+        Widget box(List<Widget> children) => Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Material(
+                color: const Color(0xFF4A2D52),
+                borderRadius: BorderRadius.circular(20),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                    mainAxisSize: MainAxisSize.min, children: children),
+              ),
+            );
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                box([
+                  if (!s.locked) item('Take the Mic', 'take'),
+                  if (_isHost) ...[
+                    if (!s.locked)
+                      item('Invite user to Take the mic', 'invite'),
+                    item(s.locked ? 'Unlock the Mic' : 'Lock the Mic', 'lock'),
+                    item(seatMuted ? 'Unmute the Mic' : 'Mute the Mic', 'mute'),
+                  ],
+                ]),
+                box([item('Cancel', null)]),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (action == null || !mounted) return;
+
+    try {
+      if (action == 'take') {
+        await _takeSeat(s.number);
+      } else if (action == 'invite') {
+        await _inviteUser(s.number);
+      } else if (action == 'lock') {
+        await _room.update({
+          'lockedSeats': s.locked
+              ? FieldValue.arrayRemove([s.number])
+              : FieldValue.arrayUnion([s.number]),
+        });
+      } else if (action == 'mute') {
+        await _room.update({
+          'mutedSeats': seatMuted
+              ? FieldValue.arrayRemove([s.number])
+              : FieldValue.arrayUnion([s.number]),
+        });
+      }
+    } catch (e) {
+      _toast(e.toString());
+    }
+  }
+
+  /// ہوسٹ روم کے کسی سننے والے کو مائیک پر بلاتا ہے
+  Future<void> _inviteUser(int seat) async {
+    final snap = await _room.collection('members').get();
+    final list = snap.docs
+        .where((d) => d.id != _user.uid && d.data()['onMic'] != true)
+        .toList();
+    if (!mounted) return;
+    if (list.isEmpty) {
+      _toast('No user to invite');
+      return;
+    }
+    final uid = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final d in list)
+              ListTile(
+                leading: const Icon(Icons.person),
+                title: Text((d.data()['name'] ?? 'User').toString()),
+                onTap: () => Navigator.pop(c, d.id),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (uid == null) return;
+    await _room.collection('members').doc(uid).update({'invite': seat});
+    _toast('Invitation sent');
   }
 
   Future<void> _onLongPressSeat(MicSeat s) async {
-    if (!_isHost) return;
-    final isMe = s.userId == _user.uid;
-    final canRemove = !s.isEmpty && !isMe;
-    final canLock = s.isEmpty;
-    if (!canRemove && !canLock) return;
+    if (!_isHost || s.isEmpty || s.userId == _user.uid) return;
 
     final action = await showModalBottomSheet<String>(
       context: context,
@@ -705,39 +854,26 @@ class _RoomScreenState extends State<RoomScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (canRemove)
-              ListTile(
-                leading: const Icon(Icons.mic_off),
-                title: const Text('Remove from mic'),
-                onTap: () => Navigator.pop(c, 'remove'),
-              ),
-            if (canLock)
-              ListTile(
-                leading: Icon(s.locked ? Icons.lock_open : Icons.lock),
-                title: Text(s.locked ? 'Unlock seat' : 'Lock seat'),
-                onTap: () => Navigator.pop(c, s.locked ? 'unlock' : 'lock'),
-              ),
+            ListTile(
+              leading: const Icon(Icons.mic_off),
+              title: const Text('Remove from mic'),
+              onTap: () => Navigator.pop(c, 'remove'),
+            ),
           ],
         ),
       ),
     );
-    if (action == null) return;
+    if (action != 'remove') return;
 
     try {
-      if (action == 'lock') {
-        await _room.update({'lockedSeats': FieldValue.arrayUnion([s.number])});
-      } else if (action == 'unlock') {
-        await _room.update({'lockedSeats': FieldValue.arrayRemove([s.number])});
-      } else if (action == 'remove' && s.userId != null) {
-        final batch = _db.batch();
-        batch.update(_room, {'seats.${s.number}': FieldValue.delete()});
-        batch.update(_room.collection('members').doc(s.userId), {
-          'onMic': false,
-          'muted': false,
-          'seat': FieldValue.delete(),
-        });
-        await batch.commit();
-      }
+      final batch = _db.batch();
+      batch.update(_room, {'seats.${s.number}': FieldValue.delete()});
+      batch.update(_room.collection('members').doc(s.userId), {
+        'onMic': false,
+        'muted': false,
+        'seat': FieldValue.delete(),
+      });
+      await batch.commit();
     } catch (e) {
       _toast(e.toString());
     }
@@ -1262,6 +1398,7 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   void dispose() {
     _meSub?.cancel();
+    _muteSub?.cancel();
     for (final l in _userListeners) {
       l.cancel();
     }
@@ -1563,7 +1700,7 @@ class _RoomScreenState extends State<RoomScreen> {
                           errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                         ),
                       ),
-                    if (!empty && s.muted == true)
+                    if (s.muted == true)
                       Positioned(
                         right: box * 0.08,
                         bottom: box * 0.08,
@@ -1865,6 +2002,9 @@ class _RoomScreenState extends State<RoomScreen> {
                 final locked = ((room['lockedSeats'] ?? const []) as List)
                     .map((e) => (e as num).toInt())
                     .toSet();
+                final mutedSeats = ((room['mutedSeats'] ?? const []) as List)
+                    .map((e) => (e as num).toInt())
+                    .toSet();
                 final announcement = (room['announcement'] ?? '') as String;
 
                 return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -1875,6 +2015,11 @@ class _RoomScreenState extends State<RoomScreen> {
                     for (final n in locked) {
                       if (n >= 1 && n <= kSeatCount) {
                         seats[n - 1].locked = true;
+                      }
+                    }
+                    for (final n in mutedSeats) {
+                      if (n >= 1 && n <= kSeatCount) {
+                        seats[n - 1].muted = true;
                       }
                     }
                     for (final d in docs) {
