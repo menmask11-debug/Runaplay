@@ -403,7 +403,7 @@ const IDN = {
   bd: { name: "BD", flag: "isBd", link: "leaderUid", parent: "leader" },
   leader: { name: "BD Leader", flag: "isBdLeader" }
 };
-const ROLES = [["isSuperAdmin", "Super Admin"], ["isStaffAdmin", "Admin"], ["isCs", "CS"], ["isAssistant", "Assistant"]];
+const ROLES = [["isManager", "Manager"], ["isSuperAdmin", "Super Admin"], ["isStaffAdmin", "Admin"], ["isCs", "CS"], ["isAssistant", "Assistant"]];
 
 async function identityHtml(d, L, C) {
   const nameOf = async uid => {
@@ -419,7 +419,7 @@ async function identityHtml(d, L, C) {
   if (!owner()) return h;
   h += `<div class="grp">Identity management</div>`;
   for (const [k, x] of Object.entries(IDN)) {
-    if (!d[x.flag]) h += C("➕", `Add ${x.name}`, x.parent ? `Under a ${IDN[x.parent].name}` : "Create leader identity", `id:add:${k}`);
+    if (!d[x.flag]) h += C("➕", `Add ${x.name}`, x.parent ? `${IDN[x.parent].name} ID is optional` : "Create leader identity", `id:add:${k}`);
     else {
       if (x.parent) h += C("🔀", `Transfer ${x.name}`, `Move to another ${IDN[x.parent].name}`, `id:move:${k}`);
       h += C("➖", `Remove ${x.name}`, "Detach from team", `id:remove:${k}`);
@@ -459,15 +459,18 @@ async function identityAct(cmd) {
     return done();
   }
   const p = IDN[x.parent];
-  const s = sheet(`<h2>${op === "add" ? "Add" : "Transfer"} ${x.name}</h2><p class="sub">${esc(who)}</p><label>${p.name} user ID</label><input class="field" id="pi" type="number" inputmode="numeric"><div class="err" id="pe"></div><button class="pri" id="ok">Save</button>`);
+  const s = sheet(`<h2>${op === "add" ? "Add" : "Transfer"} ${x.name}</h2><p class="sub">${esc(who)}</p><label>${p.name} user ID (optional, leave empty for none)</label><input class="field" id="pi" type="number" inputmode="numeric"><div class="err" id="pe"></div><button class="pri" id="ok">Save</button>`);
   s.q("#ok").onclick = async () => {
     const msg = t => s.q("#pe").textContent = t;
     s.q("#ok").disabled = true;
     try {
+      if (!s.q("#pi").value.trim()) {
+        await setDoc(ref, { [x.flag]: true, [x.link]: "" }, { merge: true });
+        s.close(); await done(); return;
+      }
       const t = await findUser(s.q("#pi").value);
       let bad = "";
       if (!t) bad = "User not found.";
-      else if (t.uid === U.id) bad = "Enter a different user's ID.";
       else if (!t.data[p.flag]) bad = `This user is not a ${p.name}.`;
       else if (!confirm(`Put ${who} under ${p.name} ${t.data.name || t.data.displayId}?`)) bad = " ";
       if (bad) { msg(bad); s.q("#ok").disabled = false; return; }
