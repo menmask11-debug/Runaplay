@@ -25,6 +25,7 @@ flutter:
   uses-material-design: true
   assets:
     - icon.png
+    - profile_cover.png
     - tag_manager.png
     - tag_super_admin.png
     - tag_admin.png
