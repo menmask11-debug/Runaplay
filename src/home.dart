@@ -32,8 +32,44 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _tab = 0;
+  Timer? _presenceTimer;
+
+  // Coins Seller اسکرین میں Online / Recently Active / Offline دکھانے کے لیے
+  // ایپ کھلی ہو تو ہر 2 منٹ بعد users/{uid}.lastSeen اپڈیٹ ہوتا رہتا ہے
+  Future<void> _touchPresence() async {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null) return;
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(u.uid)
+          .set({'lastSeen': FieldValue.serverTimestamp()},
+              SetOptions(merge: true));
+    } catch (_) {}
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _touchPresence();
+    _presenceTimer =
+        Timer.periodic(const Duration(minutes: 2), (_) => _touchPresence());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _touchPresence();
+  }
+
+  @override
+  void dispose() {
+    _presenceTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
