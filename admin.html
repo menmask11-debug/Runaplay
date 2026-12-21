@@ -359,13 +359,14 @@ async function renderDetail() {
   let body = "";
   if (tab === "Overview") body = L("🛡", "Account status", d.banned ? '<span class="pill bad">Blocked</span>' : '<span class="pill">Normal</span>') + L("🌍", "Region", esc(d.region || "-")) + L("🪙", "Coins", d.coins ?? 0) + L("💎", "Diamonds", d.diamonds ?? 0) + L("👑", "VIP", vipTxt("vip")) + L("💠", "SVIP", vipTxt("svip")) + L("🆔", "Long ID", `<small>${esc(d.id)}</small>`);
   if (tab === "Controls") body = `<div class="grp">Access controls</div>${C("⛔", d.banned ? "Unblock user" : "Block user", "Disable login access", "ban", "bad")}` +
-    (owner() ? `<div class="grp">User actions</div>${C("🌍", "Change region", esc(d.region || "None"), "region")}${C("✚", "Set short ID", "Give an ID from 1 to 99999", "setid")}${C("🪙", "Coins & diamonds", "Add or remove", "coins")}` : "");
+    (owner() ? `<div class="grp">User actions</div>${C("🌍", "Change region", esc(d.region || "None"), "region")}${C("✚", "Set short ID", "Give an ID from 1 to 99999", "setid")}${Number(d.displayId) >= 1 && Number(d.displayId) <= 99999 ? C("✖", "Remove short ID", "Go back to a normal ID", "rmid") : ""}${C("🪙", "Coins & diamonds", "Add or remove", "coins")}` : "");
   if (tab === "Props") {
     let bag = [];
     try { bag = (await getDocs(collection(db, "users", d.id, "bag"))).docs.map(x => ({ id: x.id, ...x.data() })); } catch {}
     body = bag.length ? bag.map(b => { const e = ts(b.expiresAt); return `<div class="line"><span class="t"><b>${esc(b.name)}</b><small class="sub">${esc(b.type)}${b.frameKind ? " · " + esc(b.frameKind) : ""}</small></span><span class="v">${e ? "until " + e.toLocaleDateString() : "forever"}</span>${owner() ? `<button class="go" data-rm="${esc(b.id)}" aria-label="Remove">✕</button>` : ""}</div>`; }).join("") : '<p class="sub" style="padding:16px 2px">No items in the Bag yet.</p>';
   }
   if (tab === "Identity") body = `<div class="grp">Identity</div>${L("🌍", "Region", esc(d.region || "-"))}${L("🪙", "Coin seller", d.isCoinSeller ? "Yes" : "No")}${L("💰", "Seller coins", d.sellerCoins ?? 0)}` + (owner() ? `<div class="grp">Management</div>${C("🪙", d.isCoinSeller ? "Remove coin seller" : "Make coin seller", "Seller portal access", "seller")}` : "");
+  if (tab === "Identity") body += await identityHtml(d, L, C);
 
   $("#ttl").textContent = "User Detail";
   $("#dock").hidden = !owner();
@@ -389,7 +390,91 @@ async function act(a) {
     s.q("#ok").onclick = async () => { await setDoc(ref, { region: s.q("#rg").value }, { merge: true }); s.close(); await refresh(); toast("Saved"); };
   }
   else if (a === "setid") setIdSheet();
+  else if (a === "rmid") await removeShortId();
   else if (a === "coins") coinSheet();
+  else if (a.startsWith("id:")) await identityAct(a.slice(3));
+}
+
+/* ---------- Identity: Host > Agency > BD > BD Leader, and staff roles ---------- */
+/* flag = the user holds this identity, link = field with the parent's uid */
+const IDN = {
+  host: { name: "Host", flag: "isHost", link: "agencyUid", parent: "agency" },
+  agency: { name: "Agency", flag: "isAgency", link: "bdUid", parent: "bd" },
+  bd: { name: "BD", flag: "isBd", link: "leaderUid", parent: "leader" },
+  leader: { name: "BD Leader", flag: "isBdLeader" }
+};
+const ROLES = [["isSuperAdmin", "Super Admin"], ["isStaffAdmin", "Admin"], ["isCs", "CS"], ["isAssistant", "Assistant"]];
+
+async function identityHtml(d, L, C) {
+  const nameOf = async uid => {
+    if (!uid) return "No link";
+    const x = await getDoc(doc(db, "users", uid));
+    return x.exists() ? `${esc(x.data().displayId ?? "-")} · ${esc(x.data().name || "User")}` : "Not found";
+  };
+  let h = `<div class="grp">Related identities</div>`;
+  for (const k of ["host", "agency", "bd"])
+    if (d[IDN[k].flag]) h += L("👥", `${IDN[k].name} → ${IDN[IDN[k].parent].name}`, await nameOf(d[IDN[k].link]));
+  const has = Object.values(IDN).filter(x => d[x.flag]).map(x => x.name);
+  h += L("🏷", "Identity", has.join(", ") || "None");
+  if (!owner()) return h;
+  h += `<div class="grp">Identity management</div>`;
+  for (const [k, x] of Object.entries(IDN)) {
+    if (!d[x.flag]) h += C("➕", `Add ${x.name}`, x.parent ? `Under a ${IDN[x.parent].name}` : "Create leader identity", `id:add:${k}`);
+    else {
+      if (x.parent) h += C("🔀", `Transfer ${x.name}`, `Move to another ${IDN[x.parent].name}`, `id:move:${k}`);
+      h += C("➖", `Remove ${x.name}`, "Detach from team", `id:remove:${k}`);
+    }
+  }
+  h += `<div class="grp">Administrator roles</div>`;
+  for (const [f, n] of ROLES) h += C("🛡", n, d[f] ? "Enabled (tap to remove)" : "Disabled (tap to add)", `id:role:${f}`);
+  return h;
+}
+
+async function identityAct(cmd) {
+  const [op, key] = cmd.split(":"), ref = doc(db, "users", U.id), who = U.name || U.id;
+  const done = async () => { await refresh(); toast("Saved"); };
+  if (op === "role") {
+    const n = ROLES.find(r => r[0] === key)[1];
+    if (!confirm(`${U[key] ? "Remove" : "Add"} ${n}: ${who}?`)) return;
+    await setDoc(ref, { [key]: !U[key] }, { merge: true });
+    return done();
+  }
+  const x = IDN[key];
+  if (op === "remove") {
+    /* someone still under this user? then they must be transferred first */
+    const child = Object.values(IDN).find(c => c.parent === key);
+    if (child) {
+      const r = await getDocs(query(collection(db, "users"), where(child.link, "==", U.id), limit(1)));
+      if (!r.empty) return toast(`First transfer or remove the ${child.name}s under this ${x.name}.`);
+    }
+    if (!confirm(`Remove ${x.name}: ${who}?`)) return;
+    const up = { [x.flag]: false };
+    if (x.link) up[x.link] = "";
+    await setDoc(ref, up, { merge: true });
+    return done();
+  }
+  if (!x.parent) {
+    if (!confirm(`Add ${x.name}: ${who}?`)) return;
+    await setDoc(ref, { [x.flag]: true }, { merge: true });
+    return done();
+  }
+  const p = IDN[x.parent];
+  const s = sheet(`<h2>${op === "add" ? "Add" : "Transfer"} ${x.name}</h2><p class="sub">${esc(who)}</p><label>${p.name} user ID</label><input class="field" id="pi" type="number" inputmode="numeric"><div class="err" id="pe"></div><button class="pri" id="ok">Save</button>`);
+  s.q("#ok").onclick = async () => {
+    const msg = t => s.q("#pe").textContent = t;
+    s.q("#ok").disabled = true;
+    try {
+      const t = await findUser(s.q("#pi").value);
+      let bad = "";
+      if (!t) bad = "User not found.";
+      else if (t.uid === U.id) bad = "Enter a different user's ID.";
+      else if (!t.data[p.flag]) bad = `This user is not a ${p.name}.`;
+      else if (!confirm(`Put ${who} under ${p.name} ${t.data.name || t.data.displayId}?`)) bad = " ";
+      if (bad) { msg(bad); s.q("#ok").disabled = false; return; }
+      await setDoc(ref, { [x.flag]: true, [x.link]: t.uid }, { merge: true });
+      s.close(); await done();
+    } catch (er) { msg(errText(er)); s.q("#ok").disabled = false; }
+  };
 }
 
 /* ---------- set short ID ---------- */
@@ -410,11 +495,32 @@ function setIdSheet() {
         const old = userSnap.data().displayId;
         if (old !== undefined && old !== null && String(old) !== String(newId)) tx.delete(doc(db, "displayIds", String(old)));
         tx.set(idRef, { uid: U.id, at: serverTimestamp() });
-        tx.update(userRef, { displayId: newId });
+        const up = { displayId: newId };
+        if (Number(old) > 99999) up.originalDisplayId = Number(old); /* to restore later */
+        tx.update(userRef, up);
       });
       s.close(); await refresh(); toast("ID changed");
     } catch (er) { msg(errText(er)); s.q("#ok").disabled = false; }
   };
+}
+
+/* remove short ID: give back the old normal ID, or the next one from the app's counter */
+async function removeShortId() {
+  if (!confirm(`Remove short ID ${U.displayId} from ${U.name || U.id}?`)) return;
+  await runTransaction(db, async tx => {
+    const userRef = doc(db, "users", U.id), counterRef = doc(db, "counters", "users");
+    const d = (await tx.get(userRef)).data() || {};
+    const cur = Number(d.displayId);
+    if (!(cur >= 1 && cur <= 99999)) throw new Error("This user has no short ID.");
+    let next = Number(d.originalDisplayId) || 0;
+    if (!next) {
+      next = Number((await tx.get(counterRef)).data()?.last ?? 100000) + 1;
+      tx.set(counterRef, { last: next }, { merge: true });
+    }
+    tx.delete(doc(db, "displayIds", String(cur)));
+    tx.update(userRef, { displayId: next });
+  });
+  await refresh(); toast("Short ID removed");
 }
 
 /* ---------- coins & diamonds ---------- */
