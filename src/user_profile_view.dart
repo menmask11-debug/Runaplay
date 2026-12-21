@@ -6,6 +6,7 @@ import 'equipped_frame.dart';
 import 'level_pill.dart';
 import 'profile_screen.dart';
 import 'rainbow_text.dart';
+import 'role_tags.dart';
 
 // Pehla tap   -> showUserCard(context, uid)  (chota card)
 // Card par tap -> UserFullProfilePage        (poora profile)
@@ -120,23 +121,7 @@ List<Widget> _chips(Map<String, dynamic> d) {
     LevelPill(kind: LevelKind.gem, level: _n(d, 'level')),
     LevelPill(kind: LevelKind.heart, level: _n(d, 'charmLevel')),
     LevelPill(kind: LevelKind.game, level: _n(d, 'gameLevel')),
-    if (d['isAgency'] == true)
-      _chip('Agency', const Color(0xFF5A0A1E), Colors.white),
-    if (d['isBd'] == true || d['isBD'] == true)
-      _chip('BD', Colors.green, Colors.white),
-    if (d['isBdLeader'] == true)
-      _chip('BD Leader', const Color(0xFF00695C), Colors.white),
-    if (d['isHost'] == true) _chip('Host', _pink, Colors.white),
-    // admin panel se diye gaye roles
-    if (d['isSuperAdmin'] == true)
-      _chip('Super Admin', const Color(0xFFB71C1C), Colors.white),
-    if (d['isStaffAdmin'] == true)
-      _chip('Admin', const Color(0xFFE65100), Colors.white),
-    if (d['isCs'] == true) _chip('CS', const Color(0xFF1565C0), Colors.white),
-    if (d['isAssistant'] == true)
-      _chip('Assistant', const Color(0xFF455A64), Colors.white),
-    if (d['isCoinSeller'] == true)
-      _chip('Coin Seller', _purple, Colors.white),
+    ...roleTags(d),
   ];
 }
 
