@@ -20,6 +20,13 @@ import 'game_panel.dart';
 const String kAgoraAppId = 'fd503a14fce6479a8f401c66785f92bb';
 const int kSeatCount = 10;
 
+// عارضی ٹیسٹ ٹوکن (صرف دو فونوں کی ٹیسٹنگ کے لیے)
+const String kTestChannel = 'test';
+const String kHostToken =
+    '007eJxTYCg5HFj1h39J1qZK610lP1b9z2/cZq6m8ih+lv3ZjtTiW/IKDGkppgbGiYYmacmpZibmlokWaSYGhslmZuYWpmmWRklJAU6a2Q2BjAyNFVxMTAyMYAjiszCUpBaXMDAwIYkYGhgYAQCPwSD5';
+const String kGuestToken =
+    '007eJxTYNj6iLmYR+zj85tX+FN1r+We5JC2tWZhlWSYsFw/QjVY+bkCQ1qKqYFxoqFJWnKqmYm5ZaJFmomBYbKZmbmFaZqlUVKSlZNmdkMgI8Mj3nIWJgZGMATxWRhKUotLGBiYkEQMDQwMAf7XHO4=';
+
 /// روم میں داخل ہونے پر چیٹ کے سب سے اوپر دکھنے والا ویلکم پیغام۔
 const String kWelcomeText = "Welcome everyone! Let's chat and have fun together.";
 
@@ -464,8 +471,12 @@ class _RoomScreenState extends State<RoomScreen> {
         onJoinChannelSuccess: (connection, elapsed) {
           if (!mounted) return;
           setState(() => _status = null);
+          _toast('چینل جڑ گیا');
           // مائیک پر پہلے سے ہیں تو دوبارہ publish کریں
           if (_onMic && !_muted) _startPublishing();
+        },
+        onUserJoined: (connection, uid, elapsed) {
+          _toast('دوسرا یوزر جڑ گیا: $uid');
         },
         onError: (err, msg) {
           if (mounted) setState(() => _status = 'Audio error: ${err.name} $msg');
@@ -478,9 +489,9 @@ class _RoomScreenState extends State<RoomScreen> {
       ));
       await engine.enableAudio();
       await engine.joinChannel(
-        token: '',
-        channelId: widget.roomId,
-        uid: 0,
+        token: _isHost ? kHostToken : kGuestToken,
+        channelId: kTestChannel,
+        uid: _isHost ? 1001 : 1002,
         options: const ChannelMediaOptions(
           clientRoleType: ClientRoleType.clientRoleAudience,
           channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
