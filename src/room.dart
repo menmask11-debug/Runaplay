@@ -17,7 +17,7 @@ import 'room_setting_page.dart';
 import 'room_tools_sheet.dart';
 import 'game_panel.dart';
 
-const String kAgoraAppId = '817fea9739a84f8da66f6a8ae74ba5cb';
+const String kAgoraAppId = 'fd503a14fce6479a8f401c66785f92bb';
 const int kSeatCount = 10;
 
 /// روم میں داخل ہونے پر چیٹ کے سب سے اوپر دکھنے والا ویلکم پیغام۔
@@ -458,6 +458,23 @@ class _RoomScreenState extends State<RoomScreen> {
       await engine.initialize(const RtcEngineContext(
         appId: kAgoraAppId,
         channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
+      ));
+      // آواز کے مسئلے کی وجہ اسکرین پر دکھانے کے لیے
+      engine.registerEventHandler(RtcEngineEventHandler(
+        onJoinChannelSuccess: (connection, elapsed) {
+          if (!mounted) return;
+          setState(() => _status = null);
+          // مائیک پر پہلے سے ہیں تو دوبارہ publish کریں
+          if (_onMic && !_muted) _startPublishing();
+        },
+        onError: (err, msg) {
+          if (mounted) setState(() => _status = 'Audio error: ${err.name} $msg');
+        },
+        onConnectionStateChanged: (connection, state, reason) {
+          if (mounted && state == ConnectionStateType.connectionStateFailed) {
+            setState(() => _status = 'Voice connection failed: ${reason.name}');
+          }
+        },
       ));
       await engine.enableAudio();
       await engine.joinChannel(
