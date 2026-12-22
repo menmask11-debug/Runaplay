@@ -878,34 +878,6 @@ class _RoomCard extends StatelessWidget {
                 ),
               ),
               Positioned(
-                top: 8,
-                right: 8,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0x66000000),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.local_fire_department_rounded,
-                          size: 15, color: Color(0xFFFF8A3D)),
-                      const SizedBox(width: 3),
-                      Text(
-                        '$listeners',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Positioned(
                 left: 10,
                 right: 10,
                 bottom: 10,
@@ -931,7 +903,7 @@ class _RoomCard extends StatelessWidget {
                         children: [
                           Text(_flagOf(country),
                               style: const TextStyle(fontSize: 12)),
-                          const SizedBox(width: 6),
+                          const Spacer(),
                           if (hostId.isNotEmpty) roomMemberCount(hostId),
                         ],
                       ),
