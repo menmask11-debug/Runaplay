@@ -227,7 +227,6 @@ class WalletScreen extends StatelessWidget {
   // ---- Coin package ----
   Widget _package(BuildContext context, String coins, String price) {
     return GestureDetector(
-      onTap: () => _showComingSoon(context),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
         decoration: BoxDecoration(
