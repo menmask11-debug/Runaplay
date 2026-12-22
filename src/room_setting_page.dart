@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -67,8 +68,8 @@ class _RoomSettingPageState extends State<RoomSettingPage> {
     try {
       final x = await _picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1024,
-        imageQuality: 85,
+        maxWidth: 600,
+        imageQuality: 70,
       );
       if (x == null) return;
       setState(() => s.coverPath = x.path);
@@ -172,8 +173,11 @@ class _RoomSettingPageState extends State<RoomSettingPage> {
     if (s.coverPath != null) {
       img = Image.file(File(s.coverPath!), fit: BoxFit.cover);
     } else if ((s.coverUrl ?? '').isNotEmpty) {
-      img = Image.network(
-        s.coverUrl!,
+      final u = s.coverUrl!;
+      img = Image(
+        image: u.startsWith('data:')
+            ? MemoryImage(base64Decode(u.substring(u.indexOf(',') + 1)))
+            : NetworkImage(u) as ImageProvider,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => const _CoverPlaceholder(),
       );
