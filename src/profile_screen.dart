@@ -1228,7 +1228,10 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
         final snap = await tx.get(myRef);
         final stock = ((snap.data()?['sellerCoins'] ?? 0) as num).toInt();
         if (stock < amount) throw Exception('not_enough');
-        tx.update(myRef, {'sellerCoins': FieldValue.increment(-amount)});
+        tx.update(myRef, {
+          'sellerCoins': FieldValue.increment(-amount),
+          'lastTransferTo': target.id,
+        });
         tx.update(target, {'sellerCoins': FieldValue.increment(amount)});
         tx.set(myRef.collection('seller_records').doc(), {
           'amount': -amount,
@@ -1371,7 +1374,10 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
         final stock = ((mySnap.data()?['sellerCoins'] ?? 0) as num).toInt();
         if (stock < amount) throw Exception('not_enough');
 
-        tx.update(myRef, {'sellerCoins': FieldValue.increment(-amount)});
+        tx.update(myRef, {
+          'sellerCoins': FieldValue.increment(-amount),
+          'lastTransferTo': target.id,
+        });
         tx.update(target, {'coins': FieldValue.increment(amount)});
         tx.set(myRef.collection('seller_records').doc(), {
           'amount': -amount,

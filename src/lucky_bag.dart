@@ -56,7 +56,11 @@ class _LuckyBagSheetState extends State<_LuckyBagSheet> {
         final snap = await tx.get(me);
         final have = ((snap.data()?['coins'] ?? 0) as num).toInt();
         if (have < _coins) throw 'Not enough coins';
-        tx.update(me, {'coins': have - _coins});
+        tx.update(me, {
+          'coins': have - _coins,
+          'lastBagRoom': widget.room.id,
+          'lastBagId': bag.id,
+        });
         tx.set(bag, {
           'type': 'luckybag',
           'uid': user.uid,
@@ -230,7 +234,11 @@ class _LuckyBagCardState extends State<LuckyBagCard> {
         share = min(share, left - (people - 1));
         tx.update(widget.bag, {'left': left - share, 'claimed.$uid': share});
         tx.update(db.collection('users').doc(uid),
-            {'coins': FieldValue.increment(share)});
+            {
+          'coins': FieldValue.increment(share),
+          'lastBagRoom': widget.bag.parent.parent!.id,
+          'lastBagId': widget.bag.id,
+        });
         return share;
       }, maxAttempts: 10);
       _say('You got $won coins');

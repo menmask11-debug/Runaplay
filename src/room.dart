@@ -1176,11 +1176,16 @@ class _RoomScreenState extends State<RoomScreen> {
         final snap = await tx.get(me);
         final coins = ((snap.data()?['coins'] ?? 0) as num).toInt();
         if (coins < total) throw 'Not enough coins';
-        tx.update(me, {'coins': coins - total});
-        tx.set(
-            to,
-            {'diamonds': FieldValue.increment((total * 0.5).floor())},
-            SetOptions(merge: true));
+        final self = to.id == me.id;
+        final reward = FieldValue.increment((total * 0.5).floor());
+        tx.update(me, {
+          'coins': coins - total,
+          'lastGiftTo': to.id,
+          if (self) 'diamonds': reward,
+        });
+        if (!self) {
+          tx.set(to, {'diamonds': reward}, SetOptions(merge: true));
+        }
       });
       await addGiftToRanks(
           senderId: _user.uid, receiverId: to.id, room: _room, coins: total);
