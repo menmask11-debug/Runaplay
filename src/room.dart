@@ -17,6 +17,7 @@ import 'rainbow_text.dart';
 import 'room_setting_page.dart';
 import 'room_tools_sheet.dart';
 import 'game_panel.dart';
+import 'wallet_screen.dart';
 import 'room_info_sheet.dart';
 import 'main.dart' show HomeScreen;
 import 'user_profile_view.dart';
@@ -801,7 +802,7 @@ class _RoomScreenState extends State<RoomScreen> {
   void _onTapSeat(MicSeat s) {
     if (!s.isEmpty) {
       // دوسرے یوزر پر ٹیپ کرنے سے گفٹ کے لیے بھی وہی منتخب ہوتا ہے
-      if (s.userId != _user.uid) setState(() => _target = s.userId!);
+      setState(() => _target = s.userId!);
       _seatMenu(s.userId!);
       return;
     }
@@ -1068,7 +1069,6 @@ class _RoomScreenState extends State<RoomScreen> {
 
   /// گفٹ بھیجتا ہے۔ کامیاب ہو تو null، ورنہ غلطی کا پیغام لوٹاتا ہے۔
   Future<String?> _sendGift(Gift gift, String targetName, int qty) async {
-    if (_target == _user.uid) return 'You cannot gift yourself';
     final total = gift.price * qty;
     final me = _db.collection('users').doc(_user.uid);
     final to = _db.collection('users').doc(_target);
@@ -1308,8 +1308,19 @@ class _RoomScreenState extends State<RoomScreen> {
                   padding: EdgeInsets.fromLTRB(16, 4, 16, 12 + bottomInset),
                   child: Row(
                     children: [
-                      GestureDetector(
-                        onTap: () => _toast('Wallet coming soon'),
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          Navigator.pop(c);
+                          Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => const WalletScreen()));
+                        },
                         child: Row(
                           children: [
                             _coinIcon(38),
@@ -1335,7 +1346,9 @@ class _RoomScreenState extends State<RoomScreen> {
                           ],
                         ),
                       ),
-                      const Spacer(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Container(
                         height: 50,
                         decoration: BoxDecoration(
@@ -1393,6 +1406,24 @@ class _RoomScreenState extends State<RoomScreen> {
                                         sending = true;
                                         msg = null;
                                       });
+                                      // کوائنز کم ہوں تو سیدھا Wallet
+                                      final doc = await _db
+                                          .collection('users')
+                                          .doc(_user.uid)
+                                          .get();
+                                      if (!c.mounted) return;
+                                      final have =
+                                          ((doc.data()?['coins'] ?? 0) as num)
+                                              .toInt();
+                                      if (have < g.price * qty) {
+                                        Navigator.pop(c);
+                                        Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                                builder: (_) =>
+                                                    const WalletScreen()));
+                                        return;
+                                      }
                                       final err =
                                           await _sendGift(g, targetName, qty);
                                       if (!c.mounted) return;
