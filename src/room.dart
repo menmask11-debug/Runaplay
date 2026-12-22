@@ -16,6 +16,8 @@ import 'rainbow_text.dart';
 import 'room_setting_page.dart';
 import 'room_tools_sheet.dart';
 import 'game_panel.dart';
+import 'room_info_sheet.dart';
+import 'user_profile_view.dart';
 
 const String kAgoraAppId = 'fd503a14fce6479a8f401c66785f92bb';
 const int kSeatCount = 10;
@@ -26,9 +28,6 @@ const String kHostToken =
     '007eJxTYCg5HFj1h39J1qZK610lP1b9z2/cZq6m8ih+lv3ZjtTiW/IKDGkppgbGiYYmacmpZibmlokWaSYGhslmZuYWpmmWRklJAU6a2Q2BjAyNFVxMTAyMYAjiszCUpBaXMDAwIYkYGhgYAQCPwSD5';
 const String kGuestToken =
     '007eJxTYNj6iLmYR+zj85tX+FN1r+We5JC2tWZhlWSYsFw/QjVY+bkCQ1qKqYFxoqFJWnKqmYm5ZaJFmomBYbKZmbmFaZqlUVKSlZNmdkMgI8Mj3nIWJgZGMATxWRhKUotLGBiYkEQMDQwMAf7XHO4=';
-
-/// روم میں داخل ہونے پر چیٹ کے سب سے اوپر دکھنے والا ویلکم پیغام۔
-const String kWelcomeText = "Welcome everyone! Let's chat and have fun together.";
 
 // روم کے رنگ (ریفرنس اسکرین شاٹ کے مطابق)
 const Color _kPink = Color(0xFFFF6FC3);
@@ -156,6 +155,9 @@ class _RoomScreenState extends State<RoomScreen> {
   Set<int> _mutedSeats = {}; // ہوسٹ کی میوٹ کی ہوئی سیٹیں
   bool _inviteOpen = false;
   Timer? _fxTimer;
+  Timer? _closeTimer;
+  Map<String, dynamic> _profile = {};
+  StreamSubscription? _profileSub;
   String? _fxImage;
   String? _fxEmoji;
   String? _fxText;
@@ -198,6 +200,9 @@ class _RoomScreenState extends State<RoomScreen> {
     super.initState();
     _target = widget.hostId;
     _watchUser(widget.hostId);
+    _profileSub = roomProfile(widget.hostId).snapshots().listen((s) {
+      if (mounted) setState(() => _profile = s.data() ?? {});
+    });
     _enter();
   }
 
@@ -455,6 +460,11 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   Future<void> _join() async {
+    if (_isHost) {
+      try {
+        await _room.update({'hostLeftAt': FieldValue.delete()});
+      } catch (_) {}
+    }
     await _me.set({
       'name': _user.displayName ?? 'User',
       'photo': _user.photoURL ?? '',
@@ -520,6 +530,23 @@ class _RoomScreenState extends State<RoomScreen> {
 
   /// سیٹ میوٹ ہو تو اس پر بیٹھے یوزر کا مائیک بند کرتا ہے
   void _onRoomChanged(DocumentSnapshot<Map<String, dynamic>> s) {
+    // Owner کے نکلنے کے 3 منٹ بعد روم بند ہوتا ہے
+    _closeTimer?.cancel();
+    final left = s.data()?['hostLeftAt'] as Timestamp?;
+    if (!_isHost && left != null) {
+      final wait = left
+          .toDate()
+          .add(const Duration(minutes: 3))
+          .difference(DateTime.now());
+      _closeTimer = Timer(wait.isNegative ? Duration.zero : wait, () async {
+        if (!mounted) return;
+        final nav = Navigator.of(context);
+        try {
+          await _room.delete();
+        } catch (_) {}
+        nav.popUntil((r) => r.isFirst);
+      });
+    }
     _mutedSeats = ((s.data()?['mutedSeats'] ?? const []) as List)
         .map((e) => (e as num).toInt())
         .toSet();
@@ -695,42 +722,61 @@ class _RoomScreenState extends State<RoomScreen> {
     if (mounted) setState(() => _speakerOff = next);
   }
 
-  /// اپنی سیٹ پر ٹیپ: مائیک بند/چالو یا مائیک چھوڑنا
-  Future<void> _ownSeatSheet() async {
+  /// بھری ہوئی سیٹ پر ٹیپ: مینو (Leave / Mute / Profile Card)
+  Future<void> _seatMenu(String uid) async {
+    final mine = uid == _user.uid;
     final a = await showModalBottomSheet<String>(
       context: context,
-      builder: (c) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: Icon(_muted ? Icons.mic : Icons.mic_off),
-              title: Text(_muted ? 'Unmute' : 'Mute'),
-              onTap: () => Navigator.pop(c, 'mute'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.logout),
-              title: const Text('Leave mic'),
-              onTap: () => Navigator.pop(c, 'leave'),
-            ),
-          ],
-        ),
-      ),
+      backgroundColor: Colors.transparent,
+      builder: (c) {
+        Widget item(String label, String? value) => ListTile(
+              title: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 17),
+              ),
+              onTap: () => Navigator.pop(c, value),
+            );
+        Widget box(List<Widget> children) => Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Material(
+                color: const Color(0xFF4A2D52),
+                borderRadius: BorderRadius.circular(20),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                    mainAxisSize: MainAxisSize.min, children: children),
+              ),
+            );
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              box([
+                if (mine) item('Leave the Mic', 'leave'),
+                if (mine) item(_muted ? 'Unmute' : 'Mute', 'mute'),
+                item('Profile Card', 'card'),
+              ]),
+              box([item('Cancel', null)]),
+            ],
+          ),
+        );
+      },
     );
-    if (a == 'mute') {
-      _toggleMute();
-    } else if (a == 'leave') {
+    if (a == null || !mounted) return;
+    if (a == 'leave') {
       _leaveMic();
+    } else if (a == 'mute') {
+      _toggleMute();
+    } else {
+      showUserCard(context, uid);
     }
   }
 
   void _onTapSeat(MicSeat s) {
     if (!s.isEmpty) {
-      if (s.userId == _user.uid) {
-        _ownSeatSheet();
-        return;
-      }
-      setState(() => _target = s.userId!);
+      // دوسرے یوزر پر ٹیپ کرنے سے گفٹ کے لیے بھی وہی منتخب ہوتا ہے
+      if (s.userId != _user.uid) setState(() => _target = s.userId!);
+      _seatMenu(s.userId!);
       return;
     }
     _emptySeatSheet(s);
@@ -884,7 +930,7 @@ class _RoomScreenState extends State<RoomScreen> {
     final d = snap.data() ?? {};
     final settings = RoomSettings(
       name: (d['title'] ?? widget.title) as String,
-      announcement: (d['announcement'] ?? '') as String,
+      announcement: announcementOf(_profile),
       memberFee: ((d['memberFee'] ?? 0) as num).toInt(),
       micPermission: (d['micPermission'] ?? 'All') as String,
       coverUrl: d['coverUrl'] as String?,
@@ -903,6 +949,8 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Future<void> _saveSettings(RoomSettings s) async {
     try {
+      await roomProfile(widget.hostId)
+          .set({'announcement': s.announcement}, SetOptions(merge: true));
       await _room.update({
         'title': s.name,
         'announcement': s.announcement,
@@ -1404,6 +1452,8 @@ class _RoomScreenState extends State<RoomScreen> {
     }
     _giftSub?.cancel();
     _fxTimer?.cancel();
+    _closeTimer?.cancel();
+    _profileSub?.cancel();
     _msgCtrl.dispose();
     final engine = _engine;
     if (engine != null) {
@@ -1413,7 +1463,7 @@ class _RoomScreenState extends State<RoomScreen> {
     if (n != null) _clearSeatKey(n);
     _me.delete();
     if (_isHost) {
-      _room.delete();
+      _room.update({'hostLeftAt': FieldValue.serverTimestamp()});
     }
     super.dispose();
   }
@@ -1489,8 +1539,11 @@ class _RoomScreenState extends State<RoomScreen> {
           Row(
             children: [
               // ہوسٹ کی گلابی گولی
-              Container(
-                padding: const EdgeInsets.fromLTRB(4, 4, 18, 4),
+              GestureDetector(
+                onTap: () => showRoomInfo(context,
+                    hostId: widget.hostId, name: name, roomNumber: id),
+                child: Container(
+                padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(30),
                   gradient: const LinearGradient(
@@ -1507,7 +1560,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     _avatar(photo, name, 22),
                     const SizedBox(width: 10),
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 110),
+                      constraints: const BoxConstraints(maxWidth: 90),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1532,8 +1585,10 @@ class _RoomScreenState extends State<RoomScreen> {
                         ],
                       ),
                     ),
+                    FavoriteHeart(hostId: widget.hostId),
                   ],
                 ),
+              ),
               ),
               const Spacer(),
               icon(
@@ -1717,14 +1772,23 @@ class _RoomScreenState extends State<RoomScreen> {
                   ],
                 ),
               ),
-              Text(
-                empty ? 'No.${s.number}' : (name.isEmpty ? 'User' : name),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: empty ? _kLavender : Colors.white,
-                  fontSize: 13,
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      empty ? 'No.${s.number}' : (name.isEmpty ? 'User' : name),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: empty ? _kLavender : Colors.white,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  if (!empty)
+                    roleTag(_profile, widget.hostId, s.userId!, size: 9),
+                ],
               ),
             ],
           );
@@ -1846,14 +1910,9 @@ class _RoomScreenState extends State<RoomScreen> {
         // سب سے اوپر کے مستقل پیغامات (ویلکم + اعلان)
         final heads = <Widget>[
           if (_tab == 0)
-            _msgBox(const Text(
-              kWelcomeText,
-              style: TextStyle(color: _kPink, fontSize: 18, height: 1.3),
-            )),
-          if (_tab == 0 && announcement.isNotEmpty)
             _msgBox(Text(
               '📢 $announcement',
-              style: const TextStyle(color: Color(0xFFFFD23F), fontSize: 15),
+              style: const TextStyle(color: _kPink, fontSize: 16),
             )),
         ];
 
@@ -2005,7 +2064,6 @@ class _RoomScreenState extends State<RoomScreen> {
                 final mutedSeats = ((room['mutedSeats'] ?? const []) as List)
                     .map((e) => (e as num).toInt())
                     .toSet();
-                final announcement = (room['announcement'] ?? '') as String;
 
                 return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                   stream: _membersStream,
@@ -2073,7 +2131,7 @@ class _RoomScreenState extends State<RoomScreen> {
                             _tabsRow(),
                             Expanded(
                               child: _chatOpen
-                                  ? _chatList(announcement)
+                                  ? _chatList(announcementOf(_profile))
                                   : const SizedBox.shrink(),
                             ),
                             _bottomBar(),
