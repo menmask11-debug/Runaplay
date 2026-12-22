@@ -10,6 +10,7 @@ import 'coins_seller_screen.dart';
 import 'cp_space_screen.dart' show openCpSpace;
 import 'daily_checkin_dialog.dart';
 import 'family_screen.dart' as new_family;
+import 'leaderboard.dart';
 import 'room.dart';
 import 'room_info_sheet.dart';
 import 'theme.dart';
@@ -117,6 +118,30 @@ class _HomeTabState extends State<HomeTab> {
     super.initState();
     // 7 Day Check-In: ہوم کھلنے کے بعد دن میں ایک بار دکھے گا
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowCheckIn());
+    _watchMyCountry();
+  }
+
+  // یوزر کا اپنا ملک (پروفائل کا Region): اس کے روم لسٹ میں سب سے اوپر آتے ہیں
+  String _myCountry = '';
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _myCountrySub;
+
+  void _watchMyCountry() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    _myCountrySub = FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .snapshots()
+        .listen((snap) {
+      final c = ((snap.data()?['country'] ?? '') as String).trim();
+      if (mounted && c != _myCountry) setState(() => _myCountry = c);
+    });
+  }
+
+  @override
+  void dispose() {
+    _myCountrySub?.cancel();
+    super.dispose();
   }
 
   String _dayKey(DateTime d) =>
@@ -190,7 +215,9 @@ class _HomeTabState extends State<HomeTab> {
         roomId = user.uid; // ہر یوزر کا ایک ہی روم
         roomData = {
           'title': title,
-          'country': _country == 'ALL' ? 'Pakistan' : _country,
+          'country': _myCountry.isNotEmpty
+              ? _myCountry
+              : (_country == 'ALL' ? 'Pakistan' : _country),
           'imageUrl': '',
           'listeners': 0,
           'hostId': user.uid,
@@ -198,6 +225,12 @@ class _HomeTabState extends State<HomeTab> {
           'createdAt': FieldValue.serverTimestamp(),
         };
         await rooms.doc(roomId).set(roomData);
+      }
+
+      // روم کا ملک مالک کے Region کے مطابق رکھیں
+      if (_myCountry.isNotEmpty && roomData['country'] != _myCountry) {
+        roomData['country'] = _myCountry;
+        await rooms.doc(roomId).update({'country': _myCountry});
       }
 
       if (!mounted) return;
@@ -410,6 +443,16 @@ class _HomeTabState extends State<HomeTab> {
       return (d.data()['country'] ?? '') == _country;
     }).toList();
 
+    // اپنے ملک کے روم پہلے، باقی نیچے (ہر حصے میں ترتیب وہی رہتی ہے)
+    if (_myCountry.isNotEmpty) {
+      bool local(QueryDocumentSnapshot<Map<String, dynamic>> d) =>
+          d.data()['country'] == _myCountry;
+      final sorted = [...docs.where(local), ...docs.where((d) => !local(d))];
+      docs
+        ..clear()
+        ..addAll(sorted);
+    }
+
     if (docs.isEmpty) {
       return const [
         SliverToBoxAdapter(
@@ -434,7 +477,7 @@ class _HomeTabState extends State<HomeTab> {
             crossAxisCount: 2,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 1,
+            childAspectRatio: 0.86,
           ),
           delegate: SliverChildBuilderDelegate(
             (context, i) {
@@ -769,7 +812,7 @@ class _QuickCards extends StatelessWidget {
           // Family: نئی فیملی اسکرین (family_screen.dart)
           final Widget page = label == 'Family'
               ? const new_family.FamilyScreen()
-              : const RankScreen();
+              : const LeaderboardScreen();
           Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => page),
@@ -842,78 +885,69 @@ class _RoomCard extends StatelessWidget {
     final g = _cardGradients[title.hashCode.abs() % _cardGradients.length];
     return GestureDetector(
       onTap: onTap,
-      // روم کی تصویر کے اوپر room_frame.png کا فریم
-      child: Container(
-        foregroundDecoration: const BoxDecoration(
-          image: DecorationImage(
-            image: AssetImage('room_frame.png'),
-            fit: BoxFit.fill,
+      // اوپر فریم والی تصویر، نیچے جھنڈا اور روم کا نام
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Container(
+          foregroundDecoration: const BoxDecoration(
+            image: DecorationImage(
+              image: AssetImage('room_frame.png'),
+              fit: BoxFit.fill,
+            ),
+          ),
+          padding: const EdgeInsets.all(7),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                imageUrl.isEmpty
+                    ? _fallback(g)
+                    : Image(
+                        image: imageUrl.startsWith('data:')
+                            ? MemoryImage(base64Decode(imageUrl
+                                .substring(imageUrl.indexOf(',') + 1)))
+                            : NetworkImage(imageUrl) as ImageProvider,
+                        gaplessPlayback: true,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => _fallback(g),
+                      ),
+                if (hostId.isNotEmpty)
+                  Positioned(
+                    right: 8,
+                    bottom: 8,
+                    child: DefaultTextStyle.merge(
+                      style: const TextStyle(color: Colors.white),
+                      child: roomMemberCount(hostId),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
-        padding: const EdgeInsets.all(7),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Stack(
-            fit: StackFit.expand,
+          ),
+          const SizedBox(height: 4),
+          Row(
             children: [
-              imageUrl.isEmpty
-                  ? _fallback(g)
-                  : Image(
-                      image: imageUrl.startsWith('data:')
-                          ? MemoryImage(base64Decode(imageUrl
-                              .substring(imageUrl.indexOf(',') + 1)))
-                          : NetworkImage(imageUrl) as ImageProvider,
-                      gaplessPlayback: true,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _fallback(g),
-                    ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x00000000), Color(0xCC000000)],
-                    stops: [0.5, 1.0],
+              Text(_flagOf(country), style: const TextStyle(fontSize: 14)),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
                   ),
-                ),
-              ),
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: 10,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    // جھنڈا + 🔥 Admin اور Member کی گنتی
-                    DefaultTextStyle.merge(
-                      style: const TextStyle(color: Colors.white),
-                      child: Row(
-                        children: [
-                          Text(_flagOf(country),
-                              style: const TextStyle(fontSize: 12)),
-                          const Spacer(),
-                          if (hostId.isNotEmpty) roomMemberCount(hostId),
-                        ],
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }

@@ -18,6 +18,7 @@ import 'rainbow_text.dart';
 import 'room_setting_page.dart';
 import 'room_tools_sheet.dart';
 import 'lucky_bag.dart';
+import 'leaderboard.dart';
 import 'store_screen.dart';
 import 'game_panel.dart';
 import 'wallet_screen.dart';
@@ -1173,6 +1174,8 @@ class _RoomScreenState extends State<RoomScreen> {
             {'diamonds': FieldValue.increment((total * 0.5).floor())},
             SetOptions(merge: true));
       });
+      await addGiftToRanks(
+          senderId: _user.uid, receiverId: to.id, room: _room, coins: total);
       try {
         await _room
             .collection('members')
