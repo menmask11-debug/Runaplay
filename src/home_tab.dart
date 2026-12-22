@@ -858,8 +858,12 @@ class _RoomCard extends StatelessWidget {
             children: [
               imageUrl.isEmpty
                   ? _fallback(g)
-                  : Image.network(
-                      imageUrl,
+                  : Image(
+                      image: imageUrl.startsWith('data:')
+                          ? MemoryImage(base64Decode(imageUrl
+                              .substring(imageUrl.indexOf(',') + 1)))
+                          : NetworkImage(imageUrl) as ImageProvider,
+                      gaplessPlayback: true,
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => _fallback(g),
                     ),
