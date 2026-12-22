@@ -135,7 +135,7 @@ void showRoomInfo(
     context: context,
     isScrollControlled: true,
     backgroundColor: const Color(0xFFFCF3FF),
-    builder: (c) => SizedBox(
+    builder: (c) => Container(
       // کی بورڈ کھلے تو شیٹ اوپر اٹھ جائے
       margin: EdgeInsets.only(bottom: MediaQuery.of(c).viewInsets.bottom),
       height: math.min(MediaQuery.of(c).size.height * 0.65,
