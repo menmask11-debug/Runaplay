@@ -1,8 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -35,6 +35,11 @@ String formatScore(num n) {
 
 /// Home ke "Family" tile aur Me tab ke "Family" option dono se yahi kholein:
 /// Navigator.push(context, MaterialPageRoute(builder: (_) => const FamilyScreen()));
+/// فیملی کی تصویر: عام لنک یا data:image دونوں
+ImageProvider _avatarImage(String v) => v.startsWith('data:')
+    ? MemoryImage(base64Decode(v.substring(v.indexOf(',') + 1)))
+    : NetworkImage(v) as ImageProvider;
+
 class FamilyScreen extends StatefulWidget {
   const FamilyScreen({super.key});
   @override
@@ -185,7 +190,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
               child: CircleAvatar(
                 radius: w * 0.25,
                 backgroundImage:
-                    (d['avatar'] ?? '') != '' ? NetworkImage(d['avatar']) : null,
+                    (d['avatar'] ?? '') != '' ? _avatarImage('${d['avatar']}') : null,
                 child: (d['avatar'] ?? '') == '' ? const Icon(Icons.groups) : null,
               ),
             ),
@@ -264,7 +269,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
         CircleAvatar(
           radius: 26,
           backgroundImage:
-              (d['avatar'] ?? '') != '' ? NetworkImage(d['avatar']) : null,
+              (d['avatar'] ?? '') != '' ? _avatarImage('${d['avatar']}') : null,
           child: (d['avatar'] ?? '') == '' ? const Icon(Icons.groups) : null,
         ),
         const SizedBox(width: 12),
@@ -326,7 +331,7 @@ class _CreateFamilyScreenState extends State<CreateFamilyScreen> {
 
   Future<void> _pickCover() async {
     final x = await ImagePicker().pickImage(
-        source: ImageSource.gallery, maxWidth: 800, imageQuality: 80);
+        source: ImageSource.gallery, maxWidth: 400, maxHeight: 400, imageQuality: 60);
     if (x != null && mounted) setState(() => _coverPath = x.path);
   }
 
@@ -346,7 +351,7 @@ class _CreateFamilyScreenState extends State<CreateFamilyScreen> {
     void check(Map<String, dynamic>? u) {
       if (u?['familyId'] != null) throw 'Aap pehle se family mein hain';
       if (((u?['coins'] ?? 0) as num) < kCreateFamilyCost) {
-        throw 'Coins kaafi nahi hain';
+        throw 'Insufficient balance';
       }
     }
 
@@ -354,12 +359,14 @@ class _CreateFamilyScreenState extends State<CreateFamilyScreen> {
       // upload se pehle check, taake bekaar upload na ho
       check((await userRef.get()).data());
 
+      // تصویر Firebase Storage کے بجائے چھوٹی کر کے Firestore میں محفوظ
       var avatar = '';
       if (_coverPath != null) {
-        final ref =
-            FirebaseStorage.instance.ref('families/${famRef.id}/cover.jpg');
-        await ref.putFile(File(_coverPath!));
-        avatar = await ref.getDownloadURL();
+        final bytes = await File(_coverPath!).readAsBytes();
+        if (bytes.length > 600 * 1024) {
+          throw 'تصویر بہت بڑی ہے، کوئی اور تصویر چنیں';
+        }
+        avatar = 'data:image/jpeg;base64,${base64Encode(bytes)}';
       }
 
       await db.runTransaction((tx) async {
