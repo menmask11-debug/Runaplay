@@ -146,6 +146,20 @@ class _RoomScreenState extends State<RoomScreen> {
   final _user = FirebaseAuth.instance.currentUser!;
   final _msgCtrl = TextEditingController();
   RtcEngine? _engine;
+  bool _speaking = false;
+  int _quiet = 0;
+
+  /// بولنا شروع یا بند ہونے پر ہی ڈیٹابیس میں لکھتا ہے
+  void _setSpeaking(bool loud) {
+    if (loud) {
+      _quiet = 0;
+    } else if (_speaking && ++_quiet < 3) {
+      return; // چھوٹے وقفے پر لہر نہ بجھے
+    }
+    if (loud == _speaking || !mounted) return;
+    _speaking = loud;
+    _me.update({'speaking': loud}).catchError((_) {});
+  }
   bool _onMic = false;
   bool _muted = false;
   bool _noiseOn = false;
@@ -515,6 +529,15 @@ class _RoomScreenState extends State<RoomScreen> {
           // مائیک پر پہلے سے ہیں تو دوبارہ publish کریں
           if (_onMic && !_muted) _startPublishing();
         },
+        onAudioVolumeIndication:
+            (connection, speakers, speakerNumber, totalVolume) {
+          // uid 0 = اسی فون کی اپنی آواز
+          for (final sp in speakers) {
+            if (sp.uid == 0) {
+              _setSpeaking(_onMic && !_muted && (sp.volume ?? 0) > 25);
+            }
+          }
+        },
         onError: (err, msg) {
           if (mounted) setState(() => _status = 'Audio error: ${err.name} $msg');
         },
@@ -525,6 +548,8 @@ class _RoomScreenState extends State<RoomScreen> {
         },
       ));
       await engine.enableAudio();
+      await engine.enableAudioVolumeIndication(
+          interval: 300, smooth: 3, reportVad: true);
       // ہر یوزر (ہوسٹ بھی) پہلے صرف سننے والا بن کر داخل ہوتا ہے
       await engine.joinChannel(
         token: _isHost ? kHostToken : kGuestToken,
@@ -1890,6 +1915,8 @@ class _RoomScreenState extends State<RoomScreen> {
                   alignment: Alignment.center,
                   clipBehavior: Clip.none,
                   children: [
+                    if (!empty && s.speaking && !s.muted)
+                      IgnorePointer(child: _VoiceWave(size: d)),
                     Container(
                       width: d,
                       height: d,
@@ -2302,6 +2329,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         seat.frameUrl = frameUrlFrom(u);
                         seat.displayId = u['displayId'];
                         seat.muted = m['muted'] == true;
+                        seat.speaking = m['speaking'] == true;
                       }
                     }
 
@@ -2433,4 +2461,50 @@ class _StarsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// بولنے والے کی سیٹ کے گرد پھیلتی ہوئی لہریں
+class _VoiceWave extends StatefulWidget {
+  final double size;
+  const _VoiceWave({required this.size});
+  @override
+  State<_VoiceWave> createState() => _VoiceWaveState();
+}
+
+class _VoiceWaveState extends State<_VoiceWave>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1200))
+    ..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) => Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            for (final t in [_c.value, (_c.value + 0.5) % 1])
+              Transform.scale(
+                scale: 1 + 0.45 * t,
+                child: Container(
+                  width: widget.size,
+                  height: widget.size,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                        color: const Color(0xFFFFD15A).withOpacity(1 - t),
+                        width: 2.5),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
 }
