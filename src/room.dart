@@ -12,10 +12,13 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'equipped_frame.dart';
+import 'effects_sheet.dart';
 import 'mic_seat_grid.dart';
 import 'rainbow_text.dart';
 import 'room_setting_page.dart';
 import 'room_tools_sheet.dart';
+import 'lucky_bag.dart';
+import 'store_screen.dart';
 import 'game_panel.dart';
 import 'wallet_screen.dart';
 import 'room_info_sheet.dart';
@@ -225,6 +228,9 @@ class _RoomScreenState extends State<RoomScreen> {
     _profileSub = roomProfile(widget.hostId).snapshots().listen((s) {
       if (mounted) setState(() => _profile = s.data() ?? {});
     });
+    RoomEffects.load().then((_) {
+      if (mounted) setState(() {});
+    });
     _enter();
   }
 
@@ -244,7 +250,11 @@ class _RoomScreenState extends State<RoomScreen> {
       for (final c in s.docChanges) {
         if (c.type != DocumentChangeType.added) continue;
         final m = c.doc.data();
-        if (m != null && m['type'] == 'gift') _showEffect(m);
+        if (m != null &&
+            m['type'] == 'gift' &&
+            RoomEffects.on(RoomEffects.gift)) {
+          _showEffect(m);
+        }
       }
     });
   }
@@ -352,6 +362,21 @@ class _RoomScreenState extends State<RoomScreen> {
     );
     if (key == null || !mounted) return;
     switch (key) {
+      case 'effects':
+        showEffectsSheet(context, onChanged: () {
+          if (!mounted) return;
+          setState(() {
+            if (!RoomEffects.on(RoomEffects.gift)) _fxImage = null;
+          });
+        });
+        break;
+      case 'luckybag':
+        showLuckyBag(context, _room);
+        break;
+      case 'store':
+        Navigator.push(
+            context, MaterialPageRoute(builder: (_) => StoreScreen()));
+        break;
       case 'setting':
         _openSettings();
         break;
@@ -672,9 +697,23 @@ class _RoomScreenState extends State<RoomScreen> {
     }
     final previous = _mySeat;
     try {
-      return await _db.runTransaction<int>((tx) async {
-        final snap = await tx.get(_room);
-        final data = snap.data() ?? {};
+      // جن سیٹوں والے یوزر جا چکے ہیں وہ ٹرانزیکشن سے پہلے چیک ہوتے ہیں۔
+      // ممبرز کا ڈیٹا بار بار بدلتا ہے (بولنے کی لہر)، اس لیے اسے
+      // ٹرانزیکشن کے اندر پڑھنے سے "aborted" ایرر آ سکتا ہے۔
+      final first = await _room.get();
+      final firstSeats = (first.data()?['seats'] ?? const {}) as Map;
+      final stale = <String, String>{}; // سیٹ نمبر -> پرانا uid
+      for (final e in firstSeats.entries) {
+        final n = int.tryParse('${e.key}');
+        if (n == null || e.value == _user.uid) continue;
+        final m = await _room.collection('members').doc('${e.value}').get();
+        if (!m.exists || m.data()?['seat'] != n) {
+          stale['$n'] = '${e.value}';
+        }
+      }
+
+      /// روم کے ڈیٹا سے سیٹ چنتا ہے
+      int choose(Map<String, dynamic> data) {
         if (!_isHost &&
             !invited &&
             (data['micPermission'] ?? 'All') == 'Host only') {
@@ -683,42 +722,56 @@ class _RoomScreenState extends State<RoomScreen> {
         final locked = ((data['lockedSeats'] ?? const []) as List)
             .map((e) => (e as num).toInt())
             .toSet();
-        final seats = Map<String, dynamic>.from((data['seats'] ?? const {}) as Map);
-
-        // Seats whose owner already left without clearing them count as free.
-        final stale = <int>{};
-        for (final e in seats.entries) {
-          final n = int.tryParse(e.key);
-          if (n == null) continue;
-          final m = await tx.get(_room.collection('members').doc('${e.value}'));
-          if (!m.exists || m.data()?['seat'] != n) stale.add(n);
-        }
+        final seats = (data['seats'] ?? const {}) as Map;
 
         bool free(int n) =>
             !locked.contains(n) &&
-            (seats['$n'] == null || seats['$n'] == _user.uid || stale.contains(n));
+            (seats['$n'] == null ||
+                seats['$n'] == _user.uid ||
+                seats['$n'] == stale['$n']);
 
-        int? pick = wanted;
-        if (pick != null) {
-          if (!free(pick)) throw 'Seat is not available';
-        } else {
-          for (var n = 1; n <= kSeatCount; n++) {
-            if (free(n)) {
-              pick = n;
-              break;
-            }
-          }
-          if (pick == null) throw 'No free seat';
+        if (wanted != null) {
+          if (!free(wanted)) throw 'Seat is not available';
+          return wanted;
         }
+        for (var n = 1; n <= kSeatCount; n++) {
+          if (free(n)) return n;
+        }
+        throw 'No free seat';
+      }
 
-        final updates = <String, dynamic>{'seats.$pick': _user.uid};
-        if (previous != null && previous != pick) {
-          updates['seats.$previous'] = FieldValue.delete();
+      Map<String, dynamic> roomUpdates(int pick) => {
+            'seats.$pick': _user.uid,
+            if (previous != null && previous != pick)
+              'seats.$previous': FieldValue.delete(),
+          };
+
+      Map<String, dynamic> myUpdates(int pick) =>
+          {'onMic': true, 'seat': pick, 'muted': false};
+
+      for (var attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await _db.runTransaction<int>((tx) async {
+            final snap = await tx.get(_room);
+            final pick = choose(snap.data() ?? {});
+            tx.update(_room, roomUpdates(pick));
+            tx.update(_me, myUpdates(pick));
+            return pick;
+          });
+        } on FirebaseException catch (e) {
+          if (e.code != 'aborted') rethrow;
+          await Future.delayed(Duration(milliseconds: 400 * (attempt + 1)));
         }
-        tx.update(_room, updates);
-        tx.update(_me, {'onMic': true, 'seat': pick, 'muted': false});
-        return pick;
-      });
+      }
+
+      // ٹرانزیکشن پھر بھی فیل ہو تو تازہ ڈیٹا دیکھ کر سیدھا لکھ دیں
+      final fresh = await _room.get(const GetOptions(source: Source.server));
+      final pick = choose(fresh.data() ?? {});
+      final batch = _db.batch();
+      batch.update(_room, roomUpdates(pick));
+      batch.update(_me, myUpdates(pick));
+      await batch.commit();
+      return pick;
     } catch (e) {
       _toast(e.toString());
       return null;
@@ -2193,6 +2246,11 @@ class _RoomScreenState extends State<RoomScreen> {
             final uid = (m['uid'] ?? '').toString();
             if (uid.isNotEmpty) _watchUser(uid);
 
+            if (m['type'] == 'luckybag') {
+              return LuckyBagCard(
+                  key: ValueKey(docs[i].id), bag: docs[i].reference, data: m);
+            }
+
             if (isGift) {
               return _msgBox(Text(
                 '${m['name']}: ${m['text']}',
@@ -2369,7 +2427,9 @@ class _RoomScreenState extends State<RoomScreen> {
                             ? savedName
                             : (m['name'] ?? '') as String;
                         seat.avatarUrl = photo.isEmpty ? null : photo;
-                        seat.frameUrl = frameUrlFrom(u);
+                        seat.frameUrl = RoomEffects.on(RoomEffects.frame)
+                            ? frameUrlFrom(u)
+                            : null;
                         seat.displayId = u['displayId'];
                         seat.muted = m['muted'] == true;
                         seat.speaking = m['speaking'] == true;
