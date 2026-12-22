@@ -146,6 +146,8 @@ class _RoomScreenState extends State<RoomScreen> {
   final _user = FirebaseAuth.instance.currentUser!;
   final _msgCtrl = TextEditingController();
   RtcEngine? _engine;
+  Timestamp? _joinedAt; // اس سے پرانی چیٹ نہیں دکھتی
+  final Map<String, int> _seatGifts = {};
   bool _speaking = false;
   int _quiet = 0;
 
@@ -511,7 +513,17 @@ class _RoomScreenState extends State<RoomScreen> {
       'photo': _user.photoURL ?? '',
       'onMic': false,
       'muted': false,
+      'joinedAt': FieldValue.serverTimestamp(),
     });
+    Timestamp joinedAt;
+    try {
+      final joined = await _me.get(const GetOptions(source: Source.server));
+      joinedAt = joined.data()?['joinedAt'] as Timestamp? ?? Timestamp.now();
+    } catch (_) {
+      joinedAt = Timestamp.now();
+    }
+    if (!mounted) return;
+    setState(() => _joinedAt = joinedAt);
     _meSub = _me.snapshots().listen(_onMeChanged);
     _muteSub = _room.snapshots().listen(_onRoomChanged);
     try {
@@ -1108,6 +1120,12 @@ class _RoomScreenState extends State<RoomScreen> {
             {'diamonds': FieldValue.increment((total * 0.5).floor())},
             SetOptions(merge: true));
       });
+      try {
+        await _room
+            .collection('members')
+            .doc(to.id)
+            .update({'giftTotal': FieldValue.increment(total)});
+      } catch (_) {} // وصول کنندہ روم میں نہ ہو
       final icon = gift.emoji.isEmpty ? '🎁' : gift.emoji;
       final times = qty > 1 ? ' x$qty' : '';
       await _room.collection('messages').add({
@@ -1997,6 +2015,9 @@ class _RoomScreenState extends State<RoomScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
+                  if (!empty)
+                    roleTag(_profile, widget.hostId, s.userId!, size: 9),
+                  if (!empty) const SizedBox(width: 3),
                   Flexible(
                     child: Text(
                       empty ? 'No.${s.number}' : (name.isEmpty ? 'User' : name),
@@ -2008,9 +2029,25 @@ class _RoomScreenState extends State<RoomScreen> {
                       ),
                     ),
                   ),
-                  if (!empty)
-                    roleTag(_profile, widget.hostId, s.userId!, size: 9),
                 ],
+              ),
+              // اس سیشن میں ملنے والے گفٹس کی کل قیمت
+              SizedBox(
+                height: 16,
+                child: !empty && (_seatGifts[s.userId] ?? 0) > 0
+                    ? FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          children: [
+                            _coinIcon(13),
+                            const SizedBox(width: 3),
+                            Text('${_seatGifts[s.userId]}',
+                                style: const TextStyle(
+                                    color: Color(0xFFFFD23F), fontSize: 12)),
+                          ],
+                        ),
+                      )
+                    : null,
               ),
             ],
           );
@@ -2122,7 +2159,11 @@ class _RoomScreenState extends State<RoomScreen> {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _msgStream,
       builder: (context, snap) {
-        var docs = snap.data?.docs ?? [];
+        final since = _joinedAt;
+        var docs = (snap.data?.docs ?? []).where((d) {
+          final at = d.data()['createdAt'] as Timestamp?;
+          return since != null && (at == null || at.compareTo(since) >= 0);
+        }).toList();
         if (_tab == 1) {
           docs = docs.where((d) => d.data()['type'] != 'gift').toList();
         } else if (_tab == 2) {
@@ -2322,6 +2363,8 @@ class _RoomScreenState extends State<RoomScreen> {
                             : (m['photo'] ?? '') as String;
 
                         seat.userId = d.id;
+                        _seatGifts[d.id] =
+                            (m['giftTotal'] as num?)?.toInt() ?? 0;
                         seat.userName = savedName.isNotEmpty
                             ? savedName
                             : (m['name'] ?? '') as String;
