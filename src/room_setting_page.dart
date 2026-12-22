@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'inline_edit.dart';
 
 /// روم کی سیٹنگز۔ room.dart اسی کلاس کو استعمال کرتی ہے۔
 class RoomSettings {
@@ -79,59 +80,18 @@ class _RoomSettingPageState extends State<RoomSettingPage> {
     }
   }
 
-  Future<String?> _askText(
-    String title,
-    String initial, {
-    int? maxLength,
-    TextInputType? type,
-    int maxLines = 1,
-  }) {
-    final c = TextEditingController(text: initial);
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          maxLength: maxLength,
-          keyboardType: type,
-          minLines: 1,
-          maxLines: maxLines,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, c.text.trim()),
-            child: const Text('Done'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _editName() async {
-    final v = await _askText('Room Name', s.name, maxLength: 30);
-    if (v == null || v.isEmpty) return;
+  Future<void> _editName(String v) async {
+    if (v.isEmpty) return;
     setState(() => s.name = v);
     await _save();
   }
 
-  Future<void> _editAnnouncement() async {
-    final v = await _askText('Announcement', s.announcement,
-        maxLength: 200, maxLines: 4);
-    if (v == null) return;
+  Future<void> _editAnnouncement(String v) async {
     setState(() => s.announcement = v);
     await _save();
   }
 
-  Future<void> _editFee() async {
-    final v = await _askText('Member Fee', '${s.memberFee}',
-        maxLength: 9, type: TextInputType.number);
-    if (v == null) return;
+  Future<void> _editFee(String v) async {
     final n = int.tryParse(v);
     if (n == null || n < 0) {
       _toast('Enter a valid number');
@@ -204,6 +164,25 @@ class _RoomSettingPageState extends State<RoomSettingPage> {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: _kMuted, fontSize: 16),
         ),
+      );
+
+  Widget _editRow(String label, String value, Widget shown,
+          Future<void> Function(String) save,
+          {int max = 30,
+          int lines = 1,
+          TextInputType? type,
+          bool last = false}) =>
+      InlineEdit(
+        value: value,
+        maxLength: max,
+        maxLines: lines,
+        type: type,
+        align: TextAlign.right,
+        onSave: save,
+        builder: (field, start) => _row(label,
+            value: field == null ? shown : SizedBox(width: 170, child: field),
+            onTap: start,
+            last: last),
       );
 
   Widget _row(
@@ -321,34 +300,24 @@ class _RoomSettingPageState extends State<RoomSettingPage> {
                     Center(child: _cover()),
                     const SizedBox(height: 24),
                     _card([
-                      _row(
-                        'Room Name',
-                        value: _valueText(s.name),
-                        onTap: _editName,
-                      ),
-                      _row(
-                        'Announcement',
-                        value: _valueText(s.announcement),
-                        onTap: _editAnnouncement,
-                      ),
-                      _row(
-                        'Member Fee',
-                        value: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Image.asset(
-                              'coin.png',
-                              width: 20,
-                              height: 20,
-                              fit: BoxFit.contain,
-                            ),
+                      _editRow('Room Name', s.name, _valueText(s.name),
+                          _editName),
+                      _editRow('Announcement', s.announcement,
+                          _valueText(s.announcement), _editAnnouncement,
+                          max: 200, lines: 4),
+                      _editRow(
+                          'Member Fee',
+                          '${s.memberFee}',
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            Image.asset('coin.png',
+                                width: 20, height: 20, fit: BoxFit.contain),
                             const SizedBox(width: 6),
                             _valueText('${s.memberFee}'),
-                          ],
-                        ),
-                        onTap: _editFee,
-                        last: true,
-                      ),
+                          ]),
+                          _editFee,
+                          max: 9,
+                          type: TextInputType.number,
+                          last: true),
                     ]),
                     _card([
                       _row(

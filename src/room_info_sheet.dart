@@ -1,6 +1,8 @@
+import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'inline_edit.dart';
 
 const String kDefaultAnnouncement =
     "Welcome everyone! Let's chat and have fun together.";
@@ -93,33 +95,6 @@ void showRoomInfo(
   final isOwner = me == hostId;
   final ref = roomProfile(hostId);
 
-  Future<void> editAnnouncement(BuildContext c, String current) async {
-    var text = current;
-    final result = await showDialog<String>(
-      context: c,
-      builder: (d) => AlertDialog(
-        title: const Text('Announcement'),
-        content: TextFormField(
-          initialValue: current,
-          maxLength: 200,
-          maxLines: 3,
-          onChanged: (v) => text = v,
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(d),
-              child: const Text('Cancel')),
-          TextButton(
-              onPressed: () => Navigator.pop(d, text.trim()),
-              child: const Text('Save')),
-        ],
-      ),
-    );
-    if (result != null) {
-      await ref.set({'announcement': result}, SetOptions(merge: true));
-    }
-  }
-
   Widget userTile(Map<String, dynamic> p, String uid) {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       key: ValueKey(uid),
@@ -161,7 +136,10 @@ void showRoomInfo(
     isScrollControlled: true,
     backgroundColor: const Color(0xFFFCF3FF),
     builder: (c) => SizedBox(
-      height: MediaQuery.of(c).size.height * 0.65,
+      // کی بورڈ کھلے تو شیٹ اوپر اٹھ جائے
+      margin: EdgeInsets.only(bottom: MediaQuery.of(c).viewInsets.bottom),
+      height: math.min(MediaQuery.of(c).size.height * 0.65,
+          MediaQuery.of(c).size.height - MediaQuery.of(c).viewInsets.bottom - 40),
       child: DefaultTabController(
         length: 2,
         child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -209,17 +187,25 @@ void showRoomInfo(
                                     fontSize: 26,
                                     fontWeight: FontWeight.bold)),
                           ),
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Announcement'),
-                            subtitle: Text(announcementOf(p)),
-                            trailing: isOwner
-                                ? IconButton(
-                                    icon: const Icon(Icons.edit),
-                                    onPressed: () => editAnnouncement(
-                                        context, announcementOf(p)),
-                                  )
-                                : null,
+                          InlineEdit(
+                            value: announcementOf(p),
+                            maxLength: 200,
+                            maxLines: 3,
+                            onSave: (v) async {
+                              await ref.set({'announcement': v},
+                                  SetOptions(merge: true));
+                            },
+                            builder: (field, start) => ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Announcement'),
+                              subtitle: field ?? Text(announcementOf(p)),
+                              trailing: isOwner
+                                  ? IconButton(
+                                      icon: const Icon(Icons.edit),
+                                      onPressed: start,
+                                    )
+                                  : null,
+                            ),
                           ),
                           const Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,

@@ -14,6 +14,7 @@ import 'bag_screen.dart';
 import 'cp_space_screen.dart';
 import 'equipped_frame.dart';
 import 'family_screen.dart';
+import 'inline_edit.dart';
 import 'store_screen.dart';
 import 'user_profile_view.dart';
 import 'vip_center.dart';
@@ -771,30 +772,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
     } catch (_) {}
   }
 
-  Future<String?> _ask(String title, String current, int max, int lines) {
-    var value = current;
-    return showDialog<String>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(title),
-        content: TextFormField(
-          initialValue: current,
-          maxLength: max,
-          maxLines: lines,
-          autofocus: true,
-          onChanged: (v) => value = v,
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () => Navigator.pop(c, value.trim()),
-              child: const Text('Save')),
-        ],
-      ),
-    );
-  }
-
   Future<String?> _choose(Map<String, String> options) {
     return showModalBottomSheet<String>(
       context: context,
@@ -808,9 +785,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
-  Future<void> _editName(String current) async {
-    final v = await _ask('User Name', current, 20, 1);
-    if (v == null) return;
+  Future<void> _editName(String v) async {
     if (v.isEmpty) return _toast('Name cannot be empty');
     if (!await _write({'name': v})) return;
     try {
@@ -980,7 +955,25 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   _card(Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _row('User Name', name, () => _editName(name)),
+                        InlineEdit(
+                          value: name,
+                          maxLength: 20,
+                          align: TextAlign.right,
+                          onSave: _editName,
+                          builder: (field, start) => field == null
+                              ? _row('User Name', name, start)
+                              : Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 14),
+                                  child: Row(children: [
+                                    const Text('User Name',
+                                        style: TextStyle(
+                                            fontSize: 15, color: _ink)),
+                                    const SizedBox(width: 12),
+                                    Expanded(child: field),
+                                  ]),
+                                ),
+                        ),
                         _row('Gender', gender, _editGender),
                         _row('Birthday', birthday, _editBirthday),
                         _row('Country', country, locked ? null : _editCountry),
@@ -989,31 +982,36 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           child: Text('About Me',
                               style: TextStyle(fontSize: 15, color: _ink)),
                         ),
-                        GestureDetector(
-                          onTap: () async {
-                            final v = await _ask('About Me', bio, 150, 5);
-                            if (v != null) await _write({'bio': v});
+                        InlineEdit(
+                          value: bio,
+                          maxLength: 150,
+                          maxLines: 4,
+                          onSave: (v) async {
+                            await _write({'bio': v});
                           },
-                          child: Container(
-                            width: double.infinity,
-                            height: 130,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                                color: const Color(0xFFF5F5F5),
-                                borderRadius: BorderRadius.circular(14)),
-                            child: Column(children: [
-                              Expanded(
-                                child: Align(
-                                    alignment: Alignment.topLeft,
-                                    child: Text(bio)),
-                              ),
-                              Align(
-                                alignment: Alignment.bottomRight,
-                                child: Text('${bio.length}/150',
-                                    style:
-                                        const TextStyle(color: Colors.grey)),
-                              ),
-                            ]),
+                          builder: (field, start) => GestureDetector(
+                            onTap: start,
+                            child: Container(
+                              width: double.infinity,
+                              height: 130,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                  color: const Color(0xFFF5F5F5),
+                                  borderRadius: BorderRadius.circular(14)),
+                              child: Column(children: [
+                                Expanded(
+                                  child: Align(
+                                      alignment: Alignment.topLeft,
+                                      child: field ?? Text(bio)),
+                                ),
+                                Align(
+                                  alignment: Alignment.bottomRight,
+                                  child: Text('${bio.length}/150',
+                                      style:
+                                          const TextStyle(color: Colors.grey)),
+                                ),
+                              ]),
+                            ),
                           ),
                         ),
                       ])),
