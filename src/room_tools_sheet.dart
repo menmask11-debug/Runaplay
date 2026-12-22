@@ -88,14 +88,7 @@ class _RoomToolsSheetState extends State<_RoomToolsSheet> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.start,
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration:
-                const BoxDecoration(shape: BoxShape.circle, color: _bubble),
-            alignment: Alignment.center,
-            child: icon,
-          ),
+          SizedBox(width: 52, height: 52, child: Center(child: icon)),
           const SizedBox(height: 6),
           Text(
             label,
@@ -109,16 +102,39 @@ class _RoomToolsSheetState extends State<_RoomToolsSheet> {
     );
   }
 
+  /// PNG آئیکن؛ تصویر نہ ملے تو fallback آئیکن گول دائرے میں دکھتا ہے۔
+  Widget _png(String name, Widget fallback) {
+    return Image.asset(
+      name,
+      width: 52,
+      height: 52,
+      fit: BoxFit.contain,
+      errorBuilder: (_, __, ___) => _circle(fallback),
+    );
+  }
+
+  Widget _circle(Widget child) {
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: const BoxDecoration(shape: BoxShape.circle, color: _bubble),
+      alignment: Alignment.center,
+      child: child,
+    );
+  }
+
   Widget _iconFor(_Tool t) {
-    if (t.key == 'pk') {
-      return const Text('PK',
-          style: TextStyle(
-              color: Color(0xFFD9382B),
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
-              fontSize: 17));
-    }
-    return Icon(t.icon, color: t.color, size: 24);
+    final Widget fallback = t.key == 'pk'
+        ? const Text('PK',
+            style: TextStyle(
+                color: Color(0xFFD9382B),
+                fontWeight: FontWeight.w900,
+                fontStyle: FontStyle.italic,
+                fontSize: 17))
+        : Icon(t.icon, color: t.color, size: 24);
+    // Supper Winner کی ابھی کوئی PNG نہیں ہے
+    if (t.key == 'winner') return _circle(fallback);
+    return _png('rt_${t.key}.png', fallback);
   }
 
   @override
@@ -162,25 +178,25 @@ class _RoomToolsSheetState extends State<_RoomToolsSheet> {
                       label: t.label,
                       onTap: () => Navigator.pop(context, t.key),
                     ),
-                  // Noise reduction: آئیکن پر چھوٹا سوئچ
                   _tile(
+                    // بند ہو تو آئیکن ہلکا، آن ہو تو پورا رنگ اور سبز نشان
                     icon: Stack(
-                      clipBehavior: Clip.none,
                       alignment: Alignment.center,
                       children: [
-                        const Icon(Icons.graphic_eq, color: _gold, size: 24),
-                        Positioned(
-                          bottom: -6,
-                          right: -10,
-                          child: Transform.scale(
-                            scale: 0.55,
-                            child: Switch(
-                              value: _noise,
-                              onChanged: _toggleNoise,
-                              activeColor: Colors.green,
-                            ),
-                          ),
+                        Opacity(
+                          opacity: _noise ? 1 : 0.45,
+                          child: _png(
+                              'rt_noise.png',
+                              const Icon(Icons.graphic_eq,
+                                  color: _gold, size: 24)),
                         ),
+                        if (_noise)
+                          const Positioned(
+                            top: 0,
+                            right: 0,
+                            child: Icon(Icons.check_circle,
+                                color: Colors.green, size: 16),
+                          ),
                       ],
                     ),
                     label: 'Noise reduction',
