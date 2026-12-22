@@ -6,9 +6,10 @@ import 'dart:math' as math;
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'equipped_frame.dart';
 import 'mic_seat_grid.dart';
@@ -17,6 +18,7 @@ import 'room_setting_page.dart';
 import 'room_tools_sheet.dart';
 import 'game_panel.dart';
 import 'room_info_sheet.dart';
+import 'main.dart' show HomeScreen;
 import 'user_profile_view.dart';
 
 const String kAgoraAppId = 'fd503a14fce6479a8f401c66785f92bb';
@@ -136,6 +138,9 @@ class RoomScreen extends StatefulWidget {
 }
 
 class _RoomScreenState extends State<RoomScreen> {
+  // ایک وقت میں صرف ایک روم چلتا ہے (Keep کے بعد بھی)
+  static _RoomScreenState? _active;
+  static Future<void>? _closing;
   final _db = FirebaseFirestore.instance;
   final _user = FirebaseAuth.instance.currentUser!;
   final _msgCtrl = TextEditingController();
@@ -263,6 +268,18 @@ class _RoomScreenState extends State<RoomScreen> {
           }
         }
       } catch (_) {}
+    }
+    if (!mounted) return;
+    // Keep کیا ہوا پرانا روم ہو تو پہلے اسے بند کریں
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final old = _active;
+    _active = this;
+    if (old != null && old != this && old.mounted) {
+      final route = ModalRoute.of(old.context);
+      if (route != null) Navigator.of(context).removeRoute(route);
+      WidgetsBinding.instance.scheduleFrame();
+      await WidgetsBinding.instance.endOfFrame;
     }
     if (!mounted) return;
     _listenGiftEffects();
@@ -460,9 +477,18 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   Future<void> _join() async {
+    await _closing;
+    if (!mounted) return;
     if (_isHost) {
       try {
         await _room.update({'hostLeftAt': FieldValue.delete()});
+      } catch (_) {}
+      try {
+        final p = await roomProfile(widget.hostId).get();
+        final cover = (p.data()?['coverUrl'] ?? '') as String;
+        if (cover.isNotEmpty) {
+          await _room.update({'coverUrl': cover, 'imageUrl': cover});
+        }
       } catch (_) {}
     }
     await _me.set({
@@ -949,8 +975,6 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Future<void> _saveSettings(RoomSettings s) async {
     try {
-      await roomProfile(widget.hostId)
-          .set({'announcement': s.announcement}, SetOptions(merge: true));
       await _room.update({
         'title': s.name,
         'announcement': s.announcement,
@@ -959,14 +983,21 @@ class _RoomScreenState extends State<RoomScreen> {
       });
       final path = s.coverPath;
       if (path != null && path != _uploadedCover) {
-        final ref =
-            FirebaseStorage.instance.ref('rooms/${widget.roomId}/cover.jpg');
-        await ref.putFile(File(path));
-        final url = await ref.getDownloadURL();
+        // تصویر Firestore میں ہی محفوظ ہوتی ہے (Storage کی ضرورت نہیں)
+        final bytes = await File(path).readAsBytes();
+        if (bytes.length > 600000) throw 'Image is too large';
+        final url = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+        await _room.update({'coverUrl': url, 'imageUrl': url});
         s.coverUrl = url;
         _uploadedCover = path;
-        await _room.update({'coverUrl': url});
       }
+      // مستقل کاپی: روم دوبارہ بنے تو بھی کور اور اعلان رہیں
+      try {
+        await roomProfile(widget.hostId).set({
+          'announcement': s.announcement,
+          if ((s.coverUrl ?? '').isNotEmpty) 'coverUrl': s.coverUrl,
+        }, SetOptions(merge: true));
+      } catch (_) {}
     } catch (e) {
       _toast('Could not save: $e');
     }
@@ -1445,6 +1476,7 @@ class _RoomScreenState extends State<RoomScreen> {
 
   @override
   void dispose() {
+    if (_active == this) _active = null;
     _meSub?.cancel();
     _muteSub?.cancel();
     for (final l in _userListeners) {
@@ -1457,7 +1489,10 @@ class _RoomScreenState extends State<RoomScreen> {
     _msgCtrl.dispose();
     final engine = _engine;
     if (engine != null) {
-      engine.leaveChannel().then((_) => engine.release());
+      _closing = engine
+          .leaveChannel()
+          .then((_) => engine.release())
+          .catchError((_) {});
     }
     final n = _mySeat;
     if (n != null) _clearSeatKey(n);
@@ -1512,6 +1547,135 @@ class _RoomScreenState extends State<RoomScreen> {
             )
           : null,
     );
+  }
+
+  /// پاور بٹن: Keep یا Exit
+  Future<void> _powerMenu() async {
+    Widget button(BuildContext c, IconData icon, String label, String value) =>
+        GestureDetector(
+          onTap: () => Navigator.pop(c, value),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 70,
+                height: 70,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  gradient: const LinearGradient(
+                      colors: [Color(0xFFB36BFF), Color(0xFF5B22B8)]),
+                  border: Border.all(color: const Color(0xFFE5C8FF), width: 2),
+                ),
+                child: Icon(icon, color: Colors.white, size: 38),
+              ),
+              const SizedBox(height: 10),
+              Text(label,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      decoration: TextDecoration.none)),
+            ],
+          ),
+        );
+
+    final choice = await showGeneralDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'close',
+      barrierColor: const Color(0xD96A1FC2),
+      pageBuilder: (c, _, __) => SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 60),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                button(c, Icons.picture_in_picture_alt, 'Keep', 'keep'),
+                button(c, Icons.logout, 'Exit', 'exit'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'exit') {
+      Navigator.of(context).pop();
+    } else if (choice == 'keep') {
+      _keepRoom();
+    }
+  }
+
+  /// روم پیچھے چلتا رہے اور یوزر باقی ایپ دیکھ سکے
+  void _keepRoom() {
+    final roomRoute = ModalRoute.of(context);
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (c) => Stack(
+        children: [
+          const HomeScreen(),
+          Positioned(
+            right: 12,
+            bottom: 110,
+            child: FloatingActionButton(
+              heroTag: null,
+              tooltip: 'Back to room',
+              backgroundColor: const Color(0xFF7A3FE0),
+              onPressed: () =>
+                  Navigator.of(c).popUntil((r) => r == roomRoute),
+              child: const Icon(Icons.mic, color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    ));
+  }
+
+  /// روم کی دعوت WhatsApp وغیرہ پر
+  Future<void> _shareRoom(String name, String id) async {
+    final text = "Join $name's room on RunaPlay! Room ID: $id";
+    final encoded = Uri.encodeComponent(text);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.chat, color: Colors.green),
+              title: const Text('WhatsApp'),
+              onTap: () =>
+                  Navigator.pop(c, 'https://wa.me/?text=$encoded'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.send, color: Colors.blue),
+              title: const Text('Telegram'),
+              onTap: () => Navigator.pop(
+                  c, 'https://t.me/share/url?url=RunaPlay&text=$encoded'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.copy),
+              title: const Text('Copy'),
+              onTap: () => Navigator.pop(c, 'copy'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null) return;
+    if (choice == 'copy') {
+      await Clipboard.setData(ClipboardData(text: text));
+      _toast('Copied');
+      return;
+    }
+    try {
+      final ok = await launchUrl(Uri.parse(choice),
+          mode: LaunchMode.externalApplication);
+      if (!ok) _toast('Could not open');
+    } catch (e) {
+      _toast('Could not open: $e');
+    }
   }
 
   Widget _topBar(Map<String, dynamic> room, int memberCount) {
@@ -1598,7 +1762,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   child: const Icon(Icons.reply_outlined,
                       color: Colors.white, size: 32),
                 ),
-                () => _toast('Share coming soon'),
+                () => _shareRoom(name, id),
               ),
               icon(
                 const Icon(Icons.warning_amber_rounded,
@@ -1608,7 +1772,7 @@ class _RoomScreenState extends State<RoomScreen> {
               icon(
                 const Icon(Icons.power_settings_new_rounded,
                     color: Colors.white, size: 32),
-                () => Navigator.of(context).maybePop(),
+                _powerMenu,
               ),
             ],
           ),
