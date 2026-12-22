@@ -25,6 +25,18 @@ flutter:
   uses-material-design: true
   assets:
     - icon.png
+    - rt_youtube.png
+    - rt_luckybag.png
+    - rt_pk.png
+    - rt_music.png
+    - rt_store.png
+    - rt_setting.png
+    - rt_clear.png
+    - rt_lock.png
+    - rt_mic.png
+    - rt_theme.png
+    - rt_effects.png
+    - rt_noise.png
     - room_tag_owner.png
     - room_tag_admin.png
     - room_tag_member.png
