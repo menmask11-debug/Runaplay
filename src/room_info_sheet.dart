@@ -20,25 +20,24 @@ List<String> _ids(Map<String, dynamic> p, String key) =>
 /// اونر = تاج، ایڈمن = شیلڈ، ممبر = انسان
 Widget roleTag(Map<String, dynamic> p, String hostId, String uid,
     {double size = 14}) {
-  final IconData icon;
-  final Color color;
+  final String image;
   if (uid == hostId) {
-    icon = Icons.workspace_premium;
-    color = const Color(0xFFFFB300);
+    image = 'room_tag_owner.png';
   } else if (_ids(p, 'admins').contains(uid)) {
-    icon = Icons.shield;
-    color = const Color(0xFF29B6F6);
+    image = 'room_tag_admin.png';
   } else if (_ids(p, 'joined').contains(uid)) {
-    icon = Icons.person;
-    color = const Color(0xFF66BB6A);
+    image = 'room_tag_member.png';
   } else {
     return const SizedBox.shrink();
   }
-  return Container(
-    margin: const EdgeInsets.only(left: 3),
-    padding: const EdgeInsets.all(2),
-    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-    child: Icon(icon, size: size, color: Colors.white),
+  return Padding(
+    padding: const EdgeInsets.only(left: 3),
+    child: Image.asset(
+      image,
+      width: size * 1.6,
+      height: size * 1.6,
+      filterQuality: FilterQuality.high,
+    ),
   );
 }
 
