@@ -8,6 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -27,14 +28,8 @@ import 'main.dart' show HomeScreen;
 import 'user_profile_view.dart';
 
 const String kAgoraAppId = 'fd503a14fce6479a8f401c66785f92bb';
+const String kTokenServer = 'https://solitary-cake-8d87.menmask11.workers.dev';
 const int kSeatCount = 10;
-
-// عارضی ٹیسٹ ٹوکن (صرف دو فونوں کی ٹیسٹنگ کے لیے)
-const String kTestChannel = 'test';
-const String kHostToken =
-    '007eJxTYCg5HFj1h39J1qZK610lP1b9z2/cZq6m8ih+lv3ZjtTiW/IKDGkppgbGiYYmacmpZibmlokWaSYGhslmZuYWpmmWRklJAU6a2Q2BjAyNFVxMTAyMYAjiszCUpBaXMDAwIYkYGhgYAQCPwSD5';
-const String kGuestToken =
-    '007eJxTYNj6iLmYR+zj85tX+FN1r+We5JC2tWZhlWSYsFw/QjVY+bkCQ1qKqYFxoqFJWnKqmYm5ZaJFmomBYbKZmbmFaZqlUVKSlZNmdkMgI8Mj3nIWJgZGMATxWRhKUotLGBiYkEQMDQwMAf7XHO4=';
 
 // روم کے رنگ (ریفرنس اسکرین شاٹ کے مطابق)
 const Color _kPink = Color(0xFFFF6FC3);
@@ -584,6 +579,12 @@ class _RoomScreenState extends State<RoomScreen> {
             }
           }
         },
+        // ٹوکن ختم ہونے سے پہلے نیا لے لیں
+        onTokenPrivilegeWillExpire: (connection, token) async {
+          try {
+            await engine.renewToken(await _fetchToken());
+          } catch (_) {}
+        },
         onError: (err, msg) {
           if (mounted) setState(() => _status = 'Audio error: ${err.name} $msg');
         },
@@ -598,9 +599,9 @@ class _RoomScreenState extends State<RoomScreen> {
           interval: 300, smooth: 3, reportVad: true);
       // ہر یوزر (ہوسٹ بھی) پہلے صرف سننے والا بن کر داخل ہوتا ہے
       await engine.joinChannel(
-        token: _isHost ? kHostToken : kGuestToken,
-        channelId: kTestChannel,
-        uid: _isHost ? 1001 : 1002,
+        token: await _fetchToken(),
+        channelId: widget.roomId, // ہر روم کی الگ آواز
+        uid: 0, // Agora ہر یوزر کو الگ نمبر خود دیتا ہے
         options: const ChannelMediaOptions(
           clientRoleType: ClientRoleType.clientRoleAudience,
           channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
@@ -611,6 +612,17 @@ class _RoomScreenState extends State<RoomScreen> {
     } catch (e) {
       if (mounted) setState(() => _status = 'Audio error: $e');
     }
+  }
+
+  Future<String> _fetchToken() async {
+    final idToken = await _user.getIdToken();
+    final url = Uri.parse(kTokenServer)
+        .replace(queryParameters: {'channel': widget.roomId});
+    final res = await http.get(url, headers: {
+      'Authorization': 'Bearer $idToken'
+    }).timeout(const Duration(seconds: 15));
+    if (res.statusCode != 200) throw 'Token server error ${res.statusCode}';
+    return jsonDecode(res.body)['token'] as String;
   }
 
   // If the host removes me from the mic, stop publishing on this device.
@@ -1692,6 +1704,16 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
+  // روم کی DP لنک بھی ہو سکتی ہے اور data:image بھی
+  Widget _roomAvatar(String url, String name, double radius) {
+    if (!url.startsWith('data:')) return _avatar(url, name, radius);
+    return CircleAvatar(
+      radius: radius,
+      backgroundImage:
+          MemoryImage(base64Decode(url.substring(url.indexOf(',') + 1))),
+    );
+  }
+
   /// پاور بٹن: Keep یا Exit
   Future<void> _powerMenu() async {
     Widget button(BuildContext c, IconData icon, String label, String value) =>
@@ -1824,9 +1846,14 @@ class _RoomScreenState extends State<RoomScreen> {
   Widget _topBar(Map<String, dynamic> room, int memberCount) {
     final hu = _userCache[widget.hostId] ?? <String, dynamic>{};
     final savedName = (hu['name'] ?? '').toString().trim();
-    final name =
+    final ownerName =
         savedName.isNotEmpty ? savedName : (room['hostName'] ?? 'Host').toString();
-    final photo = (hu['photoUrl'] ?? '').toString().trim();
+    // اوپر روم کا نام دکھائیں؛ نام خالی ہو تو مالک کا
+    final title = (room['title'] ?? widget.title).toString().trim();
+    final name = title.isNotEmpty ? title : ownerName;
+    // روم کی اپنی DP (مالک کی پروفائل DP نہیں)
+    final roomDp =
+        (room['coverUrl'] ?? room['imageUrl'] ?? '').toString().trim();
     final id = hu['displayId'] != null
         ? hu['displayId'].toString()
         : (widget.roomId.length > 6
@@ -1864,7 +1891,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _avatar(photo, name, 22),
+                    _roomAvatar(roomDp, name, 22),
                     const SizedBox(width: 10),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 90),
@@ -1949,7 +1976,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
               ),
               const Spacer(),
-              _avatar(photo, name, 16),
+              _roomAvatar(roomDp, name, 16),
               const SizedBox(width: 10),
               Container(
                 width: 44,
