@@ -517,7 +517,7 @@ class _HomeTabState extends State<HomeTab> {
       ];
     }
     final myId = FirebaseAuth.instance.currentUser?.uid;
-    final docs = snap.data!.docs.where((d) {
+    var docs = snap.data!.docs.where((d) {
       // Owner کو نکلے 3 منٹ سے زیادہ ہو گئے ہوں تو روم لسٹ میں نہ دکھے
       final left = d.data()['hostLeftAt'];
       if (left is Timestamp &&
@@ -534,9 +534,7 @@ class _HomeTabState extends State<HomeTab> {
       bool local(QueryDocumentSnapshot<Map<String, dynamic>> d) =>
           d.data()['country'] == _myCountry;
       final sorted = [...docs.where(local), ...docs.where((d) => !local(d))];
-      docs
-        ..clear()
-        ..addAll(sorted);
+      docs = sorted;
     }
 
     if (docs.isEmpty) {
