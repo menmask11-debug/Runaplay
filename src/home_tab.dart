@@ -434,7 +434,7 @@ class _HomeTabState extends State<HomeTab> {
             crossAxisCount: 2,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 0.88,
+            childAspectRatio: 1,
           ),
           delegate: SliverChildBuilderDelegate(
             (context, i) {
@@ -842,17 +842,17 @@ class _RoomCard extends StatelessWidget {
     final g = _cardGradients[title.hashCode.abs() % _cardGradients.length];
     return GestureDetector(
       onTap: onTap,
+      // روم کی تصویر کے اوپر room_frame.png کا فریم
       child: Container(
-        foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: kGold, width: 1.6),
+        foregroundDecoration: const BoxDecoration(
+          image: DecorationImage(
+            image: AssetImage('room_frame.png'),
+            fit: BoxFit.fill,
+          ),
         ),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: const [BoxShadow(color: Color(0x77E9B965), blurRadius: 10)],
-        ),
+        padding: const EdgeInsets.all(7),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(12),
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -878,8 +878,8 @@ class _RoomCard extends StatelessWidget {
                 ),
               ),
               Positioned(
-                left: 10,
-                right: 10,
+                left: 12,
+                right: 12,
                 bottom: 10,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
