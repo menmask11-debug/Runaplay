@@ -85,23 +85,116 @@ class HomeTab extends StatefulWidget {
 
 class _HomeTabState extends State<HomeTab> {
   String _country = 'ALL';
-  bool _mine = false;
+  int _tab = 1; // 0 = Mine, 1 = Hot, 2 = Message
+  int _sub = 0; // 0 = Visited, 1 = Follow, 2 = Joined
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>? _mineFuture;
 
-  Widget _topTab(String label, bool mine) {
-    final on = _mine == mine;
+  void _selectTab(int tab) {
+    setState(() {
+      _tab = tab;
+      if (tab == 0) _mineFuture = _loadMine();
+    });
+  }
+
+  Widget _topTab(String label, int tab) {
+    final on = _tab == tab;
     return GestureDetector(
-      onTap: () => setState(() => _mine = mine),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _selectTab(tab),
       child: Padding(
-        padding: const EdgeInsets.only(left: 14),
+        padding: const EdgeInsets.only(right: 24, top: 8, bottom: 8),
         child: AnimatedDefaultTextStyle(
           duration: const Duration(milliseconds: 200),
           style: TextStyle(
-            fontSize: on ? 19 : 15,
-            fontWeight: on ? FontWeight.w800 : FontWeight.w500,
-            color: on ? kGold : kLilac,
+            fontSize: on ? 22 : 17,
+            fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+            color: on ? kGold : Colors.white,
           ),
           child: Text(label),
         ),
+      ),
+    );
+  }
+
+  /// Mine ٹیب: Visited / Follow / Joined روم
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _loadMine() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return [];
+    final db = FirebaseFirestore.instance;
+    final user = db.collection('users').doc(uid);
+    List<String> hosts;
+    if (_sub == 0) {
+      final data = (await user.get()).data() ?? {};
+      final visited = (data['visited'] as Map?) ?? {};
+      final entries = visited.entries.toList()
+        ..sort((a, b) {
+          int time(dynamic v) =>
+              v is Timestamp ? v.millisecondsSinceEpoch : 0;
+          return time(b.value).compareTo(time(a.value));
+        });
+      hosts = [for (final e in entries) '${e.key}'];
+    } else if (_sub == 1) {
+      final snap = await user.collection('favorite_rooms').get();
+      hosts = [for (final d in snap.docs) d.id];
+    } else {
+      final snap = await db
+          .collection('room_profiles')
+          .where('joined', arrayContains: uid)
+          .get();
+      hosts = [for (final d in snap.docs) d.id];
+    }
+    hosts = hosts.take(50).toList();
+
+    final byHost = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    for (var i = 0; i < hosts.length; i += 10) {
+      final snap = await db
+          .collection('rooms')
+          .where('hostId', whereIn: hosts.skip(i).take(10).toList())
+          .get();
+      for (final d in snap.docs) {
+        byHost['${d.data()['hostId']}'] = d;
+      }
+    }
+    return [
+      for (final h in hosts)
+        if (byHost[h] != null) byHost[h]!
+    ];
+  }
+
+  Widget _buildSubTabs() {
+    const labels = ['Visited', 'Follow', 'Joined'];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Row(
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() {
+                _sub = i;
+                _mineFuture = _loadMine();
+              }),
+              child: Container(
+                margin: const EdgeInsets.only(right: 28),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                        color: _sub == i ? kGold : Colors.transparent,
+                        width: 3),
+                  ),
+                ),
+                child: Text(
+                  labels[i],
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: _sub == i ? kGold : Colors.white70,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -315,21 +408,9 @@ class _HomeTabState extends State<HomeTab> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 12, 4),
                 child: Row(
                   children: [
-                    ShaderMask(
-                      shaderCallback: (r) => const LinearGradient(
-                        colors: [Color(0xFFFFF3B8), Color(0xFFFFB82E)],
-                      ).createShader(r),
-                      child: const Text(
-                        'RunaPlay',
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    _topTab('Mine', true),
-                    _topTab('Hot', false),
+                    _topTab('Mine', 0),
+                    _topTab('Hot', 1),
+                    _topTab('Message', 2),
                     const Spacer(),
                     Container(
                       decoration: const BoxDecoration(
@@ -354,9 +435,15 @@ class _HomeTabState extends State<HomeTab> {
                     return CustomScrollView(
                       slivers: [
                         const SliverToBoxAdapter(child: _BannerSlider()),
-                        SliverToBoxAdapter(child: _buildChips()),
-                        const SliverToBoxAdapter(child: _QuickCards()),
-                        ..._buildRooms(snap),
+                        if (_tab == 0) ...[
+                          SliverToBoxAdapter(child: _buildSubTabs()),
+                          _buildMine(),
+                        ] else if (_tab == 1) ...[
+                          SliverToBoxAdapter(child: _buildChips()),
+                          const SliverToBoxAdapter(child: _QuickCards()),
+                          ..._buildRooms(snap),
+                        ] else
+                          _note('Messages - coming soon'),
                       ],
                     );
                   },
@@ -431,7 +518,6 @@ class _HomeTabState extends State<HomeTab> {
     }
     final myId = FirebaseAuth.instance.currentUser?.uid;
     final docs = snap.data!.docs.where((d) {
-      if (_mine && d.data()['hostId'] != myId) return false;
       // Owner کو نکلے 3 منٹ سے زیادہ ہو گئے ہوں تو روم لسٹ میں نہ دکھے
       final left = d.data()['hostLeftAt'];
       if (left is Timestamp &&
@@ -469,8 +555,42 @@ class _HomeTabState extends State<HomeTab> {
       ];
     }
 
-    return [
-      SliverPadding(
+    return [_grid(docs)];
+  }
+
+  Widget _note(String text) {
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Center(
+          child: Text(text, style: const TextStyle(color: Colors.white70)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMine() {
+    return FutureBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+      future: _mineFuture,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(40),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
+        }
+        if (snap.hasError) return _note('Error: ${snap.error}');
+        final docs = snap.data ?? [];
+        if (docs.isEmpty) return _note('No rooms yet');
+        return _grid(docs);
+      },
+    );
+  }
+
+  Widget _grid(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+    return SliverPadding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
         sliver: SliverGrid(
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -490,7 +610,8 @@ class _HomeTabState extends State<HomeTab> {
                 country: (d['country'] ?? '') as String,
                 imageUrl: (d['imageUrl'] ?? '') as String,
                 listeners: ((d['listeners'] ?? 0) as num).toInt(),
-                onTap: () => Navigator.push(
+                onTap: () async {
+                  await Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (_) => RoomScreen(
@@ -499,14 +620,18 @@ class _HomeTabState extends State<HomeTab> {
                       hostId: (d['hostId'] ?? '') as String,
                     ),
                   ),
-                ),
+                  );
+                  // روم سے واپسی پر Mine کی فہرست تازہ
+                  if (mounted && _tab == 0) {
+                    setState(() => _mineFuture = _loadMine());
+                  }
+                },
               );
             },
             childCount: docs.length,
           ),
         ),
-      ),
-    ];
+      );
   }
 }
 

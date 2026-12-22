@@ -541,6 +541,14 @@ class _RoomScreenState extends State<RoomScreen> {
       'muted': false,
       'joinedAt': FieldValue.serverTimestamp(),
     });
+    // Mine > Visited کے لیے یاد رکھیں
+    if (widget.hostId.isNotEmpty) {
+      try {
+        await _db.collection('users').doc(_user.uid).set({
+          'visited': {widget.hostId: FieldValue.serverTimestamp()}
+        }, SetOptions(merge: true));
+      } catch (_) {}
+    }
     Timestamp joinedAt;
     try {
       final joined = await _me.get(const GetOptions(source: Source.server));
