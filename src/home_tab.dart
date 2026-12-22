@@ -11,6 +11,7 @@ import 'cp_space_screen.dart' show openCpSpace;
 import 'daily_checkin_dialog.dart';
 import 'family_screen.dart' as new_family;
 import 'room.dart';
+import 'room_info_sheet.dart';
 import 'theme.dart';
 
 const List<Map<String, String>> _kCountries = [
@@ -398,6 +399,13 @@ class _HomeTabState extends State<HomeTab> {
     final myId = FirebaseAuth.instance.currentUser?.uid;
     final docs = snap.data!.docs.where((d) {
       if (_mine && d.data()['hostId'] != myId) return false;
+      // Owner کو نکلے 3 منٹ سے زیادہ ہو گئے ہوں تو روم لسٹ میں نہ دکھے
+      final left = d.data()['hostLeftAt'];
+      if (left is Timestamp &&
+          d.data()['hostId'] != myId &&
+          DateTime.now().difference(left.toDate()).inMinutes >= 3) {
+        return false;
+      }
       if (_country == 'ALL') return true;
       return (d.data()['country'] ?? '') == _country;
     }).toList();
@@ -434,6 +442,7 @@ class _HomeTabState extends State<HomeTab> {
               final title = (d['title'] ?? '') as String;
               return _RoomCard(
                 roomId: docs[i].id,
+                hostId: (d['hostId'] ?? '') as String,
                 title: title,
                 country: (d['country'] ?? '') as String,
                 imageUrl: (d['imageUrl'] ?? '') as String,
@@ -796,6 +805,7 @@ class _QuickCards extends StatelessWidget {
 // ---------------------------------------------------------------------------
 class _RoomCard extends StatelessWidget {
   final String roomId;
+  final String hostId;
   final String title;
   final String country;
   final String imageUrl;
@@ -804,6 +814,7 @@ class _RoomCard extends StatelessWidget {
 
   const _RoomCard({
     required this.roomId,
+    required this.hostId,
     required this.title,
     required this.country,
     required this.imageUrl,
@@ -909,12 +920,17 @@ class _RoomCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      '${_flagOf(country)}  ID: ${roomId.length > 6 ? roomId.substring(0, 6) : roomId}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style:
-                          const TextStyle(color: Colors.white70, fontSize: 12),
+                    // جھنڈا + 🔥 Admin اور Member کی گنتی
+                    DefaultTextStyle.merge(
+                      style: const TextStyle(color: Colors.white),
+                      child: Row(
+                        children: [
+                          Text(_flagOf(country),
+                              style: const TextStyle(fontSize: 12)),
+                          const SizedBox(width: 6),
+                          if (hostId.isNotEmpty) roomMemberCount(hostId),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Container(
