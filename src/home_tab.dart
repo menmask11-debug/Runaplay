@@ -936,19 +936,6 @@ class _RoomCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 18, vertical: 4),
-                      decoration: BoxDecoration(
-                        gradient:
-                            const LinearGradient(colors: [kGold, kDarkGold]),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Text('Join',
-                          style: TextStyle(
-                              color: kDeep, fontWeight: FontWeight.w800)),
-                    ),
                   ],
                 ),
               ),
