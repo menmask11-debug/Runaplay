@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'account_login.dart';
+import 'create_profile_screen.dart';
 import 'home_tab.dart';
 import 'login_screen.dart';
 import 'profile_screen.dart';
@@ -66,9 +67,47 @@ class RunaplayApp extends StatelessWidget {
                 body: Center(child: CircularProgressIndicator()));
           }
           if (snap.data == null) return const LoginGate();
-          return const HomeScreen();
+          return ProfileGate(key: ValueKey(snap.data!.uid), uid: snap.data!.uid);
         },
       ),
+    );
+  }
+}
+
+/// Profile bani ho to Home, warna Create Profile.
+class ProfileGate extends StatefulWidget {
+  final String uid;
+  const ProfileGate({super.key, required this.uid});
+
+  @override
+  State<ProfileGate> createState() => _ProfileGateState();
+}
+
+class _ProfileGateState extends State<ProfileGate> {
+  late final _doc = FirebaseFirestore.instance
+      .collection('users')
+      .doc(widget.uid)
+      .snapshots();
+  bool _claimed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _doc,
+      builder: (context, snap) {
+        final d = snap.data;
+        // cache mein na mile to server ka intezar karein
+        if (d == null || (!d.exists && d.metadata.isFromCache)) {
+          return const Scaffold(
+              body: Center(child: CircularProgressIndicator()));
+        }
+        if (!d.exists) return const CreateProfileScreen();
+        if (!_claimed) {
+          _claimed = true;
+          claimDevice(widget.uid);
+        }
+        return const HomeScreen();
+      },
     );
   }
 }
@@ -91,7 +130,9 @@ class _LoginGateState extends State<LoginGate> {
       _error = null;
     });
     try {
-      final google = await GoogleSignIn(serverClientId: kWebClientId).signIn();
+      final signIn = GoogleSignIn(serverClientId: kWebClientId);
+      await signIn.signOut(); // har dafa Gmail ki list aaye
+      final google = await signIn.signIn();
       if (google == null) {
         setState(() => _busy = false);
         return;
@@ -101,19 +142,7 @@ class _LoginGateState extends State<LoginGate> {
         idToken: auth.idToken,
         accessToken: auth.accessToken,
       );
-      final result = await FirebaseAuth.instance.signInWithCredential(cred);
-      final user = result.user!;
-      final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
-      final doc = await ref.get();
-      if (!doc.exists) {
-        await ref.set({
-          'name': user.displayName ?? 'User',
-          'photo': user.photoURL ?? '',
-          'coins': 1000,
-          'diamonds': 0,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-      }
+      await FirebaseAuth.instance.signInWithCredential(cred);
     } catch (e) {
       setState(() => _error = e.toString());
     }

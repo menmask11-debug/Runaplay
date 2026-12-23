@@ -136,7 +136,7 @@ class _LoginScreenState extends State<LoginScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFFFFF8E7), Color(0xFFFBE7B5), Color(0xFFE9C46A)],
+            colors: [Color(0xFFFFE0C7), Color(0xFFFF9A94), Color(0xFFFFE3DC)],
           ),
         ),
         child: Stack(
@@ -230,7 +230,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: const Color(0xFF7A5210),
+                          backgroundColor: const Color(0xFFE85A66),
                           side: const BorderSide(color: Color(0x55FFFFFF)),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(40),

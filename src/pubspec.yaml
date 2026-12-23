@@ -15,6 +15,7 @@ dependencies:
   firebase_storage: ^12.3.2
   image_picker: ^1.1.2
   google_sign_in: ^6.2.1
+  android_id: ^0.4.0
   agora_rtc_engine: ^6.3.2
   permission_handler: ^11.3.1
   url_launcher: ^6.3.0
