@@ -654,11 +654,33 @@ async function vRooms() {
   const col = collection(db, "rooms");
   const q = owner() ? query(col, orderBy("createdAt", "desc"), limit(200)) : query(col, where("region", "==", me.region), limit(200));
   const rows = (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
-  view.innerHTML = rows.length ? rows.map(r => `<div class="row"><div class="t"><b>${esc(r.title)}</b><small class="sub">Host: ${esc(r.hostName)} · ${esc(r.region || "-")}</small></div><button class="go" data-del="${esc(r.id)}">Delete</button></div>`).join("") : '<p class="sub">No rooms</p>';
+  // پن والے (آفیشل) روم ہمیشہ فہرست میں اور سب سے اوپر
+  if (owner()) {
+    const pins = (await getDocs(query(col, where("pinCountry", ">", "")))).docs.map(d => ({ id: d.id, ...d.data() }));
+    rows.splice(0, rows.length, ...pins, ...rows.filter(r => !pins.some(p => p.id === r.id)));
+  }
+  const PINS = ["Pakistan", "India", "Bangladesh", "Philippines", "Malaysia", "Myanmar"];
+  const btns = r => (owner() ? `<button class="go" data-pin="${esc(r.id)}">${r.pinCountry ? "Unpin" : "📌 Pin"}</button>` : "") +
+    (r.pinCountry ? "" : `<button class="go" data-del="${esc(r.id)}">Delete</button>`);
+  view.innerHTML = rows.length ? rows.map(r => `<div class="row"><div class="t"><b>${r.pinCountry ? "📌 " : ""}${esc(r.title)}</b><small class="sub">Host: ${esc(r.hostName)} · ${esc(r.pinCountry ? "Official " + r.pinCountry : r.country || r.region || "-")}</small></div>${btns(r)}</div>`).join("") : '<p class="sub">No rooms</p>';
   view.onclick = async e => {
-    const b = e.target.closest("[data-del]");
-    if (!b || !confirm("Delete this room?")) return;
-    await deleteDoc(doc(db, "rooms", b.dataset.del)); go("rooms");
+    const p = e.target.closest("[data-pin]"), b = e.target.closest("[data-del]");
+    try {
+      if (p) {
+        const r = rows.find(x => x.id === p.dataset.pin), ref = doc(db, "rooms", r.id);
+        if (r.pinCountry) {
+          if (!confirm("Unpin this room?")) return;
+          await setDoc(ref, { pinCountry: "" }, { merge: true }); return go("rooms");
+        }
+        const s = sheet(`<h2>Pin official room</h2><label>Show on top in</label><select class="field" id="pc">${PINS.map(c => `<option ${c === r.country ? "selected" : ""}>${c}</option>`).join("")}</select><button class="pri" id="ok">Pin</button>`);
+        s.q("#ok").onclick = async () => {
+          try { await setDoc(ref, { pinCountry: s.q("#pc").value }, { merge: true }); s.close(); go("rooms"); }
+          catch (er) { toast(errText(er)); }
+        };
+      } else if (b && confirm("Delete this room?")) {
+        await deleteDoc(doc(db, "rooms", b.dataset.del)); go("rooms");
+      }
+    } catch (er) { toast(errText(er)); }
   };
 }
 
