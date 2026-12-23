@@ -643,7 +643,9 @@ class _RoomScreenState extends State<RoomScreen> {
     // Owner کے نکلنے کے 3 منٹ بعد روم بند ہوتا ہے
     _closeTimer?.cancel();
     final left = s.data()?['hostLeftAt'] as Timestamp?;
-    if (!_isHost && left != null) {
+    // پن والا آفیشل روم مالک کے جانے پر بھی کھلا رہتا ہے
+    final pinned = (s.data()?['pinCountry'] ?? '').toString().isNotEmpty;
+    if (!_isHost && !pinned && left != null) {
       final wait = left
           .toDate()
           .add(const Duration(minutes: 3))

@@ -212,10 +212,20 @@ class _HomeTabState extends State<HomeTab> {
     // 7 Day Check-In: ہوم کھلنے کے بعد دن میں ایک بار دکھے گا
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowCheckIn());
     _watchMyCountry();
+    _pinnedSub = FirebaseFirestore.instance
+        .collection('rooms')
+        .where('pinCountry', isGreaterThan: '')
+        .snapshots()
+        .listen((snap) {
+      if (mounted) setState(() => _pinned = snap.docs);
+    }, onError: (_) {});
   }
 
   // یوزر کا اپنا ملک (پروفائل کا Region): اس کے روم لسٹ میں سب سے اوپر آتے ہیں
   String _myCountry = '';
+  // ایڈمن پینل سے پن کیے گئے آفیشل روم
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> _pinned = [];
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _pinnedSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _myCountrySub;
 
   void _watchMyCountry() {
@@ -234,6 +244,7 @@ class _HomeTabState extends State<HomeTab> {
   @override
   void dispose() {
     _myCountrySub?.cancel();
+    _pinnedSub?.cancel();
     super.dispose();
   }
 
@@ -519,6 +530,8 @@ class _HomeTabState extends State<HomeTab> {
     final myId = FirebaseAuth.instance.currentUser?.uid;
     var docs = snap.data!.docs.where((d) {
       // Owner کو نکلے 3 منٹ سے زیادہ ہو گئے ہوں تو روم لسٹ میں نہ دکھے
+      // پن والا روم نیچے الگ سے سب سے اوپر جڑتا ہے
+      if (_pinned.any((p) => p.id == d.id)) return false;
       final left = d.data()['hostLeftAt'];
       if (left is Timestamp &&
           d.data()['hostId'] != myId &&
@@ -536,6 +549,16 @@ class _HomeTabState extends State<HomeTab> {
       final sorted = [...docs.where(local), ...docs.where((d) => !local(d))];
       docs = sorted;
     }
+
+    // آفیشل روم: کبھی نہیں چھپتے۔ دیکھنے والے کے ملک والا سب سے پہلے
+    final top = _country == 'ALL' ? _myCountry : _country;
+    docs = [
+      ..._pinned.where((d) => d.data()['pinCountry'] == top),
+      ...docs,
+      // ALL میں باقی ملکوں کے آفیشل روم آخر میں
+      if (_country == 'ALL')
+        ..._pinned.where((d) => d.data()['pinCountry'] != top),
+    ];
 
     if (docs.isEmpty) {
       return const [
