@@ -10,6 +10,7 @@ import 'home_tab.dart';
 import 'login_screen.dart';
 import 'profile_screen.dart';
 import 'room.dart';
+import 'social.dart';
 import 'theme.dart';
 
 const String kWebClientId =
@@ -182,8 +183,8 @@ class _HomeScreenState extends State<HomeScreen> {
           index: _tab,
           children: const [
             HomeTab(),
-            Center(child: Text('Moments - coming soon')),
-            Center(child: Text('Chat - coming soon')),
+            MomentsTab(),
+            ChatTab(),
             MeTab(),
           ],
         ),

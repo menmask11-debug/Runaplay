@@ -7,6 +7,7 @@ import 'level_pill.dart';
 import 'profile_screen.dart';
 import 'rainbow_text.dart';
 import 'role_tags.dart';
+import 'social.dart';
 
 // Pehla tap   -> showUserCard(context, uid)  (chota card)
 // Card par tap -> UserFullProfilePage        (poora profile)
@@ -148,7 +149,7 @@ void _soon(BuildContext context, String what) {
   );
 }
 
-Widget _actions(BuildContext context) {
+Widget _actions(BuildContext context, String uid) {
   Widget button(String label, Color color) => Expanded(
         child: FilledButton(
           style: FilledButton.styleFrom(
@@ -156,7 +157,9 @@ Widget _actions(BuildContext context) {
             foregroundColor: Colors.white,
             minimumSize: const Size.fromHeight(46),
           ),
-          onPressed: () => _soon(context, label),
+          onPressed: () => label == 'Chat'
+              ? openChat(context, uid)
+              : _soon(context, label),
           child: Text(label,
               style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
@@ -166,6 +169,8 @@ Widget _actions(BuildContext context) {
     button('Follow', _purple),
     const SizedBox(width: 12),
     button('Gift', _pink),
+    const SizedBox(width: 12),
+    button('Chat', _purple),
   ]);
 }
 
@@ -247,7 +252,7 @@ class UserCardSheet extends StatelessWidget {
                 _stats(d, numColor, sub),
                 if (!isMe) ...[
                   const SizedBox(height: 14),
-                  _actions(context),
+                  _actions(context, uid),
                 ],
                 const SizedBox(height: 10),
                 Text('Tap card for full profile',
@@ -359,7 +364,7 @@ class _UserFullProfilePageState extends State<UserFullProfilePage> {
                         _stats(d, Colors.black87, Colors.grey),
                         if (!isMe) ...[
                           const SizedBox(height: 16),
-                          _actions(context),
+                          _actions(context, widget.uid),
                         ],
                         const SizedBox(height: 14),
                         Row(children: [
