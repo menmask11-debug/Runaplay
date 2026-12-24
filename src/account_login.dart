@@ -2,20 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import 'theme.dart';
 
 /// User ID ko Firebase Auth ke liye andaruni email banata hai.
 String idEmail(String id) => '$id@id.runaplay.app';
-
-InputDecoration _box(String label, String hint, [Widget? suffix]) =>
-    InputDecoration(
-      labelText: label,
-      hintText: hint,
-      suffixIcon: suffix,
-      filled: true,
-      fillColor: Colors.white10,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-    );
 
 /// "Continue with Account": ID number + password.
 class AccountLoginScreen extends StatefulWidget {
@@ -30,7 +19,6 @@ class _AccountLoginScreenState extends State<AccountLoginScreen> {
   final _pass = TextEditingController();
   bool _hide = true;
   bool _busy = false;
-  bool _agreed = true;
   String? _error;
 
   @override
@@ -86,95 +74,119 @@ class _AccountLoginScreenState extends State<AccountLoginScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  static const _ink = Color(0xFF6B0D24);
+
+  Widget _input(String label, TextEditingController c, {bool pass = false}) {
+    OutlineInputBorder line() => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: const BorderSide(color: Color(0xFFE8B4B0)));
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label,
+          style: const TextStyle(
+              color: _ink, fontSize: 15, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      TextField(
+        controller: c,
+        obscureText: pass && _hide,
+        keyboardType: pass ? null : TextInputType.number,
+        onChanged: (_) => setState(() {}),
+        style: const TextStyle(color: _ink),
+        decoration: InputDecoration(
+          hintText: 'Enter $label',
+          hintStyle: const TextStyle(color: Color(0xFF8A5A60)),
+          filled: true,
+          fillColor: const Color(0xFFFFF4EF),
+          contentPadding: const EdgeInsets.all(18),
+          enabledBorder: line(),
+          focusedBorder: line(),
+          suffixIcon: pass
+              ? IconButton(
+                  color: _ink,
+                  icon: Icon(_hide ? Icons.visibility : Icons.visibility_off),
+                  onPressed: () => setState(() => _hide = !_hide))
+              : null,
+        ),
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final ready = !_busy && _id.text.trim().isNotEmpty && _pass.text.isNotEmpty;
     return Scaffold(
-      appBar: AppBar(backgroundColor: Colors.transparent),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Center(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(32),
-              child: Image.asset('icon.png', width: 150, height: 150),
-            ),
-          ),
-          const SizedBox(height: 20),
-          const Text('Welcome back.',
-              style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          const Text('Good to hear you.'),
-          const SizedBox(height: 24),
-          TextField(
-            controller: _id,
-            keyboardType: TextInputType.number,
-            decoration: _box('Account', 'Enter your ID'),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _pass,
-            obscureText: _hide,
-            decoration: _box(
-              'Password',
-              'Enter Password',
-              IconButton(
-                icon: Icon(_hide ? Icons.visibility_off : Icons.visibility),
-                onPressed: () => setState(() => _hide = !_hide),
-              ),
-            ),
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(_error!,
-                  style: const TextStyle(color: Color(0xFFFF8A80))),
-            ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: _help,
-              child: const Text("Can't Login?",
-                  style: TextStyle(color: kLilac)),
-            ),
-          ),
-          Row(
-            children: [
-              Checkbox(
-                value: _agreed,
-                onChanged: (v) => setState(() => _agreed = v ?? false),
-              ),
+      body: Container(
+        height: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [Color(0xFFFA7275), Color(0xFFFFC9BC), Color(0xFFFFDDBE)]),
+        ),
+        child: SafeArea(
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            Row(children: [
+              IconButton.filled(
+                  onPressed: () => Navigator.pop(context),
+                  style: IconButton.styleFrom(
+                      backgroundColor: const Color(0x99FFFFFF),
+                      foregroundColor: _ink),
+                  icon: const Icon(Icons.chevron_left)),
+              const Spacer(),
+              TextButton(
+                  onPressed: _help,
+                  child: const Text("Can't Login?",
+                      style: TextStyle(
+                          color: _ink, fontWeight: FontWeight.w700))),
+            ]),
+            const SizedBox(height: 40),
+            Row(children: [
               const Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    text: 'Login represents agreement to ',
-                    children: [
-                      TextSpan(
-                          text: 'Terms of Service',
-                          style: TextStyle(color: kGold)),
-                      TextSpan(text: ' & '),
-                      TextSpan(
-                          text: 'Privacy Policy',
-                          style: TextStyle(color: kGold)),
-                      TextSpan(text: ' & '),
-                      TextSpan(
-                          text: 'Child Safety Standards',
-                          style: TextStyle(color: kGold)),
-                    ],
+                  child: Text('Account\nLogin',
+                      style: TextStyle(
+                          color: _ink,
+                          fontSize: 36,
+                          height: 1.15,
+                          fontWeight: FontWeight.w900))),
+              ClipRRect(
+                  borderRadius: BorderRadius.circular(40),
+                  child: Image.asset('icon.png', width: 140)),
+            ]),
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.fromLTRB(18, 30, 18, 30),
+              decoration: BoxDecoration(
+                  color: const Color(0xEFFFECE4),
+                  borderRadius: BorderRadius.circular(32),
+                  border: Border.all(color: Colors.white)),
+              child: Column(children: [
+                _input('Account', _id),
+                const SizedBox(height: 22),
+                _input('Password', _pass, pass: true),
+                if (_error != null)
+                  Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child:
+                          Text(_error!, style: const TextStyle(color: _ink))),
+                const SizedBox(height: 36),
+                SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: FilledButton(
+                    onPressed: ready ? _login : null,
+                    style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFFF8577),
+                        foregroundColor: _ink,
+                        disabledBackgroundColor: const Color(0xFFF0CFC9),
+                        disabledForegroundColor: const Color(0xFF8A5A60),
+                        shape: const StadiumBorder()),
+                    child: Text(_busy ? 'Please wait...' : 'Login',
+                        style: const TextStyle(fontSize: 18)),
                   ),
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          FilledButton(
-            onPressed: _busy || !_agreed ? null : _login,
-            style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(54)),
-            child: Text(_busy ? 'Please wait...' : 'Login',
-                style: const TextStyle(fontSize: 18)),
-          ),
-        ],
+              ]),
+            ),
+          ]),
+        ),
       ),
     );
   }

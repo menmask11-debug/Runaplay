@@ -26,6 +26,7 @@ flutter:
   uses-material-design: true
   assets:
     - icon.png
+    - login_logo.png
     - rt_youtube.png
     - rt_luckybag.png
     - rt_pk.png
