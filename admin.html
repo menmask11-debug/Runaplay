@@ -115,7 +115,7 @@ const REGIONS = ["Pakistan", "India", "Bangladesh", "Philippines", "Myanmar", "A
    col = Firestore collection, img = field that holds the picture link, fields = [key, label, type, options] */
 const CATALOGS = {
   banners: { title: "Banners", col: "banners", img: "imageUrl", name: "title", sort: "order", fields: [
-    ["title", "Title", "text"], ["imageUrl", "Banner picture (720 × 200)", "text"], ["link", "Link when tapped (optional)", "text"],
+    ["title", "Title", "text"], ["imageUrl", "Banner picture (720 × 258)", "text"], ["link", "Link when tapped (optional)", "text"],
     ["order", "Order (1 shows first)", "number"], ["active", "Show in app", "bool"]] },
   frames: { title: "Frames", col: "frames", img: "imageUrl", name: "name", fields: [
     ["name", "Name", "text"], ["imageUrl", "Image link", "text"], ["fileUrl", "Animation file link (optional)", "text"],
@@ -273,7 +273,7 @@ function catalogEditor(key, item) {
       const bmp = await createImageBitmap(f), cv = document.createElement("canvas"), cx = cv.getContext("2d");
       let url;
       if (key === "banners") {
-        const W = 720, H = 200;
+        const W = 720, H = 258;
         cv.width = W; cv.height = H;
         const sc = Math.max(W / bmp.width, H / bmp.height), w = bmp.width * sc, h = bmp.height * sc;
         cx.drawImage(bmp, (W - w) / 2, (H - h) / 2, w, h);
