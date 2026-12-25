@@ -85,7 +85,7 @@ class HomeTab extends StatefulWidget {
 
 class _HomeTabState extends State<HomeTab> {
   String _country = 'ALL';
-  int _tab = 1; // 0 = Mine, 1 = Hot, 2 = Message
+  int _tab = 1; // 0 = Mine, 1 = Hot, 2 = Discover
   int _sub = 0; // 0 = Visited, 1 = Follow, 2 = Joined
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>? _mineFuture;
 
@@ -422,7 +422,7 @@ class _HomeTabState extends State<HomeTab> {
                   children: [
                     _topTab('Mine', 0),
                     _topTab('Hot', 1),
-                    _topTab('Message', 2),
+                    _topTab('Discover', 2),
                     const Spacer(),
                     Container(
                       decoration: const BoxDecoration(
@@ -451,11 +451,10 @@ class _HomeTabState extends State<HomeTab> {
                           SliverToBoxAdapter(child: _buildSubTabs()),
                           _buildMine(),
                         ] else if (_tab == 1) ...[
-                          SliverToBoxAdapter(child: _buildChips()),
                           const SliverToBoxAdapter(child: _QuickCards()),
                           ..._buildRooms(snap),
                         ] else
-                          _note('Messages - coming soon'),
+                          _note('Discover - coming soon'),
                       ],
                     );
                   },
@@ -464,44 +463,6 @@ class _HomeTabState extends State<HomeTab> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildChips() {
-    return SizedBox(
-      height: 48,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        itemCount: _kCountries.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, i) {
-          final c = _kCountries[i];
-          final selected = _country == c['name'];
-          return GestureDetector(
-            onTap: () => setState(() => _country = c['name']!),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                gradient: selected
-                    ? const LinearGradient(
-                        colors: [Color(0xFFFFE27A), Color(0xFF0EDE31)])
-                    : null,
-                color: selected ? null : const Color(0x33FFFFFF),
-              ),
-              child: Text(
-                '${c['flag']}  ${c['name']}',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: selected ? const Color(0xFF0F5E1C) : Colors.white,
-                ),
-              ),
-            ),
-          );
-        },
       ),
     );
   }
@@ -836,28 +797,35 @@ class _BannerSliderState extends State<_BannerSlider> {
                         ),
                       ),
                     ),
+                    // ڈاٹس بینر کے اندر نیچے
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: frameW * _fIn / _fW + 6,
+                      child: IgnorePointer(
+                        child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var i = 0; i < items.length; i++)
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 250),
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            width: i == _page ? 18 : 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(3),
+                              color: i == _page
+                                  ? const Color(0xFFFFB82E)
+                                  : const Color(0x55FFFFFF),
+                            ),
+                          ),
+                      ],
+                    ),
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < items.length; i++)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    width: i == _page ? 18 : 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(3),
-                      color: i == _page
-                          ? const Color(0xFFFFB82E)
-                          : const Color(0x55FFFFFF),
-                    ),
-                  ),
-              ],
             ),
             const SizedBox(height: 6),
           ],
@@ -928,7 +896,7 @@ class _QuickCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
       child: Row(
         children: [
           _card(context, 'Family', 'family.png'),
