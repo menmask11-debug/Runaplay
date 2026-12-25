@@ -228,7 +228,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        top: _tab != 3, // Me: cover tasveer status bar ke peeche tak
+        top: _tab != 2 && _tab != 3, // Me: cover tasveer status bar ke peeche tak
         child: IndexedStack(
           index: _tab,
           children: const [

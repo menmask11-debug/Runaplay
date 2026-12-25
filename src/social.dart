@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'theme.dart';
 import 'user_id.dart';
@@ -160,12 +161,18 @@ class ChatTab extends StatefulWidget {
   State<ChatTab> createState() => _ChatTabState();
 }
 
-class _ChatTabState extends State<ChatTab> {
-  final _stream =
-      _db.collection('chats').where('users', arrayContains: _me).snapshots();
+const _ink = Color(0xFF0A4A0A);
 
-  Future<void> _newChat() async {
-    final text = await _ask(context, 'New chat', 'User ID');
+class _ChatTabState extends State<ChatTab> {
+  int _page = 0; // 0 = Message, 1 = Friends
+  final _chats =
+      _db.collection('chats').where('users', arrayContains: _me).snapshots();
+  final _friends =
+      _db.collection('users').doc(_me).collection('friends').snapshots();
+
+  /// New Friends: ID se user dhoond kar chat kholta hai.
+  Future<void> _findUser() async {
+    final text = await _ask(context, 'New Friends', 'User ID');
     if (text == null || text.isEmpty) return;
     try {
       final users = _db.collection('users');
@@ -184,51 +191,192 @@ class _ChatTabState extends State<ChatTab> {
     }
   }
 
+  // s = screen width / screenshot width, taake size screenshot jaisa rahe.
+  Widget _tabLabel(String text, int i, double s) {
+    final on = _page == i;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _page = i),
+      child: Column(children: [
+        SizedBox(
+          height: 72 * s,
+          child: Center(
+            child: Text(text,
+                style: TextStyle(
+                    fontSize: (on ? 55 : 48) * s,
+                    fontWeight: on ? FontWeight.w800 : FontWeight.w400,
+                    color: on ? _ink : const Color(0xFF1B6B1B))),
+          ),
+        ),
+        Container(
+          width: 95 * s,
+          height: 10 * s,
+          decoration: on
+              ? BoxDecoration(
+                  border: Border(
+                      bottom: BorderSide(
+                          color: const Color(0xFF2FA52F), width: 6 * s)),
+                  borderRadius: BorderRadius.vertical(
+                      bottom: Radius.elliptical(48 * s, 10 * s)),
+                )
+              : null,
+        ),
+      ]),
+    );
+  }
+
+  Widget _row(String icon, String title, double s,
+      {required VoidCallback onTap}) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(36 * s, 14 * s, 36 * s, 14 * s),
+        child: Row(children: [
+          Image.asset(icon, width: 116 * s, height: 116 * s),
+          SizedBox(width: 30 * s),
+          Text(title,
+              style: TextStyle(
+                  fontSize: 34 * s, fontWeight: FontWeight.w700, color: _ink)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _userTile(String uid, String? subtitle) {
+    return FutureBuilder(
+      key: ValueKey(uid),
+      future: _user(uid),
+      builder: (context, snap) {
+        final u = snap.data ?? {};
+        return ListTile(
+          leading: _avatar(_photo(u)),
+          title: Text(_name(u),
+              style:
+                  const TextStyle(color: _ink, fontWeight: FontWeight.w700)),
+          subtitle: subtitle == null
+              ? null
+              : Text(subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFF4B6B4B))),
+          onTap: () => openChat(context, uid),
+        );
+      },
+    );
+  }
+
+  List<Widget> _messagePage(double s) => [
+        _row('msg_bell.png', 'Notification', s,
+            onTap: () => _toast(context, 'Notification is coming soon')),
+        _row('msg_support.png', 'Official Support', s,
+            onTap: () => _toast(context, 'Official Support is coming soon')),
+        StreamBuilder(
+          stream: _chats,
+          builder: (context, snap) {
+            if (snap.hasError) return Text('${snap.error}');
+            int at(Map<String, dynamic> d) =>
+                (d['updatedAt'] as Timestamp?)?.millisecondsSinceEpoch ??
+                DateTime.now().millisecondsSinceEpoch;
+            final docs = (snap.data?.docs ?? []).toList()
+              ..sort((a, b) => at(b.data()).compareTo(at(a.data())));
+            return Column(children: [
+              for (final d in docs)
+                _userTile(
+                    List<String>.from(d.data()['users'])
+                        .firstWhere((u) => u != _me, orElse: () => _me),
+                    '${d.data()['last'] ?? ''}'),
+            ]);
+          },
+        ),
+      ];
+
+  List<Widget> _friendsPage(double s) => [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 38 * s),
+          child: Material(
+            color: const Color(0xD9E3FACB),
+            borderRadius: BorderRadius.circular(36 * s),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(36 * s),
+              onTap: _findUser,
+              child: SizedBox(
+                height: 134 * s,
+                child: Row(children: [
+                  SizedBox(width: 22 * s),
+                  Image.asset('msg_newfriends.png', width: 88 * s),
+                  SizedBox(width: 20 * s),
+                  Expanded(
+                    child: Text('New Friends',
+                        style: TextStyle(
+                            fontSize: 35 * s,
+                            fontWeight: FontWeight.w700,
+                            color: _ink)),
+                  ),
+                  Icon(Icons.chevron_right,
+                      size: 60 * s, color: const Color(0xFF4CBF3A)),
+                  SizedBox(width: 30 * s),
+                ]),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(44 * s, 48 * s, 44 * s, 16 * s),
+          child: Text('My Friends',
+              style: TextStyle(
+                  fontSize: 43 * s, fontWeight: FontWeight.w800, color: _ink)),
+        ),
+        StreamBuilder(
+          stream: _friends,
+          builder: (context, snap) {
+            final docs = snap.data?.docs ?? [];
+            if (docs.isNotEmpty) {
+              return Column(
+                  children: [for (final d in docs) _userTile(d.id, null)]);
+            }
+            return Padding(
+              padding: EdgeInsets.only(top: 360 * s, bottom: 40 * s),
+              child: Column(children: [
+                Image.asset('msg_empty.png', width: 258 * s),
+                SizedBox(height: 40 * s),
+                Text('no data',
+                    style: TextStyle(
+                        fontSize: 36 * s, color: const Color(0xFF1B6B1B))),
+              ]),
+            );
+          },
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Chat')),
-      floatingActionButton: FloatingActionButton(
-          heroTag: 'chat',
-          onPressed: _newChat,
-          child: const Icon(Icons.add_comment)),
-      body: StreamBuilder(
-        stream: _stream,
-        builder: (context, snap) {
-          if (snap.hasError) return Center(child: Text('${snap.error}'));
-          if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          // Sorted here so that no composite index is needed.
-          int at(Map<String, dynamic> d) =>
-              (d['updatedAt'] as Timestamp?)?.millisecondsSinceEpoch ??
-              DateTime.now().millisecondsSinceEpoch;
-          final docs = snap.data!.docs.toList()
-            ..sort((a, b) => at(b.data()).compareTo(at(a.data())));
-          if (docs.isEmpty) return const Center(child: Text('No chats yet'));
-          return ListView.builder(
-            itemCount: docs.length,
-            itemBuilder: (context, i) {
-              final d = docs[i].data();
-              final other = List<String>.from(d['users'])
-                  .firstWhere((u) => u != _me, orElse: () => _me);
-              return FutureBuilder(
-                key: ValueKey(other),
-                future: _user(other),
-                builder: (context, s) {
-                  final u = s.data ?? {};
-                  return ListTile(
-                    leading: _avatar(_photo(u)),
-                    title: Text(_name(u)),
-                    subtitle: Text('${d['last'] ?? ''}',
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
-                    onTap: () => openChat(context, other),
-                  );
-                },
-              );
-            },
-          );
-        },
+    final s = MediaQuery.sizeOf(context).width / 841;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark
+          .copyWith(statusBarColor: Colors.transparent),
+      child: Material(
+        color: const Color(0xFFFAFFF7),
+        child: Stack(children: [
+          Image.asset('msg_header.png',
+              width: double.infinity, fit: BoxFit.fitWidth),
+          SafeArea(
+            child: ListView(
+              padding: EdgeInsets.only(top: 50 * s),
+              children: [
+                Padding(
+                  padding: EdgeInsets.only(left: 38 * s),
+                  child: Row(children: [
+                    _tabLabel('Message', 0, s),
+                    SizedBox(width: 64 * s),
+                    _tabLabel('Friends', 1, s),
+                  ]),
+                ),
+                SizedBox(height: 30 * s),
+                ...(_page == 0 ? _messagePage(s) : _friendsPage(s)),
+              ],
+            ),
+          ),
+        ]),
       ),
     );
   }

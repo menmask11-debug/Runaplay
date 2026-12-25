@@ -225,3 +225,8 @@ flutter:
     - family_create_btn.png
     - coins_seller_bg.png
     - seller_card_frame.png
+    - msg_header.png
+    - msg_bell.png
+    - msg_support.png
+    - msg_newfriends.png
+    - msg_empty.png
