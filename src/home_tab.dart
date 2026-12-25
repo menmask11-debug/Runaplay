@@ -54,7 +54,7 @@ Widget _bannerPic(String url) {
       );
       return Image(
         image: img,
-        fit: BoxFit.fill,
+        fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
         gaplessPlayback: true,
@@ -66,7 +66,7 @@ Widget _bannerPic(String url) {
   }
   return Image.network(
     url,
-    fit: BoxFit.fill,
+    fit: BoxFit.cover,
     width: double.infinity,
     height: double.infinity,
     errorBuilder: (_, __, ___) => const SizedBox(),
@@ -699,16 +699,9 @@ const List<_BannerData> _defaultBanners = [
   ),
 ];
 
-// بینر کی تصویر کا خانہ 720 : 200 کے تناسب پر رہتا ہے۔
-// فریم (banner_frame.png، 720 چوڑائی کے حساب سے) کے کناروں کی موٹائی:
-const double _fL = 40, _fR = 39, _fT = 44, _fB = 30;
-
-// فریم کی چوڑائی w ہو تو فریم سمیت پوری اونچائی
-double _bannerFrameH(double w) {
-  final innerW = w * (720 - _fL - _fR) / 720;
-  final innerH = innerW * 200 / 720;
-  return innerH + w * (_fT + _fB) / 720;
-}
+// بینر کی تصویر کا خانہ 720 : 258 کے تناسب پر رہتا ہے (نئے فریم کے اندر کا سائز)۔
+// فریم (banner_frame.png) کی اصل پیمائش: چوڑائی، اونچائی، بارڈر، اندرونی گولائی
+const double _fW = 2001, _fH = 745, _fIn = 24, _fRad = 80;
 
 class _BannerSlider extends StatefulWidget {
   const _BannerSlider();
@@ -800,7 +793,7 @@ class _BannerSliderState extends State<_BannerSlider> {
         // فریم کی چوڑائی اور اونچائی (فریم اپنی جگہ ٹھہرا رہتا ہے)
         final screenW = MediaQuery.of(context).size.width;
         final frameW = screenW - 20;
-        final frameH = _bannerFrameH(frameW);
+        final frameH = frameW * _fH / _fW;
 
         return Column(
           children: [
@@ -813,12 +806,13 @@ class _BannerSliderState extends State<_BannerSlider> {
                   children: [
                     // اندر والا خانہ: صرف بینر سلائیڈ ہوتے ہیں
                     Positioned(
-                      left: frameW * _fL / 720,
-                      top: frameW * _fT / 720,
-                      right: frameW * _fR / 720,
-                      bottom: frameW * _fB / 720,
+                      left: frameW * _fIn / _fW,
+                      top: frameW * _fIn / _fW,
+                      right: frameW * _fIn / _fW,
+                      bottom: frameW * _fIn / _fW,
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius:
+                            BorderRadius.circular(frameW * _fRad / _fW),
                         child: PageView.builder(
                           controller: _ctrl,
                           itemCount: items.length,
