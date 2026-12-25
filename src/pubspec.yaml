@@ -75,6 +75,10 @@ flutter:
     - btn_apps.png
     - fab_rocket.png
     - fab_game.png
+    - top_stats.png
+    - top_share.png
+    - top_power.png
+    - trophy.png
     - rank_blue_head.png
     - rank_blue_f1.png
     - rank_blue_f2.png

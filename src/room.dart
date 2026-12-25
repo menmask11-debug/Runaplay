@@ -1883,12 +1883,9 @@ class _RoomScreenState extends State<RoomScreen> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(30),
                   gradient: const LinearGradient(
-                    colors: [Color(0xFFE040FB), Color(0xAAB052E8)],
+                    colors: [Color(0xFF6B5A00), Color(0xFF241800)],
                   ),
-                  border: Border.all(color: const Color(0xFFFF2DD1), width: 2),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x88FF2DD1), blurRadius: 8),
-                  ],
+                  border: Border.all(color: const Color(0xFFB8913E), width: 1.5),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1928,22 +1925,27 @@ class _RoomScreenState extends State<RoomScreen> {
               ),
               const Spacer(),
               icon(
-                Transform(
-                  alignment: Alignment.center,
-                  transform: Matrix4.diagonal3Values(-1, 1, 1),
-                  child: const Icon(Icons.reply_outlined,
-                      color: Colors.white, size: 32),
-                ),
+                Image.asset('top_stats.png',
+                    width: 32,
+                    height: 32,
+                    errorBuilder: (_, __, ___) => const Icon(Icons.bar_chart_rounded,
+                        color: Colors.white, size: 32)),
+                () => _toast('Coming soon'),
+              ),
+              icon(
+                Image.asset('top_share.png',
+                    width: 32,
+                    height: 32,
+                    errorBuilder: (_, __, ___) => const Icon(Icons.reply_outlined,
+                        color: Colors.white, size: 32)),
                 () => _shareRoom(name, id),
               ),
               icon(
-                const Icon(Icons.warning_amber_rounded,
-                    color: Colors.white, size: 32),
-                () => _toast('Report coming soon'),
-              ),
-              icon(
-                const Icon(Icons.power_settings_new_rounded,
-                    color: Colors.white, size: 32),
+                Image.asset('top_power.png',
+                    width: 32,
+                    height: 32,
+                    errorBuilder: (_, __, ___) => const Icon(Icons.power_settings_new_rounded,
+                        color: Colors.white, size: 32)),
                 _powerMenu,
               ),
             ],
@@ -1958,13 +1960,14 @@ class _RoomScreenState extends State<RoomScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0x553B1F8F),
+                    color: const Color(0x66000000),
                     borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: const Color(0xFFB8913E)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('🏆', style: TextStyle(fontSize: 22)),
+                      Image.asset('trophy.png', width: 24, height: 24),
                       const SizedBox(width: 4),
                       Text(score,
                           style: const TextStyle(
@@ -1985,12 +1988,13 @@ class _RoomScreenState extends State<RoomScreen> {
                 height: 44,
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Color(0x663B1F8F),
+                  color: Color(0x33000000),
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text('🔥', style: TextStyle(fontSize: 17)),
+                    const Icon(Icons.bar_chart_rounded,
+                        color: Colors.white, size: 18),
                     Text('$memberCount',
                         style: const TextStyle(
                             color: Colors.white,
@@ -2036,22 +2040,24 @@ class _RoomScreenState extends State<RoomScreen> {
                     Container(
                       width: d,
                       height: d,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: const Color(0xFF4A2480),
-                        border: Border.all(
-                          color: sel
-                              ? const Color(0xFFFFD23F)
-                              : const Color(0xFFD9A7F5),
-                          width: sel ? 2.5 : 1.5,
-                        ),
-                      ),
+                      decoration: empty && !s.locked
+                          ? null
+                          : BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(0xFF3A2410),
+                              border: Border.all(
+                                color: sel
+                                    ? const Color(0xFFFFD23F)
+                                    : const Color(0xFFD9A24A),
+                                width: sel ? 2.5 : 1.5,
+                              ),
+                            ),
                       child: empty
                           ? (s.locked
                               ? Icon(Icons.lock_rounded,
                                   color: Colors.white70, size: d * 0.45)
                               : Padding(
-                                  padding: EdgeInsets.all(d * 0.12),
+                                  padding: EdgeInsets.zero,
                                   child: Image.asset(
                                     'mic_seat.png',
                                     fit: BoxFit.contain,
@@ -2179,29 +2185,23 @@ class _RoomScreenState extends State<RoomScreen> {
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => _tab = i),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 26),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: on ? FontWeight.w700 : FontWeight.w500,
-                  color: on ? Colors.white : const Color(0xAAD9C2FF),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Container(
-                width: 20,
-                height: 3,
-                decoration: BoxDecoration(
-                  color: on ? _kPink : Colors.transparent,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ],
+        child: Container(
+          margin: const EdgeInsets.only(left: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          decoration: BoxDecoration(
+            color: const Color(0x44000000),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+                color: on ? const Color(0xFFFFDF8A) : const Color(0x66FFFFFF),
+                width: on ? 1.5 : 1),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+              color: on ? const Color(0xFFFFEDBB) : Colors.white,
+            ),
           ),
         ),
       );
@@ -2223,8 +2223,8 @@ class _RoomScreenState extends State<RoomScreen> {
           ),
           const SizedBox(width: 4),
           tab(0, 'All'),
-          tab(1, 'Chat'),
-          tab(2, 'Gift'),
+          tab(2, 'Gifts'),
+          tab(1, 'Text'),
         ],
       ),
     );
@@ -2243,8 +2243,9 @@ class _RoomScreenState extends State<RoomScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: _kBox,
-              borderRadius: BorderRadius.circular(6),
+              color: const Color(0xAA1A0B02),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0x88FFDF8A)),
             ),
             child: child,
           ),
@@ -2272,8 +2273,8 @@ class _RoomScreenState extends State<RoomScreen> {
         final heads = <Widget>[
           if (_tab == 0)
             _msgBox(Text(
-              '📢 $announcement',
-              style: const TextStyle(color: _kPink, fontSize: 16),
+              announcement,
+              style: const TextStyle(color: Color(0xFFFFF08A), fontSize: 16),
             )),
         ];
 
@@ -2380,16 +2381,38 @@ class _RoomScreenState extends State<RoomScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          _imgBtn('btn_chat.png', 42, _openChatInput,
-              icon: Icons.chat_bubble_rounded),
+          Expanded(
+            child: GestureDetector(
+            onTap: _openChatInput,
+            child: Container(
+              margin: const EdgeInsets.only(right: 4),
+              height: 42,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0x88201004),
+                borderRadius: BorderRadius.circular(21),
+                border: Border.all(color: const Color(0xFFB8913E)),
+              ),
+              child: const Text('Chat',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w600)),
+            ),
+          ),
+          ),
           _imgBtn('btn_emoji.png', 42, () => _toast('Emoji coming soon'),
               icon: Icons.sentiment_satisfied_alt_rounded),
           _imgBtn('btn_speaker.png', 42, _toggleSpeaker,
               icon: Icons.volume_up_rounded,
               opacity: _speakerOff ? 0.45 : 1),
+          _imgBtn('btn_mail.png', 42, () => _toast('Messages coming soon'),
+              icon: Icons.mail_rounded),
+          _imgBtn('btn_apps.png', 42, _openTools, icon: Icons.apps_rounded),
+          _imgBtn('btn_mic.png', 42, () => _onMic ? _toggleMute() : _takeSeat(),
+              icon: Icons.mic_rounded,
+              opacity: (_onMic && _muted) ? 0.45 : 1),
           _imgBtn(
             'btn_gift.png',
-            60,
+            42,
             () async {
               final snap =
                   await _room.collection('members').doc(_target).get();
@@ -2400,12 +2423,6 @@ class _RoomScreenState extends State<RoomScreen> {
             },
             icon: Icons.card_giftcard_rounded,
           ),
-          _imgBtn('btn_mic.png', 42, () => _onMic ? _toggleMute() : _takeSeat(),
-              icon: Icons.mic_rounded,
-              opacity: (_onMic && _muted) ? 0.45 : 1),
-          _imgBtn('btn_mail.png', 42, () => _toast('Messages coming soon'),
-              icon: Icons.mail_rounded),
-          _imgBtn('btn_apps.png', 42, _openTools, icon: Icons.apps_rounded),
         ],
       ),
     );
@@ -2415,7 +2432,7 @@ class _RoomScreenState extends State<RoomScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      backgroundColor: const Color(0xFF5B22B8),
+      backgroundColor: const Color(0xFF3A1A04),
       body: Stack(
         children: [
           const Positioned.fill(child: _RoomBackground()),
@@ -2543,9 +2560,7 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 }
 
-// ---------------------------------------------------------------------------
-// جامنی ستاروں والا پس منظر
-// ---------------------------------------------------------------------------
+// بھورا سنہری پس منظر
 class _RoomBackground extends StatelessWidget {
   const _RoomBackground();
 
@@ -2554,64 +2569,15 @@ class _RoomBackground extends StatelessWidget {
     return const DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0xFFCB7CEB),
-            Color(0xFF9A63F2),
-            Color(0xFF7A3FE0),
-            Color(0xFF5B22B8),
-          ],
-          stops: [0.0, 0.3, 0.6, 1.0],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0xFF9A5A14), Color(0xFF4A2204), Color(0xFF1A0802)],
         ),
       ),
-      child: CustomPaint(painter: _StarsPainter(), size: Size.infinite),
     );
   }
 }
 
-class _StarsPainter extends CustomPainter {
-  const _StarsPainter();
-
-  void _sparkle(Canvas c, Offset o, double s, Paint p) {
-    final path = Path()
-      ..moveTo(o.dx, o.dy - s)
-      ..quadraticBezierTo(o.dx, o.dy, o.dx + s, o.dy)
-      ..quadraticBezierTo(o.dx, o.dy, o.dx, o.dy + s)
-      ..quadraticBezierTo(o.dx, o.dy, o.dx - s, o.dy)
-      ..quadraticBezierTo(o.dx, o.dy, o.dx, o.dy - s)
-      ..close();
-    c.drawPath(path, p);
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = math.Random(7);
-    final p = Paint();
-    for (var i = 0; i < 110; i++) {
-      p.color = Colors.white.withOpacity(0.25 + r.nextDouble() * 0.6);
-      canvas.drawCircle(
-        Offset(r.nextDouble() * size.width, r.nextDouble() * size.height),
-        0.6 + r.nextDouble() * 1.6,
-        p,
-      );
-    }
-    p.color = Colors.white.withOpacity(0.9);
-    for (var i = 0; i < 7; i++) {
-      _sparkle(
-        canvas,
-        Offset(r.nextDouble() * size.width, r.nextDouble() * size.height),
-        6 + r.nextDouble() * 10,
-        p,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// بولنے والے کی سیٹ کے گرد پھیلتی ہوئی لہریں
 class _VoiceWave extends StatefulWidget {
   final double size;
   const _VoiceWave({required this.size});
