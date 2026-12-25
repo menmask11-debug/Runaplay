@@ -75,6 +75,30 @@ flutter:
     - btn_apps.png
     - fab_rocket.png
     - fab_game.png
+    - rank_blue_head.png
+    - rank_blue_f1.png
+    - rank_blue_f2.png
+    - rank_blue_f3.png
+    - rank_blue_stage.png
+    - rank_blue_row.png
+    - rank_orange_head.png
+    - rank_orange_f1.png
+    - rank_orange_f2.png
+    - rank_orange_f3.png
+    - rank_orange_stage.png
+    - rank_orange_row.png
+    - rank_green_head.png
+    - rank_green_f1.png
+    - rank_green_f2.png
+    - rank_green_f3.png
+    - rank_green_stage.png
+    - rank_green_row.png
+    - rank_purple_head.png
+    - rank_purple_f1.png
+    - rank_purple_f2.png
+    - rank_purple_f3.png
+    - rank_purple_stage.png
+    - rank_purple_row.png
     - me_vip.png
     - me_svip.png
     - me_wallet.png
