@@ -357,24 +357,10 @@ class ProfileScreen extends StatelessWidget {
     return null;
   }
 
-  // (PNG file ka naam, label)
-  static const _tools = <(String, String)>[
-    ('tool_level.png', 'Level'),
-    ('tool_family.png', 'Family'),
-    ('tool_cp.png', 'CP'),
-    ('tool_brother.png', 'Brother and Sister'),
-    ('tool_invite.png', 'Invite Friends'),
-    ('tool_host.png', 'Host & Agency'),
-    ('tool_bd.png', 'BD Manage'),
-    ('tool_contact.png', 'Contact us'),
-    ('tool_manager.png', 'Become a Manager'),
-    ('tool_setting.png', 'Setting'),
-  ];
-
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFFFAF7F1),
+      color: Colors.white,
       child: DefaultTextStyle(
         style: const TextStyle(color: Colors.black87),
         child: ListView(
@@ -404,62 +390,32 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ]),
             ),
-            const SizedBox(height: 16),
-            _card(Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _tile('me_wallet.png', 'Wallet',
-                    () => _open(context, 'Wallet', page: const WalletScreen())),
-                _tile('me_store.png', 'Store',
-                    () => _open(context, 'Store', page: StoreScreen())),
-                _tile('me_bag.png', 'Bag',
-                    () => _open(context, 'Bag', page: BagScreen())),
-                _tile('me_reward.png', 'Reward',
-                    () => _open(context, 'Reward')),
-              ],
-            )),
-            const SizedBox(height: 16),
-            _card(Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('My Tool',
-                    style:
-                        TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 12),
-                // FIX: childAspectRatio ki jagah muqarrar unchai (mainAxisExtent)
-                // taake kisi bhi phone par lable overflow na ho.
-                GridView(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                    mainAxisExtent: 112,
-                  ),
-                  children: [
-                    for (final t in [
-                      ..._tools,
-                      if (isCoinSeller) ('me_wallet.png', 'Recharge Agency'),
-                    ])
-                      _gridItem(
-                        t.$1,
-                        t.$2,
-                        () => _open(context, t.$2,
-                            page: t.$2 == 'Setting'
-                                ? const SettingPage()
-                                : t.$2 == 'Recharge Agency'
-                                    ? const RechargeAgencyPage()
-                                    : t.$2 == 'CP'
-                                        ? const CpSpaceScreen()
-                                        : t.$2 == 'Family'
-                                            ? const FamilyScreen()
-                                            : null),
-                      ),
-                  ],
-                ),
-              ],
-            )),
+            const SizedBox(height: 18),
+            Row(children: [
+              _tile('me_bag.png', 'Bag',
+                  () => _open(context, 'Bag', page: BagScreen())),
+              _tile('me_wallet.png', 'Wallet',
+                  () => _open(context, 'Wallet', page: const WalletScreen())),
+              _tile('me_store.png', 'Store',
+                  () => _open(context, 'Store', page: StoreScreen())),
+            ]),
+            const SizedBox(height: 14),
+            _section('Connections'),
+            _row(context, 'tool_family.png', 'Family',
+                page: const FamilyScreen()),
+            _row(context, 'tool_cp.png', 'CP', page: const CpSpaceScreen()),
+            _row(context, 'tool_brother.png', 'Brother and Sister'),
+            _section('Growth & Rewards'),
+            _row(context, 'tool_level.png', 'Level'),
+            _section('Creator & Services'),
+            _row(context, 'tool_host.png', 'Host Center'),
+            _row(context, 'tool_manager.png', 'Become a Manager'),
+            _row(context, 'tool_contact.png', 'Contact Official'),
+            if (isCoinSeller)
+              _row(context, 'me_wallet.png', 'Recharge Agency',
+                  page: const RechargeAgencyPage()),
+            _row(context, 'tool_setting.png', 'Setting',
+                page: const SettingPage()),
             const SizedBox(height: 24),
           ],
         ),
@@ -646,48 +602,42 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _card(Widget child) => Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-            color: Colors.white, borderRadius: BorderRadius.circular(20)),
-        child: child,
-      );
-
-  Widget _tile(String asset, String label, VoidCallback onTap) => InkWell(
-        onTap: onTap,
-        child: Column(children: [
-          Image.asset(asset, width: 48, height: 48),
-          const SizedBox(height: 6),
-          Text(label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w600)),
-        ]),
-      );
-
-  /// FIX: Flexible + ellipsis + muqarrar text scale => overflow nahi hoga.
-  Widget _gridItem(String asset, String label, VoidCallback onTap) =>
-      InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          decoration: BoxDecoration(
-              color: const Color(0xFFF1F1F4),
-              borderRadius: BorderRadius.circular(14)),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+  Widget _tile(String asset, String label, VoidCallback onTap) => Expanded(
+        child: InkWell(
+          onTap: onTap,
+          child: Column(children: [
             Image.asset(asset, width: 36, height: 36),
-            const SizedBox(height: 4),
-            Flexible(
+            const SizedBox(height: 8),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          ]),
+        ),
+      );
+
+  Widget _section(String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(23, 14, 23, 6),
+        child: Text(title,
+            style: const TextStyle(fontSize: 13, color: Colors.grey)),
+      );
+
+  Widget _row(BuildContext context, String asset, String label,
+          {Widget? page}) =>
+      InkWell(
+        onTap: () => _open(context, label, page: page),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 23, vertical: 12),
+          child: Row(children: [
+            Image.asset(asset, width: 24, height: 24),
+            const SizedBox(width: 15),
+            Expanded(
               child: Text(label,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  textScaler: const TextScaler.linear(1.0),
-                  style: const TextStyle(
-                      fontSize: 12, height: 1.15, color: Colors.black54)),
+                  style: const TextStyle(fontSize: 15, color: Colors.black87)),
             ),
+            const Icon(Icons.chevron_right, size: 22, color: Colors.black26),
           ]),
         ),
       );
