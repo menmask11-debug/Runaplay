@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'leaderboard.dart';
+
 // یہ وہی ای میل ہو جو فائر بیس رولز میں isOwner() میں لکھی ہے
 const String kOwnerEmail = 'owner@runaplay-admin.com';
 
@@ -17,6 +19,8 @@ class AdminRechargeScreen extends StatelessWidget {
     final db = FirebaseFirestore.instance;
     final reqRef = db.collection('recharge_requests').doc(id);
     try {
+      var userId = '';
+      var paid = 0;
       await db.runTransaction((t) async {
         final snap = await t.get(reqRef);
         if (!snap.exists) throw 'ریکوئسٹ نہیں ملی';
@@ -33,6 +37,8 @@ class AdminRechargeScreen extends StatelessWidget {
           'reviewedBy': FirebaseAuth.instance.currentUser!.uid,
         });
         t.update(userRef, {'coins': FieldValue.increment(coins)});
+        userId = userRef.id;
+        paid = coins;
         // Coin records اسکرین amount / note / createdAt پڑھتی ہے
         t.set(userRef.collection('coin_records').doc(), {
           'amount': coins,
@@ -40,6 +46,7 @@ class AdminRechargeScreen extends StatelessWidget {
           'createdAt': FieldValue.serverTimestamp(),
         });
       });
+      await addRechargeToRanks(userId, paid);
       if (context.mounted) _snack(context, 'منظور ہو گئی، کوائنز دے دیے گئے');
     } catch (e) {
       if (context.mounted) _snack(context, '$e');

@@ -43,14 +43,33 @@ Future<void> addGiftToRanks({
   ]);
 }
 
+/// ریچارج کے بعد: Billionaire رینک میں جمع کرتا ہے
+Future<void> addRechargeToRanks(String userId, int coins) async {
+  try {
+    await FirebaseFirestore.instance.collection('users').doc(userId).set({
+      'rank': {
+        for (final k in _periodKeys()) 'p$k': FieldValue.increment(coins)
+      }
+    }, SetOptions(merge: true));
+  } catch (_) {} // رینک نہ لکھا جائے تو بھی ریچارج ہو جاتا ہے
+}
+
 const _gold = Color(0xFFFFD77A);
 const _boards = [
   'Room Gifts',
-  'Gifts Send',
+  'Gifts Sent',
   'Gifts Received',
-  'Wealth Ranking'
+  'Billionaire'
 ];
 const _periods = ['Daily', 'Weekly', 'Monthly'];
+
+/// ہر ٹیب کا رنگ: (روشن، درمیانہ، گہرا)
+const _themes = <(Color, Color, Color)>[
+  (Color(0xFF3D7BFF), Color(0xFF12327A), Color(0xFF040C24)), // Room Gifts: نیلا
+  (Color(0xFFFF9A2E), Color(0xFF7A3D0A), Color(0xFF241002)), // Gifts Send: نارنجی
+  (Color(0xFF1FD672), Color(0xFF0B5F33), Color(0xFF021B0E)), // Received: سبز
+  (Color(0xFFB14DFF), Color(0xFF4A148C), Color(0xFF14022B)), // Wealth: جامنی
+];
 
 class _Entry {
   final String name;
@@ -77,15 +96,17 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   int _period = 0;
   late Stream<List<_Entry>> _stream = _load();
 
+  (Color, Color, Color) get _theme => _themes[_board];
+
+  String _png(String part) =>
+      'rank_${const ['blue', 'orange', 'green', 'purple'][_board]}_$part.png';
+
   Stream<List<_Entry>> _load() {
-    final wealth = _board == 3;
-    final key = wealth
-        ? ''
-        : '${const ['g', 's', 'r'][_board]}${_periodKeys()[_period]}';
-    final field = wealth ? 'coins' : 'rank.$key';
+    final key =
+        '${const ['g', 's', 'r', 'p'][_board]}${_periodKeys()[_period]}';
     return FirebaseFirestore.instance
         .collection(_board == 0 ? 'rooms' : 'users')
-        .orderBy(field, descending: true)
+        .orderBy('rank.$key', descending: true)
         .limit(50)
         .snapshots()
         .map((snap) => snap.docs.map((doc) {
@@ -98,9 +119,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 return fallback;
               }
 
-              final score = wealth
-                  ? d['coins']
-                  : (d['rank'] as Map?)?[key];
+              final score = (d['rank'] as Map?)?[key];
               return _Entry(
                 _board == 0
                     ? first(['title'], 'Room')
@@ -122,30 +141,32 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF3A1206), Color(0xFF0D7F20), Color(0xFF3B0A0A)],
+      body: AnimatedContainer(
+        duration: const Duration(milliseconds: 350),
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(0, -0.75),
+            radius: 1.3,
+            colors: [_theme.$1, _theme.$2, _theme.$3],
+            stops: const [0.0, 0.4, 1.0],
           ),
         ),
         child: SafeArea(
           child: Column(
             children: [
-              Row(
-                children: [
-                  const BackButton(color: Colors.white),
-                  const Expanded(
-                    child: Text('Leaderboard',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700)),
+              AspectRatio(
+                aspectRatio: 544 / 108,
+                child: Stack(fit: StackFit.expand, children: [
+                  Image.asset(_png('head'), fit: BoxFit.fill),
+                  Align(
+                    alignment: const Alignment(-0.85, 0.75),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => Navigator.of(context).maybePop(),
+                      child: const SizedBox(width: 44, height: 44),
+                    ),
                   ),
-                  const SizedBox(width: 48),
-                ],
+                ]),
               ),
               Row(
                 children: [
@@ -174,7 +195,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     ),
                 ],
               ),
-              if (_board != 3) _periodBar(),
+              _periodBar(),
               Expanded(
                 child: StreamBuilder<List<_Entry>>(
                   key: ValueKey('$_board-$_period'),
@@ -220,7 +241,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: const Color(0x66200800),
+        color: _theme.$3.withAlpha(180),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: _gold, width: 1.5),
       ),
@@ -236,15 +257,15 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20),
                     gradient: i == _period
-                        ? const LinearGradient(
-                            colors: [Color(0xFFFFE9A8), Color(0xFF1DC839)])
+                        ? LinearGradient(
+                            colors: [const Color(0xFFFFE9A8), _theme.$1])
                         : null,
                   ),
                   child: Text(_periods[i],
                       style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: i == _period
-                              ? const Color(0xFF00440B)
+                              ? _theme.$3
                               : Colors.white)),
                 ),
               ),
@@ -256,7 +277,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
   Widget _photo(_Entry e, double size) {
     final fallback = Container(
-      color: const Color(0xFF5B2410),
+      color: _theme.$2,
       alignment: Alignment.center,
       child: Icon(_board == 0 ? Icons.mic : Icons.person,
           color: _gold, size: size / 2),
@@ -277,99 +298,107 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   }
 
   Widget _podium(List<_Entry> list) {
-    Widget place(int rank, Color color) {
-      if (list.length < rank) return const Expanded(child: SizedBox());
+    // (chaurai, unchai, daire ka x, y, radius, naam wale dabbe ka top)
+    Widget place(int rank, double w, double h, double cx, double cy, double r,
+        double top) {
+      if (list.length < rank) {
+        return Expanded(flex: w.toInt(), child: const SizedBox());
+      }
       final e = list[rank - 1];
-      final size = rank == 1 ? 96.0 : 76.0;
       return Expanded(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.diamond, color: color, size: rank == 1 ? 30 : 22),
-            Container(
-              padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                    colors: [Colors.white, color, const Color(0xFF007F15)]),
-                boxShadow: [BoxShadow(color: color, blurRadius: 16)],
+        flex: w.toInt(),
+        child: LayoutBuilder(builder: (context, c) {
+          final k = c.maxWidth / w;
+          return SizedBox(
+            height: h * k,
+            child: Stack(children: [
+              Positioned(
+                left: (cx - r) * k,
+                top: (cy - r) * k,
+                child: _photo(e, 2 * r * k),
               ),
-              child: _photo(e, size),
-            ),
-            const SizedBox(height: 6),
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF0D6),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: color, width: 2),
+              Positioned.fill(
+                child: Image.asset(_png('f$rank'), fit: BoxFit.fill),
               ),
-              child: Column(
-                children: [
-                  Text('TOP $rank',
-                      style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF007013))),
-                  Text(e.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 13, color: Color(0xFF3A1206))),
-                  Text('🔥 ${_short(e.score)}',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFFA8320F))),
-                ],
+              Positioned(
+                left: 14 * k,
+                right: 14 * k,
+                top: top * k,
+                height: 29 * k,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 100),
+                      child: Text(e.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 13, color: Colors.white)),
+                    ),
+                    Text(_board == 3 ? '***' : _short(e.score),
+                        style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: _gold)),
+                  ]),
+                ),
               ),
-            ),
-          ],
-        ),
+            ]),
+          );
+        }),
       );
     }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        place(2, const Color(0xFF8FB4FF)),
-        place(1, const Color(0xFFFFB52E)),
-        place(3, const Color(0xFFFF7A6B)),
-      ],
-    );
+    return Column(children: [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          place(2, 139, 165, 69, 64, 42, 130),
+          place(1, 167, 193, 82, 70, 52, 156),
+          place(3, 132, 161, 65, 60, 41, 126),
+        ],
+      ),
+      Image.asset(_png('stage'),
+          width: double.infinity, fit: BoxFit.fitWidth),
+    ]);
   }
 
   Widget _row(int rank, _Entry e) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(10),
+      height: 56,
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        gradient: const LinearGradient(
-            colors: [Color(0xFF0F8E24), Color(0xFF4A1A06)]),
-        border: Border.all(color: _gold, width: 1.5),
+        image: DecorationImage(
+            image: AssetImage(_png('row')), fit: BoxFit.fill),
       ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 30,
-            child: Text(rank.toString().padLeft(2, '0'),
+      child: LayoutBuilder(
+        builder: (context, c) => Row(
+          children: [
+            SizedBox(
+              width: c.maxWidth * 0.138,
+              child: Text('$rank',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(width: 4),
+            _photo(e, 40),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(e.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 15)),
+            ),
+            Text(_board == 3 ? '***' : _short(e.score),
                 style: const TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.w800)),
-          ),
-          _photo(e, 46),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(e.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 15)),
-          ),
-          Text('🔥 ${_short(e.score)}',
-              style:
-                  const TextStyle(color: _gold, fontWeight: FontWeight.w800)),
-        ],
+                    color: _gold, fontWeight: FontWeight.w800)),
+            SizedBox(width: c.maxWidth * 0.11),
+          ],
+        ),
       ),
     );
   }

@@ -15,6 +15,7 @@ import 'cp_space_screen.dart';
 import 'equipped_frame.dart';
 import 'family_screen.dart';
 import 'inline_edit.dart';
+import 'leaderboard.dart';
 import 'store_screen.dart';
 import 'user_profile_view.dart';
 import 'vip_center.dart';
@@ -1342,6 +1343,8 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
           'createdAt': FieldValue.serverTimestamp(),
         });
       });
+
+      await addRechargeToRanks(target.id, amount);
 
       _idCtrl.clear();
       _amtCtrl.clear();
