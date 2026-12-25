@@ -11,6 +11,7 @@ import 'login_screen.dart';
 import 'profile_screen.dart';
 import 'room.dart';
 import 'social.dart';
+import 'splash_screen.dart';
 import 'theme.dart';
 
 const String kWebClientId =
@@ -60,7 +61,8 @@ class RunaplayApp extends StatelessWidget {
       title: 'RunaPlay',
       debugShowCheckedModeBanner: false,
       theme: runaplayTheme(),
-      home: StreamBuilder<User?>(
+      home: SplashGate(
+          child: StreamBuilder<User?>(
         stream: FirebaseAuth.instance.authStateChanges(),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
@@ -70,7 +72,7 @@ class RunaplayApp extends StatelessWidget {
           if (snap.data == null) return const LoginGate();
           return ProfileGate(key: ValueKey(snap.data!.uid), uid: snap.data!.uid);
         },
-      ),
+      )),
     );
   }
 }
