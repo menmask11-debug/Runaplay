@@ -298,6 +298,7 @@ class _MeTabState extends State<MeTab> {
           isCoinSeller: d['isCoinSeller'] == true,
           sellerCoins: n('sellerCoins'),
           gender: (d['gender'] ?? '') as String,
+          age: _ageFrom((d['birthday'] ?? '').toString()),
           frameUrl: frameUrlFrom(d), // بیگ سے لگایا ہوا فریم
         );
       },
@@ -305,7 +306,32 @@ class _MeTabState extends State<MeTab> {
   }
 }
 
+/// birthday: 'yyyy-mm-dd' ya 'dd/mm/yyyy' => umar (saal)
+int? _ageFrom(String s) {
+  DateTime? b = DateTime.tryParse(s);
+  final p = s.split('/');
+  if (b == null && p.length == 3) {
+    final d = int.tryParse(p[0]), m = int.tryParse(p[1]), y = int.tryParse(p[2]);
+    if (d != null && m != null && y != null) b = DateTime(y, m, d);
+  }
+  if (b == null) return null;
+  final now = DateTime.now();
+  var age = now.year - b.year;
+  if (now.month < b.month || (now.month == b.month && now.day < b.day)) age--;
+  return age;
+}
+
+const _countryFlags = <String, String>{
+  'Pakistan': '🇵🇰',
+  'India': '🇮🇳',
+  'Bangladesh': '🇧🇩',
+  'Philippines': '🇵🇭',
+  'Malaysia': '🇲🇾',
+  'Myanmar': '🇲🇲',
+};
+
 class ProfileScreen extends StatelessWidget {
+  final int? age;
   final String name;
   final String userId;
   final String? photoUrl;
@@ -341,6 +367,7 @@ class ProfileScreen extends StatelessWidget {
     this.sellerCoins = 0,
     this.frameUrl,
     this.gender = '',
+    this.age,
   });
 
   void _open(BuildContext context, String title, {Widget? page}) {
@@ -430,11 +457,11 @@ class ProfileScreen extends StatelessWidget {
     final hasPhoto = (photoUrl ?? '').isNotEmpty;
     final hasFrame = (frameUrl ?? '').isNotEmpty;
     final avatar = SizedBox(
-      width: 76,
-      height: 76,
+      width: 68,
+      height: 68,
       child: CircleAvatar(
-        radius: 38,
-        backgroundColor: const Color(0xFF0B7F1E),
+        radius: 34,
+        backgroundColor: const Color(0xFF7B1FA2),
         backgroundImage: hasPhoto ? NetworkImage(photoUrl!) : null,
         child: hasPhoto
             ? null
@@ -444,126 +471,119 @@ class ProfileScreen extends StatelessWidget {
     );
     // بیگ والا فریم پہلے، ورنہ VIP فریم، ورنہ سادہ اوتار
     final Widget framedAvatar = hasFrame
-        ? EquippedFrame(size: 76, frameUrl: frameUrl, child: avatar)
+        ? EquippedFrame(size: 68, frameUrl: frameUrl, child: avatar)
         : (tier == null
-            ? avatar
-            : VipFrame(size: 72, tier: tier, child: avatar));
+            ? Container(
+                padding: const EdgeInsets.all(2),
+                decoration: const BoxDecoration(
+                    color: Colors.white, shape: BoxShape.circle),
+                child: avatar)
+            : VipFrame(size: 64, tier: tier, child: avatar));
 
     void openProfile() => _open(context, 'Profile',
         page: UserFullProfilePage(
             uid: FirebaseAuth.instance.currentUser!.uid));
-    const purple = Color(0xFF6A1FB5);
+    final flag = _countryFlags[country] ?? '';
+    final female = gender.toLowerCase() == 'female';
+    final badge = [gender, if (age != null) '$age']
+        .where((e) => e.isNotEmpty)
+        .join(' ');
+
+    // card screenshot wale tanasub par: screen ki chaurai ke hisab se
+    final cardTop = MediaQuery.of(context).size.width * 0.427;
 
     return Stack(children: [
-      // cover: RunaPlay ki apni tasveer
-      SizedBox(
-        height: 230,
-        width: double.infinity,
+      Positioned.fill(
         child: Image.asset('profile_cover.png',
-            fit: BoxFit.cover, alignment: const Alignment(0.85, 0)),
+            fit: BoxFit.cover, alignment: Alignment.topCenter),
       ),
       Container(
-        margin: const EdgeInsets.only(top: 205),
-        padding: const EdgeInsets.only(bottom: 14),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        margin: EdgeInsets.fromLTRB(11, cardTop, 11, 0),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFFAF9F8), Color(0xFFEBE7E2)]),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white, width: 3),
         ),
-        child: Column(children: [
-          SizedBox(
-            height: 96,
-            child: Row(children: [
-              const SizedBox(width: 128),
-              Expanded(
-                child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(mainAxisSize: MainAxisSize.min, children: [
-                        Flexible(
-                          child: RainbowText(name,
-                          enabled: special,
-                          style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFFC0566B))),
-                        ),
-                        if (gender.isNotEmpty) ...[
-                          const SizedBox(width: 6),
-                          GenderBadge(gender: gender),
-                        ],
-                      ]),
-                      const SizedBox(height: 4),
-                      Row(children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 2),
-                          decoration: BoxDecoration(
-                              color: Colors.blue,
-                              borderRadius: BorderRadius.circular(12)),
-                          child: const Text('ID',
-                              style: TextStyle(color: Colors.white)),
-                        ),
-                        const SizedBox(width: 6),
-                        RainbowText(userId,
-                            enabled: special,
-                            style: const TextStyle(
-                                fontSize: 18, color: Color(0xFFC0566B))),
-                        const SizedBox(width: 6),
-                        GestureDetector(
-                          onTap: () {
-                            Clipboard.setData(ClipboardData(text: userId));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('ID copied')));
-                          },
-                          child: const Icon(Icons.copy,
-                              size: 18, color: Colors.grey),
-                        ),
-                      ]),
-                    ]),
-              ),
-              IconButton(
-                icon: const Icon(Icons.edit_square, color: Colors.grey),
-                onPressed: () => _open(
-                  context,
-                  'Edit Profile',
-                  page: EditProfilePage(
-                    name: name,
-                    photoUrl: photoUrl,
-                    country: country,
-                    countryLocked: countryLocked,
-                  ),
+        child: InkWell(
+          onTap: openProfile,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 54, 14, 16),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(
+                  child: RainbowText(name,
+                      enabled: special,
+                      style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87)),
                 ),
-              ),
+                if (flag.isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  Text(flag, style: const TextStyle(fontSize: 17)),
+                ],
+              ]),
+              const SizedBox(height: 28),
+              if (badge.isNotEmpty)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                        colors: female
+                            ? const [Color(0xFFFF9AC2), Color(0xFFEC5C92)]
+                            : const [Color(0xFF7BB8FF), Color(0xFF3D86E0)]),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(badge,
+                      style:
+                          const TextStyle(fontSize: 11, color: Colors.white)),
+                ),
+              const SizedBox(height: 14),
+              Row(children: [
+                Expanded(child: _stat(visitors, 'Visitors')),
+                Expanded(child: _stat(following, 'Following')),
+                Expanded(child: _stat(followers, 'Followers')),
+              ]),
             ]),
           ),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: _stat(following, 'Following', purple)),
-            Container(width: 1, height: 36, color: Colors.black12),
-            Expanded(child: _stat(visitors, 'Visitors', purple)),
-            Container(width: 1, height: 36, color: Colors.black12),
-            Expanded(child: _stat(followers, 'Followers', purple)),
-          ]),
-        ]),
+        ),
       ),
       Positioned(
-        left: 10,
-        top: 180,
+        right: 36,
+        top: cardTop + 26,
+        child: const IgnorePointer(
+          child: Icon(Icons.chevron_right, color: Colors.black38),
+        ),
+      ),
+      Positioned(
+        left: 24,
+        top: cardTop - 24,
         child: GestureDetector(
           onTap: openProfile,
           child: SizedBox(
-              width: 112, height: 112, child: Center(child: framedAvatar)),
+              width: 84, height: 84, child: Center(child: framedAvatar)),
         ),
       ),
     ]);
   }
 
-  Widget _stat(int n, String label, Color color) => Column(children: [
+  Widget _stat(int n, String label) => Column(children: [
         Text('$n',
-            style: TextStyle(
-                fontSize: 26, fontWeight: FontWeight.bold, color: color)),
-        Text(label, style: const TextStyle(color: Colors.grey)),
+            style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: Colors.black87)),
+        const SizedBox(height: 4),
+        Text(label,
+            style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w300,
+                color: Colors.grey)),
       ]);
 
   /// VIP / SVIP card: poora card PNG tasveer hai (me_vip.png / me_svip.png).
