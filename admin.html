@@ -725,6 +725,16 @@ async function vRecharge() {
           tx.update(reqRef, { status: "rejected", rejectReason: "", reviewedAt: serverTimestamp(), reviewedBy: me.uid });
         }
       });
+      if (a) {
+        // Billionaire ranking (same day / week / month keys as the app, UTC)
+        try {
+          const now = new Date(), two = n => String(n).padStart(2, "0");
+          const mon = new Date(now.getTime() - ((now.getUTCDay() + 6) % 7) * 86400000);
+          const ymd = x => x.getUTCFullYear() + two(x.getUTCMonth() + 1) + two(x.getUTCDate());
+          const n = increment(Number(r.packCoins));
+          await setDoc(doc(db, "users", r.userId), { rank: { ["pd" + ymd(now)]: n, ["pw" + ymd(mon)]: n, ["pm" + ymd(now).slice(0, 6)]: n } }, { merge: true });
+        } catch (_) {}
+      }
       toast(a ? "Approved. Coins given." : "Rejected.");
       go("recharge");
     } catch (er) { toast(errText(er)); go("recharge"); }
