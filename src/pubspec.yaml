@@ -27,6 +27,7 @@ flutter:
   assets:
     - icon.png
     - login_logo.png
+    - google_g.png
     - rt_youtube.png
     - rt_luckybag.png
     - rt_pk.png
