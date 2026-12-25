@@ -124,14 +124,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             fontWeight: FontWeight.w600,
                             color: _ink)),
                   ),
-                  Expanded(
-                    child: Center(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(60),
-                        child: Image.asset('icon.png', width: 220),
-                      ),
-                    ),
-                  ),
+                  const Spacer(),
                   if (widget.error != null)
                     Text(widget.error!,
                         maxLines: 3,
