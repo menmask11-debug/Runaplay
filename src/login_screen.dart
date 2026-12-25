@@ -137,11 +137,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 18),
                   _pill(
                       'Continue with Google',
-                      const Text('G',
-                          style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFF4285F4))),
+                      Image.asset('google_g.png', width: 24, height: 24),
                       _peach,
                       () => _guard(widget.onGoogle)),
                   const SizedBox(height: 12),
