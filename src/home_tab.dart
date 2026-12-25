@@ -580,7 +580,7 @@ class _HomeTabState extends State<HomeTab> {
             crossAxisCount: 2,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 0.86,
+            childAspectRatio: 0.855,
           ),
           delegate: SliverChildBuilderDelegate(
             (context, i) {
@@ -980,70 +980,126 @@ class _RoomCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final g = _cardGradients[title.hashCode.abs() % _cardGradients.length];
     return GestureDetector(
       onTap: onTap,
-      // اوپر فریم والی تصویر، نیچے جھنڈا اور روم کا نام
+      child: hostId.isEmpty
+          ? _card(const <String, dynamic>{})
+          : StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              stream: roomProfile(hostId).snapshots(),
+              builder: (context, snap) =>
+                  _card(snap.data?.data() ?? const <String, dynamic>{}),
+            ),
+    );
+  }
+
+  // room_profiles mein jitne log join / admin hain (owner ke ilawa)
+  int _joinedCount(Map<String, dynamic> p) => <String>{
+        for (final key in const ['admins', 'joined'])
+          for (final id in (p[key] as List?) ?? const []) '$id',
+      }.difference({hostId}).length;
+
+  // Cream card, sunehri baarr: tasveer, ginti, naam + jhanda, bio
+  Widget _card(Map<String, dynamic> profile) {
+    const cream = Color(0xFFFFF6EA);
+    final g = _cardGradients[title.hashCode.abs() % _cardGradients.length];
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: cream,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      // baarr sab ke upar, taake tasveer usay na dhaanpe
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE3C65A), width: 2),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: Container(
-          foregroundDecoration: const BoxDecoration(
-            image: DecorationImage(
-              image: AssetImage('room_frame.png'),
-              fit: BoxFit.fill,
-            ),
-          ),
-          padding: const EdgeInsets.all(7),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
             child: Stack(
               fit: StackFit.expand,
               children: [
-                imageUrl.isEmpty
-                    ? _fallback(g)
-                    : Image(
-                        image: imageUrl.startsWith('data:')
-                            ? MemoryImage(base64Decode(imageUrl
-                                .substring(imageUrl.indexOf(',') + 1)))
-                            : NetworkImage(imageUrl) as ImageProvider,
-                        gaplessPlayback: true,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _fallback(g),
+                _fallback(g),
+                if (imageUrl.isNotEmpty) _bannerPic(imageUrl),
+                // tasveer neeche se cream mein ghul jati hai
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 34,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x00FFF6EA), cream],
                       ),
-                if (hostId.isNotEmpty)
-                  Positioned(
-                    right: 8,
-                    bottom: 8,
-                    child: DefaultTextStyle.merge(
-                      style: const TextStyle(color: Colors.white),
-                      child: roomMemberCount(hostId),
                     ),
                   ),
+                ),
+                Positioned(
+                  top: 7,
+                  right: 7,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0x99442A1A),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.bar_chart_rounded,
+                            size: 14, color: Colors.white),
+                        const SizedBox(width: 3),
+                        Text(
+                          '${_joinedCount(profile)}',
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-        ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Text(_flagOf(country), style: const TextStyle(fontSize: 14)),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  title,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF7A4A14),
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(_flagOf(country),
+                        style: const TextStyle(fontSize: 14)),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  announcementOf(profile),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
+                  textAlign: TextAlign.center,
+                  style:
+                      const TextStyle(color: Color(0xFF4E342E), fontSize: 12),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

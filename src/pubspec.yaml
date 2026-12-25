@@ -123,6 +123,11 @@ flutter:
     - nav_moment.png
     - nav_chat.png
     - nav_me.png
+    - nav_home_on.png
+    - nav_moment_on.png
+    - nav_chat_on.png
+    - nav_me_on.png
+    - nav_bar_top.png
     - row_connection.png
     - row_language.png
     - row_account_security.png

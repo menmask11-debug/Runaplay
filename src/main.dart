@@ -164,8 +164,51 @@ class _LoginGateState extends State<LoginGate> {
   }
 }
 
-/// Neeche ki bar ka PNG icon (nav_home.png, nav_moment.png, ...).
-Widget _navIcon(String asset) => Image.asset(asset, width: 26, height: 26);
+/// Neeche ki bar ka ek option: icon + naam. Chuna hua sabz, baqi grey.
+class _NavItem extends StatelessWidget {
+  final String name;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _NavItem(this.name, this.label, this.selected, this.onTap);
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(
+                selected ? 'nav_${name}_on.png' : 'nav_$name.png',
+                width: 34,
+                height: 34,
+                gaplessPlayback: true,
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: selected
+                      ? const Color(0xFF1F8A14)
+                      : const Color(0xFF6B6E68),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -176,6 +219,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
+
+  void _select(int i) => setState(() => _tab = i);
 
   @override
   Widget build(BuildContext context) {
@@ -192,24 +237,29 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(colors: [kDeep, kRoyal, kDeep]),
-          border: Border(top: BorderSide(color: kGold, width: 1.2)),
-          boxShadow: [BoxShadow(color: Color(0x88E9B965), blurRadius: 14)],
-        ),
-        child: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
-          destinations: [
-            NavigationDestination(
-                icon: _navIcon('nav_home.png'), label: 'Home'),
-            NavigationDestination(
-                icon: _navIcon('nav_moment.png'), label: 'Moment'),
-            NavigationDestination(
-                icon: _navIcon('nav_chat.png'), label: 'Chat'),
-            NavigationDestination(icon: _navIcon('nav_me.png'), label: 'Me'),
-          ],
+      bottomNavigationBar: ColoredBox(
+        color: Colors.white,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset('nav_bar_top.png',
+                  width: double.infinity, fit: BoxFit.fitWidth),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    _NavItem('home', 'Home', _tab == 0, () => _select(0)),
+                    _NavItem(
+                        'moment', 'Community', _tab == 1, () => _select(1)),
+                    _NavItem('chat', 'Message', _tab == 2, () => _select(2)),
+                    _NavItem('me', 'Profile', _tab == 3, () => _select(3)),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
