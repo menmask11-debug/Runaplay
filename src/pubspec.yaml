@@ -130,6 +130,9 @@ flutter:
     - nav_bar_top.png
     - top_search.png
     - top_myroom.png
+    - pf_follow.png
+    - pf_mention.png
+    - pf_gift.png
     - row_connection.png
     - row_language.png
     - row_account_security.png

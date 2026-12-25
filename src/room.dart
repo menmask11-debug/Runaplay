@@ -862,61 +862,35 @@ class _RoomScreenState extends State<RoomScreen> {
     if (mounted) setState(() => _speakerOff = next);
   }
 
-  /// بھری ہوئی سیٹ پر ٹیپ: مینو (Leave / Mute / Profile Card)
-  Future<void> _seatMenu(String uid) async {
+  /// Kisi bhi user (seat ya chat ka naam) ka profile card
+  void _openCard(String uid) {
     final mine = uid == _user.uid;
-    final a = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (c) {
-        Widget item(String label, String? value) => ListTile(
-              title: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 17),
-              ),
-              onTap: () => Navigator.pop(c, value),
-            );
-        Widget box(List<Widget> children) => Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: Material(
-                color: const Color(0xFF4A2D52),
-                borderRadius: BorderRadius.circular(20),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                    mainAxisSize: MainAxisSize.min, children: children),
-              ),
-            );
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              box([
-                if (mine) item('Leave the Mic', 'leave'),
-                if (mine) item(_muted ? 'Unmute' : 'Mute', 'mute'),
-                item('Profile Card', 'card'),
-              ]),
-              box([item('Cancel', null)]),
-            ],
-          ),
-        );
+    showUserCard(
+      context,
+      uid,
+      onMention: (name) {
+        _msgCtrl.text = '@$name ';
+        _msgCtrl.selection =
+            TextSelection.collapsed(offset: _msgCtrl.text.length);
+        _openChatInput();
+      },
+      onGift: (name) {
+        setState(() => _target = uid);
+        _openGifts(name);
+      },
+      extra: {
+        if (mine && _onMic) 'Leave the Mic': () => _leaveMic(),
+        if (mine && _onMic)
+          (_muted ? 'Unmute' : 'Mute'): () => _toggleMute(),
       },
     );
-    if (a == null || !mounted) return;
-    if (a == 'leave') {
-      _leaveMic();
-    } else if (a == 'mute') {
-      _toggleMute();
-    } else {
-      showUserCard(context, uid);
-    }
   }
 
   void _onTapSeat(MicSeat s) {
     if (!s.isEmpty) {
       // دوسرے یوزر پر ٹیپ کرنے سے گفٹ کے لیے بھی وہی منتخب ہوتا ہے
       setState(() => _target = s.userId!);
-      _seatMenu(s.userId!);
+      _openCard(s.userId!);
       return;
     }
     _emptySeatSheet(s);
@@ -1209,6 +1183,19 @@ class _RoomScreenState extends State<RoomScreen> {
             .doc(to.id)
             .update({'giftTotal': FieldValue.increment(total)});
       } catch (_) {} // وصول کنندہ روم میں نہ ہو
+      // profile card ke "Gifts" box ke liye
+      try {
+        final key = gift.id.isNotEmpty ? gift.id : gift.emoji;
+        // pehle hata kar dobara daalein, taake naya gift aakhir (sab se naya) ho
+        await to.set({
+          'receivedGifts': FieldValue.arrayRemove([key]),
+        }, SetOptions(merge: true));
+        await to.set({
+          'receivedGifts': FieldValue.arrayUnion([key]),
+        }, SetOptions(merge: true));
+      } catch (e) {
+        debugPrint('receivedGifts save failed: $e');
+      }
       final icon = gift.emoji.isEmpty ? '🎁' : gift.emoji;
       final times = qty > 1 ? ' x$qty' : '';
       await _room.collection('messages').add({
@@ -2297,19 +2284,24 @@ class _RoomScreenState extends State<RoomScreen> {
                   key: ValueKey(docs[i].id), bag: docs[i].reference, data: m);
             }
 
+            Widget tappable(Widget child) => GestureDetector(
+                  onTap: uid.isEmpty ? null : () => _openCard(uid),
+                  child: child,
+                );
+
             if (isGift) {
-              return _msgBox(Text(
+              return tappable(_msgBox(Text(
                 '${m['name']}: ${m['text']}',
                 style: const TextStyle(
                     color: Color(0xFFFFD23F),
                     fontWeight: FontWeight.bold,
                     fontSize: 15),
-              ));
+              )));
             }
 
             final special = isSpecialId(_userCache[uid]?['displayId']);
             if (special) {
-              return _msgBox(Row(
+              return tappable(_msgBox(Row(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2324,9 +2316,9 @@ class _RoomScreenState extends State<RoomScreen> {
                     ),
                   ),
                 ],
-              ));
+              )));
             }
-            return _msgBox(Text.rich(
+            return tappable(_msgBox(Text.rich(
               TextSpan(
                 children: [
                   TextSpan(
@@ -2340,7 +2332,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 ],
               ),
               style: const TextStyle(fontSize: 16),
-            ));
+            )));
           },
         );
       },

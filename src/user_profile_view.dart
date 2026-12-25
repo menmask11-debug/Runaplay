@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'equipped_frame.dart';
 import 'level_pill.dart';
@@ -13,13 +16,22 @@ import 'social.dart';
 // Card par tap -> UserFullProfilePage        (poora profile)
 // uid = users/{uid} document ka id.
 
-void showUserCard(BuildContext context, String uid) {
+/// [onMention] / [onGift] room se aate hain. [extra] "..." menu ke fazool
+/// option hain (masalan apni seat par Leave the Mic / Mute).
+void showUserCard(
+  BuildContext context,
+  String uid, {
+  void Function(String name)? onMention,
+  void Function(String name)? onGift,
+  Map<String, VoidCallback> extra = const {},
+}) {
   if (uid.isEmpty) return;
   showModalBottomSheet(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
-    builder: (_) => UserCardSheet(uid: uid),
+    builder: (_) => UserCardSheet(
+        uid: uid, onMention: onMention, onGift: onGift, extra: extra),
   );
 }
 
@@ -149,6 +161,13 @@ void _soon(BuildContext context, String what) {
   );
 }
 
+void _soonText(BuildContext context, String text) {
+  showDialog<void>(
+    context: context,
+    builder: (_) => AlertDialog(content: Text(text)),
+  );
+}
+
 Widget _actions(BuildContext context, String uid) {
   Widget button(String label, Color color) => Expanded(
         child: FilledButton(
@@ -177,9 +196,36 @@ Widget _actions(BuildContext context, String uid) {
 // ---------------------------------------------------------------------------
 // 1) CHOTA PROFILE CARD
 // ---------------------------------------------------------------------------
+int? _ageOf(dynamic birthday) {
+  final b = DateTime.tryParse('${birthday ?? ''}');
+  if (b == null) return null;
+  final now = DateTime.now();
+  var age = now.year - b.year;
+  if (now.month < b.month || (now.month == b.month && now.day < b.day)) age--;
+  return age < 0 ? null : age;
+}
+
 class UserCardSheet extends StatelessWidget {
   final String uid;
-  const UserCardSheet({super.key, required this.uid});
+  final void Function(String name)? onMention;
+  final void Function(String name)? onGift;
+  final Map<String, VoidCallback> extra;
+  const UserCardSheet({
+    super.key,
+    required this.uid,
+    this.onMention,
+    this.onGift,
+    this.extra = const {},
+  });
+
+  // Avatar card se itna bahar (upar) nikalta hai
+  static const double _lift = 56;
+
+  void _openFull(BuildContext context) {
+    final nav = Navigator.of(context);
+    nav.pop();
+    nav.push(MaterialPageRoute(builder: (_) => UserFullProfilePage(uid: uid)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -202,68 +248,335 @@ class UserCardSheet extends StatelessWidget {
         }
         final d = snap.data!.data() ?? {};
         final name = _s(d, 'name').isEmpty ? 'User' : _s(d, 'name');
-        final tier = _tierOf(d);
-        final sub = tier == null ? Colors.black54 : Colors.white70;
-        final numColor = tier == null ? Colors.black87 : tier.accent;
-        final avatar = _avatar(_s(d, 'photoUrl'), name, 38);
+        final avatar = _avatar(_s(d, 'photoUrl'), name, 46);
 
-        return GestureDetector(
-          onTap: () {
-            final nav = Navigator.of(context);
-            nav.pop();
-            nav.push(MaterialPageRoute(
-                builder: (_) => UserFullProfilePage(uid: uid)));
-          },
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-            decoration: BoxDecoration(
-              color: tier == null ? Colors.white : null,
-              gradient: tier == null
-                  ? null
-                  : LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [tier.dark, tier.mid],
-                    ),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(28)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (tier != null) ...[
-                  TierBanner(tier: tier),
-                  const SizedBox(height: 12),
-                ],
-                _framed(d, tier, 76, avatar),
-                const SizedBox(height: 8),
-                RainbowText(
-                  name,
-                  enabled: isSpecialId(d['displayId']),
-                  style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: tier == null ? _pink : Colors.white),
+        return SingleChildScrollView(
+          child: Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: _lift),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFFFF9B8), Colors.white, Colors.white],
+                    stops: [0, 0.3, 1],
+                  ),
+                  borderRadius:
+                      BorderRadius.vertical(top: Radius.circular(36)),
                 ),
-                const SizedBox(height: 8),
-                Wrap(spacing: 6, runSpacing: 4, children: _chips(d)),
-                const SizedBox(height: 14),
-                _stats(d, numColor, sub),
-                if (!isMe) ...[
-                  const SizedBox(height: 14),
-                  _actions(context, uid),
-                ],
-                const SizedBox(height: 10),
-                Text('Tap card for full profile',
-                    style: TextStyle(color: sub, fontSize: 12)),
-              ]),
-            ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _topRow(context),
+                        const SizedBox(height: 26),
+                        _nameRow(d, name),
+                        const SizedBox(height: 4),
+                        _idRow(context, d),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 6,
+                          children: [
+                            for (final (kind, field) in const [
+                              (LevelKind.gem, 'level'),
+                              (LevelKind.heart, 'charmLevel'),
+                              (LevelKind.game, 'gameLevel'),
+                            ])
+                              LevelPill(
+                                  kind: kind,
+                                  level: _n(d, field),
+                                  height: 23,
+                                  prefix: ''),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: _tagRow(d),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(children: [
+                          Expanded(
+                            child: _box(
+                              'Gifts',
+                              const Color(0xFF0D4F5C),
+                              const [Color(0xFF9BE8F7), Color(0xFFE9FBFE)],
+                              _giftSlots(d),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _box(
+                              'Badge',
+                              const Color(0xFF2E1065),
+                              const [Color(0xFFCB9DFF), Color(0xFFF6EDFF)],
+                              _badgeSlots(d),
+                            ),
+                          ),
+                        ]),
+                        ...[
+                          const SizedBox(height: 22),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceAround,
+                            children: [
+                              _action(
+                                  'pf_follow.png',
+                                  'Follow',
+                                  () => isMe
+                                      ? _soonText(context,
+                                          'Ye aap ki apni profile hai')
+                                      : _soon(context, 'Follow')),
+                              _action('pf_mention.png', 'Mention', () {
+                                Navigator.pop(context);
+                                if (onMention != null) onMention!(name);
+                              }),
+                              _action('pf_gift.png', 'Gift', () {
+                                Navigator.pop(context);
+                                if (onGift != null) onGift!(name);
+                              }),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // Avatar (frame ke saath). Tap = poora profile
+              GestureDetector(
+                onTap: () => _openFull(context),
+                child: SizedBox(
+                  height: _lift * 2,
+                  child: Center(child: _framed(d, _tierOf(d), 92, avatar)),
+                ),
+              ),
+            ],
           ),
         );
       },
     );
   }
+
+  Widget _topRow(BuildContext context) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          PopupMenuButton<String>(
+            // screenshot jaise teen gol daire
+            icon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < 3; i++)
+                  Container(
+                    width: 8,
+                    height: 8,
+                    margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.black87, width: 1.6),
+                    ),
+                  ),
+              ],
+            ),
+            onSelected: (v) {
+              if (v == 'Full profile') {
+                _openFull(context);
+              } else {
+                Navigator.pop(context);
+                extra[v]?.call();
+              }
+            },
+            itemBuilder: (_) => [
+              for (final label in ['Full profile', ...extra.keys])
+                PopupMenuItem(value: label, child: Text(label)),
+            ],
+          ),
+          IconButton(
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.highlight_off, color: Colors.black87),
+          ),
+        ],
+      );
+
+  // Role ke tags, aur beech mein family ka gulabi naam
+  List<Widget> _tagRow(Map<String, dynamic> d) {
+    final tags = roleTags(d);
+    final familyId = '${d['familyId'] ?? ''}';
+    if (familyId.isEmpty) return tags;
+    final chip = FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      future:
+          FirebaseFirestore.instance.collection('families').doc(familyId).get(),
+      builder: (context, s) {
+        final name = '${s.data?.data()?['name'] ?? ''}';
+        if (name.isEmpty) return const SizedBox.shrink();
+        return _chip(name, const Color(0xFFFFDAD6), const Color(0xFF6D2E2E));
+      },
+    );
+    return [...tags]..insert(tags.isEmpty ? 0 : 1, chip);
+  }
+
+  Widget _nameRow(Map<String, dynamic> d, String name) {
+    final country = _s(d, 'country');
+    final female = _s(d, 'gender') == 'Female';
+    final age = _ageOf(d['birthday']);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Flexible(
+          child: RainbowText(
+            name,
+            enabled: isSpecialId(d['displayId']),
+            style: const TextStyle(
+                fontSize: 20, fontWeight: FontWeight.bold, color: _purple),
+          ),
+        ),
+        if (country.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Text(_flags[country] ?? '🌍', style: const TextStyle(fontSize: 18)),
+        ],
+        if (_s(d, 'gender').isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color:
+                  female ? const Color(0xFFFF77B7) : const Color(0xFF4AA3FF),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(children: [
+              Icon(female ? Icons.female : Icons.male,
+                  size: 15, color: Colors.white),
+              if (age != null)
+                Text(' $age',
+                    style: const TextStyle(color: Colors.white, fontSize: 13)),
+            ]),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _idRow(BuildContext context, Map<String, dynamic> d) {
+    final id = '${d['displayId'] ?? '...'}';
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        Clipboard.setData(ClipboardData(text: id));
+        _soonText(context, 'ID copied');
+      },
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text('ID : $id',
+              style: const TextStyle(
+                  color: _purple, fontWeight: FontWeight.bold)),
+          const SizedBox(width: 6),
+          const Icon(Icons.copy, size: 15, color: Colors.black54),
+        ],
+      ),
+    );
+  }
+
+  Widget _box(
+          String title, Color fg, List<Color> colors, List<Widget> slots) =>
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: colors),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title,
+                style: TextStyle(
+                    color: fg,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    fontStyle: FontStyle.italic)),
+            const SizedBox(height: 22),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: slots,
+            ),
+            const SizedBox(height: 10),
+          ],
+        ),
+      );
+
+  Widget _slot([Widget? child]) => Container(
+        width: 38,
+        height: 38,
+        alignment: Alignment.center,
+        color: const Color(0x14000000),
+        child: child,
+      );
+
+  // Aakhri 3 mile hue gift. List mein gift doc ki id ya emoji hota hai.
+  List<Widget> _giftSlots(Map<String, dynamic> d) {
+    final all = [for (final g in (d['receivedGifts'] as List?) ?? []) '$g'];
+    final last = all.reversed.take(3).toList();
+    return [
+      for (var i = 0; i < 3; i++)
+        _slot(i < last.length ? _gift(last[i]) : null),
+    ];
+  }
+
+  Widget _gift(String key) {
+    // emoji wale purane gift
+    if (key.runes.length <= 4) {
+      return Text(key, style: const TextStyle(fontSize: 26));
+    }
+    return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      future: FirebaseFirestore.instance.collection('gifts').doc(key).get(),
+      builder: (context, s) {
+        final m = s.data?.data() ?? {};
+        return _picture('${m['imageUrl'] ?? m['image'] ?? ''}');
+      },
+    );
+  }
+
+  List<Widget> _badgeSlots(Map<String, dynamic> d) {
+    // sab se naye badge pehle
+    final all = [for (final b in (d['badges'] as List?) ?? []) '$b']
+        .reversed
+        .toList();
+    return [
+      for (var i = 0; i < 3; i++)
+        _slot(i < all.length ? _picture(all[i]) : null),
+    ];
+  }
+
+  Widget _picture(String url) {
+    if (url.isEmpty) return const Text('🎁', style: TextStyle(fontSize: 26));
+    Widget none(BuildContext c, Object e, StackTrace? s) => const SizedBox();
+    if (url.startsWith('data:')) {
+      return Image.memory(base64Decode(url.substring(url.indexOf(',') + 1)),
+          gaplessPlayback: true, errorBuilder: none);
+    }
+    return Image.network(url, errorBuilder: none);
+  }
+
+  Widget _action(String asset, String label, VoidCallback onTap) => Semantics(
+        button: true,
+        label: label,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Image.asset(asset, width: 40, height: 40),
+        ),
+      );
 }
 
 // ---------------------------------------------------------------------------

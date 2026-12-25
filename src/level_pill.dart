@@ -14,19 +14,21 @@ class LevelPill extends StatelessWidget {
   final LevelKind kind;
   final int level;
   final double height;
+  final String prefix; // number se pehle ki likhai
 
   const LevelPill({
     super.key,
     required this.kind,
     required this.level,
-    this.height = 30,
+    this.height = 28,
+    this.prefix = 'LV ',
   });
 
-  // تصویر کا اصل سائز 424 × 172 ہے؛ لکھائی والا حصہ x = 186 سے 352 تک
-  static const double _imgW = 424;
-  static const double _imgH = 172;
-  static const double _textLeft = 186;
-  static const double _textRight = 352;
+  // تصویر کا اصل سائز 648 × 176 ہے؛ لکھائی والا حصہ x = 170 سے 640 تک
+  static const double _imgW = 648;
+  static const double _imgH = 176;
+  static const double _textLeft = 170;
+  static const double _textRight = 640;
 
   String get _asset {
     switch (kind) {
@@ -64,7 +66,7 @@ class LevelPill extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  'LV $level',
+                  '$prefix$level',
                   maxLines: 1,
                   style: TextStyle(
                     color: const Color(0xFFFFEAD6),
