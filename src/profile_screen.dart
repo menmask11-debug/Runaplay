@@ -615,15 +615,16 @@ class ProfileScreen extends StatelessWidget {
   Widget _vipCard(String asset, VoidCallback onTap, {bool active = false}) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(10),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(10),
         child: AspectRatio(
-          aspectRatio: 1.9,
+          aspectRatio: 2.39, // banner ki apni shakal, taake poora nazar aaye
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.asset(asset, fit: BoxFit.cover),
+              Image.asset(asset,
+                  fit: BoxFit.contain, filterQuality: FilterQuality.high),
               if (active)
                 Positioned(
                   right: 8,
