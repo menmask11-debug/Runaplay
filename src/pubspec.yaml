@@ -128,6 +128,8 @@ flutter:
     - nav_chat_on.png
     - nav_me_on.png
     - nav_bar_top.png
+    - top_search.png
+    - top_myroom.png
     - row_connection.png
     - row_language.png
     - row_account_security.png

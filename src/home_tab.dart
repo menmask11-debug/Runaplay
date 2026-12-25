@@ -116,6 +116,36 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
+  Widget _topButton(String asset, String label, VoidCallback onTap,
+      {bool busy = false}) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Image.asset(asset,
+                  width: 44, height: 44, filterQuality: FilterQuality.high),
+              if (busy)
+                const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 3, color: Color(0xFF0F671D)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Mine ٹیب: Visited / Follow / Joined روم
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _loadMine() async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -375,34 +405,6 @@ class _HomeTabState extends State<HomeTab> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF062A0C),
-      floatingActionButton: GestureDetector(
-        onTap: _openMyRoom,
-        child: SizedBox(
-          width: 76,
-          height: 76,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Image.asset(
-                'mic_button.png',
-                width: 76,
-                height: 76,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.high,
-              ),
-              if (_opening)
-                const SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 3,
-                    color: Colors.white,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -424,19 +426,17 @@ class _HomeTabState extends State<HomeTab> {
                     _topTab('Hot', 1),
                     _topTab('Discover', 2),
                     const Spacer(),
-                    Container(
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color(0x33FFFFFF),
-                      ),
-                      child: IconButton(
-                        icon: const Icon(Icons.search, color: Colors.white),
-                        onPressed: () =>
-                            ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Search coming soon')),
-                        ),
+                    _topButton(
+                      'top_search.png',
+                      'Search',
+                      () => ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Search coming soon')),
                       ),
                     ),
+                    const SizedBox(width: 10),
+                    // apna room: na ho to banta hai, ho to khulta hai
+                    _topButton('top_myroom.png', 'My room', _openMyRoom,
+                        busy: _opening),
                   ],
                 ),
               ),
@@ -529,7 +529,7 @@ class _HomeTabState extends State<HomeTab> {
             padding: EdgeInsets.all(40),
             child: Center(
               child: Text(
-                'No rooms yet. Tap the mic to start yours.',
+                'No rooms yet. Tap the house icon to start yours.',
                 style: TextStyle(color: Colors.white70),
               ),
             ),
