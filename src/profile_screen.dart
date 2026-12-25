@@ -70,11 +70,11 @@ const int kVipDays = 30;
 const List<List<int>> _vipPal = [
   [0xFF0F2347, 0xFF2F5DA8, 0xFFDCE9FF], // 1  neela / safed bheriya
   [0xFF0B2A4A, 0xFF2A7FC9, 0xFF7FD3FF], // 2  neela / barfeela
-  [0xFF3A2218, 0xFF9C5A33, 0xFFE8A06A], // 3  copper / bronze
+  [0xFF3A2218, 0xFF2F903F, 0xFFE8A06A], // 3  copper / bronze
   [0xFF0B3B2E, 0xFF1E8F66, 0xFF6BF2B5], // 4  sabz
-  [0xFF4A2308, 0xFFD2691E, 0xFFFFB066], // 5  narangi / tiger
+  [0xFF074411, 0xFF1CC137, 0xFFFFB066], // 5  narangi / tiger
   [0xFF4A0F1A, 0xFFC02B3A, 0xFFFF7A85], // 6  surkh
-  [0xFF4A3510, 0xFFC9A227, 0xFFFFE08A], // 7  sunehri / haathi
+  [0xFF0F4418, 0xFF24B93D, 0xFFFFE08A], // 7  sunehri / haathi
   [0xFF2E1065, 0xFF7B2FF7, 0xFFCDB0FF], // 8  jaamni
   [0xFF4A0B2E, 0xFFD81B8A, 0xFFFF9BD0], // 9  gulabi
   [0xFF0B1230, 0xFF2A4C9C, 0xFFFFE08A], // 10 gehra neela / sunehri
@@ -83,14 +83,14 @@ const List<List<int>> _vipPal = [
 const List<List<int>> _svipPal = [
   [0xFF3D0A0A, 0xFFB71C1C, 0xFFFF8A80], // 1
   [0xFF4A1010, 0xFFD32F2F, 0xFFFFAB91], // 2
-  [0xFF4E1A00, 0xFFE65100, 0xFFFFCC80], // 3
-  [0xFF4E2F00, 0xFFEF8F00, 0xFFFFE082], // 4
-  [0xFF4A3B00, 0xFFD4AF37, 0xFFFFF59D], // 5
+  [0xFF4E1A00, 0xFF00D423, 0xFFFFCC80], // 3
+  [0xFF00480C, 0xFF00DC25, 0xFFFFE082], // 4
+  [0xFF00440B, 0xFF2BCA46, 0xFFFFF59D], // 5
   [0xFF3A0030, 0xFFAD1457, 0xFFFF80AB], // 6
   [0xFF2A0A4A, 0xFF7B1FA2, 0xFFEA80FC], // 7
   [0xFF0D1B4D, 0xFF2E5BFF, 0xFF9FC3FF], // 8
-  [0xFF3A2A00, 0xFFFFB300, 0xFFFFF3B0], // 9
-  [0xFF1A0505, 0xFFB8860B, 0xFFFFF176], // 10
+  [0xFF003509, 0xFF00EB27, 0xFFFFF3B0], // 9
+  [0xFF1A0505, 0xFF0AA925, 0xFFFFF176], // 10
 ];
 
 class VipTier {
@@ -477,7 +477,7 @@ class ProfileScreen extends StatelessWidget {
       height: 76,
       child: CircleAvatar(
         radius: 38,
-        backgroundColor: const Color(0xFF8A5A0C),
+        backgroundColor: const Color(0xFF0B7F1E),
         backgroundImage: hasPhoto ? NetworkImage(photoUrl!) : null,
         child: hasPhoto
             ? null
@@ -1289,7 +1289,7 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
   Widget _goldButton(String text, VoidCallback? onTap) => FilledButton(
         style: FilledButton.styleFrom(
           backgroundColor: _gold,
-          foregroundColor: const Color(0xFF3A2600),
+          foregroundColor: const Color(0xFF003509),
           disabledBackgroundColor: const Color(0x55FFC83D),
           minimumSize: const Size(0, 48),
           shape:

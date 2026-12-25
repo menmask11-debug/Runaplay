@@ -127,7 +127,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF3A1206), Color(0xFF8A3A0E), Color(0xFF3B0A0A)],
+            colors: [Color(0xFF3A1206), Color(0xFF0D7F20), Color(0xFF3B0A0A)],
           ),
         ),
         child: SafeArea(
@@ -237,14 +237,14 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     borderRadius: BorderRadius.circular(20),
                     gradient: i == _period
                         ? const LinearGradient(
-                            colors: [Color(0xFFFFE9A8), Color(0xFFD9861F)])
+                            colors: [Color(0xFFFFE9A8), Color(0xFF1DC839)])
                         : null,
                   ),
                   child: Text(_periods[i],
                       style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: i == _period
-                              ? const Color(0xFF4A1A00)
+                              ? const Color(0xFF00440B)
                               : Colors.white)),
                 ),
               ),
@@ -291,7 +291,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
-                    colors: [Colors.white, color, const Color(0xFF8A4B00)]),
+                    colors: [Colors.white, color, const Color(0xFF007F15)]),
                 boxShadow: [BoxShadow(color: color, blurRadius: 16)],
               ),
               child: _photo(e, size),
@@ -312,7 +312,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w900,
-                          color: Color(0xFF7A2E00))),
+                          color: Color(0xFF007013))),
                   Text(e.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -347,7 +347,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
         gradient: const LinearGradient(
-            colors: [Color(0xFF9A4A10), Color(0xFF4A1A06)]),
+            colors: [Color(0xFF0F8E24), Color(0xFF4A1A06)]),
         border: Border.all(color: _gold, width: 1.5),
       ),
       child: Row(

@@ -33,10 +33,10 @@ String _flagOf(String country) {
 }
 
 const List<List<Color>> _cardGradients = [
-  [Color(0xFF825B19), Color(0xFF755216)],
-  [Color(0xFF875D13), Color(0xFF704D10)],
+  [Color(0xFF177827), Color(0xFF146C23)],
+  [Color(0xFF117C23), Color(0xFF0F671D)],
   [Color(0xFF00695C), Color(0xFF1A237E)],
-  [Color(0xFFEF6C00), Color(0xFF7B5616)],
+  [Color(0xFF00DC25), Color(0xFF147124)],
 ];
 
 // ---------------------------------------------------------------------------
@@ -374,7 +374,7 @@ class _HomeTabState extends State<HomeTab> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF2E1F06),
+      backgroundColor: const Color(0xFF062A0C),
       floatingActionButton: GestureDetector(
         onTap: _openMyRoom,
         child: SizedBox(
@@ -408,7 +408,7 @@ class _HomeTabState extends State<HomeTab> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [kRoyal, Color(0xFF5E400D), kDeep],
+            colors: [kRoyal, Color(0xFF0C5618), kDeep],
           ),
         ),
         child: SafeArea(
@@ -488,7 +488,7 @@ class _HomeTabState extends State<HomeTab> {
                 borderRadius: BorderRadius.circular(20),
                 gradient: selected
                     ? const LinearGradient(
-                        colors: [Color(0xFFFFE27A), Color(0xFFF0A010)])
+                        colors: [Color(0xFFFFE27A), Color(0xFF0EDE31)])
                     : null,
                 color: selected ? null : const Color(0x33FFFFFF),
               ),
@@ -496,7 +496,7 @@ class _HomeTabState extends State<HomeTab> {
                 '${c['flag']}  ${c['name']}',
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: selected ? const Color(0xFF664710) : Colors.white,
+                  color: selected ? const Color(0xFF0F5E1C) : Colors.white,
                 ),
               ),
             ),
@@ -673,7 +673,7 @@ class _BannerData {
     required this.subtitle,
     this.imageUrl = '',
     this.link = '',
-    this.colors = const [Color(0xFF825B19), Color(0xFF755216)],
+    this.colors = const [Color(0xFF177827), Color(0xFF146C23)],
     this.icon = Icons.celebration,
   });
 }
@@ -682,13 +682,13 @@ const List<_BannerData> _defaultBanners = [
   _BannerData(
     title: 'Welcome to RunaPlay',
     subtitle: 'Live voice rooms with friends',
-    colors: [Color(0xFF825B19), Color(0xFF755216)],
+    colors: [Color(0xFF177827), Color(0xFF146C23)],
     icon: Icons.headphones_rounded,
   ),
   _BannerData(
     title: 'Weekly Star',
     subtitle: 'Send gifts and climb the rank',
-    colors: [Color(0xFFEF6C00), Color(0xFF7B5616)],
+    colors: [Color(0xFF00DC25), Color(0xFF147124)],
     icon: Icons.star_rounded,
   ),
   _BannerData(
@@ -937,11 +937,11 @@ class _QuickCards extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
       child: Row(
         children: [
-          _card(context, 'CP', 'cp.png'),
-          const SizedBox(width: 10),
           _card(context, 'Family', 'family.png'),
-          const SizedBox(width: 10),
+          const SizedBox(width: 6),
           _card(context, 'Rank', 'rank.png'),
+          const SizedBox(width: 6),
+          _card(context, 'CP', 'cp.png'),
         ],
       ),
     );
@@ -965,24 +965,13 @@ class _QuickCards extends StatelessWidget {
             MaterialPageRoute(builder: (_) => page),
           );
         },
+        // تصویر میں سنہری فریم پہلے سے موجود ہے، اس لیے الگ بارڈر نہیں
         child: AspectRatio(
-          aspectRatio: 1.08,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: kGold, width: 1.4),
-              boxShadow: const [
-                BoxShadow(color: Color(0x66E9B965), blurRadius: 10)
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(14.5),
-              child: Image.asset(
-                asset,
-                fit: BoxFit.cover,
-                filterQuality: FilterQuality.high,
-              ),
-            ),
+          aspectRatio: 1.47,
+          child: Image.asset(
+            asset,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.high,
           ),
         ),
       ),
@@ -1109,7 +1098,7 @@ const String kRankField = 'coins';
 
 const Color _gold = Color(0xFFFFB82E);
 const Color _goldLight = Color(0xFFFFE27A);
-const Color _deepPurple = Color(0xFF664710);
+const Color _deepPurple = Color(0xFF0F5E1C);
 
 String _s(dynamic v) => (v ?? '').toString().trim();
 
@@ -1134,9 +1123,9 @@ class _Page extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF2E1F06),
+      backgroundColor: const Color(0xFF062A0C),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF7B5615),
+        backgroundColor: const Color(0xFF137123),
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
@@ -1153,7 +1142,7 @@ class _Page extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [kRoyal, Color(0xFF5E400D), kDeep],
+            colors: [kRoyal, Color(0xFF0C5618), kDeep],
           ),
         ),
         child: body,
@@ -1337,7 +1326,7 @@ class FamilyScreen extends StatelessWidget {
             return Container(
               padding: const EdgeInsets.all(12),
               decoration: _cardBox(
-                  const [Color(0xFFE09A23), Color(0xFF664710)]),
+                  const [Color(0xFF1DD13B), Color(0xFF0F5E1C)]),
               child: Row(
                 children: [
                   const CircleAvatar(
@@ -1427,8 +1416,8 @@ class RankScreen extends StatelessWidget {
             return Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: _cardBox(top
-                  ? const [Color(0xFFA67622), Color(0xFF66460F)]
-                  : const [Color(0xFF664815), Color(0xFF4A330B)]),
+                  ? const [Color(0xFF1F9934), Color(0xFF0E5E1B)]
+                  : const [Color(0xFF135E20), Color(0xFF0A4414)]),
               child: Row(
                 children: [
                   SizedBox(

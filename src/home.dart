@@ -285,11 +285,11 @@ class _HomeTabState extends State<HomeTab> {
                   () => openCpSpace(context)),
               const SizedBox(width: 10),
               _Tile('Family', Icons.groups,
-                  const [Color(0xFFCE8D1D), Color(0xFF5A3F12)],
+                  const [Color(0xFF1BBE36), Color(0xFF11531C)],
                   _openFamily),
               const SizedBox(width: 10),
               _Tile('Rank', Icons.emoji_events,
-                  const [Color(0xFFC98A00), Color(0xFF4A3300)], _showRank),
+                  const [Color(0xFF00B91F), Color(0xFF00440B)], _showRank),
             ],
           ),
         ),
@@ -374,7 +374,7 @@ class _HomeTabState extends State<HomeTab> {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF5A3F12), Color(0xFF1F1A10)],
+          colors: [Color(0xFF11531C), Color(0xFF0F1D11)],
         ),
       ),
       child: CustomScrollView(
@@ -523,8 +523,8 @@ class _BannerCarouselState extends State<BannerCarousel> {
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(colors: [
-          hexColor('${m['color1'] ?? ''}', const Color(0xFFCE8D1D)),
-          hexColor('${m['color2'] ?? ''}', const Color(0xFFAE7719)),
+          hexColor('${m['color1'] ?? ''}', const Color(0xFF1BBE36)),
+          hexColor('${m['color2'] ?? ''}', const Color(0xFF17A02E)),
         ]),
       ),
       padding: const EdgeInsets.all(18),

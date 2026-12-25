@@ -10,7 +10,7 @@ const String kRankField = 'coins';
 
 const Color _gold = Color(0xFFFFB82E);
 const Color _goldLight = Color(0xFFFFE27A);
-const Color _deepPurple = Color(0xFF664710);
+const Color _deepPurple = Color(0xFF0F5E1C);
 
 String _s(dynamic v) => (v ?? '').toString().trim();
 
@@ -35,9 +35,9 @@ class _Page extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF2E1F06),
+      backgroundColor: const Color(0xFF062A0C),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF7B5615),
+        backgroundColor: const Color(0xFF137123),
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
@@ -54,7 +54,7 @@ class _Page extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF7B5615), Color(0xFF4A330B), Color(0xFF2E1F06)],
+            colors: [Color(0xFF137123), Color(0xFF0A4414), Color(0xFF062A0C)],
           ),
         ),
         child: body,
@@ -236,7 +236,7 @@ class FamilyScreen extends StatelessWidget {
             return Container(
               padding: const EdgeInsets.all(12),
               decoration: _cardBox(
-                  const [Color(0xFFE09A23), Color(0xFF664710)]),
+                  const [Color(0xFF1DD13B), Color(0xFF0F5E1C)]),
               child: Row(
                 children: [
                   const CircleAvatar(
@@ -326,8 +326,8 @@ class RankScreen extends StatelessWidget {
             return Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: _cardBox(top
-                  ? const [Color(0xFFA67622), Color(0xFF66460F)]
-                  : const [Color(0xFF664815), Color(0xFF4A330B)]),
+                  ? const [Color(0xFF1F9934), Color(0xFF0E5E1B)]
+                  : const [Color(0xFF135E20), Color(0xFF0A4414)]),
               child: Row(
                 children: [
                   SizedBox(

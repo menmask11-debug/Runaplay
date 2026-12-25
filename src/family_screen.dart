@@ -162,13 +162,13 @@ class _FamilyScreenState extends State<FamilyScreen> {
           child: Container(
             alignment: Alignment.center,
             decoration: sel
-                ? _deco('family_tab_selected.png', radius: 22, gradient: const LinearGradient(colors: [Color(0xFFF3D38A), Color(0xFFC9973F)]))
+                ? _deco('family_tab_selected.png', radius: 22, gradient: const LinearGradient(colors: [Color(0xFFF3D38A), Color(0xFF35BE4C)]))
                 : null,
             child: Text(t,
                 style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
-                    color: sel ? const Color(0xFF3A2400) : Colors.white)),
+                    color: sel ? const Color(0xFF003509) : Colors.white)),
           ),
         ),
       );
@@ -204,10 +204,10 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         color: Colors.black26,
                         border: Border.all(
                             color: rank == 1
-                                ? const Color(0xFFD4A017)
+                                ? const Color(0xFF15C332)
                                 : rank == 2
                                     ? const Color(0xFF4A90E2)
-                                    : const Color(0xFFB87333),
+                                    : const Color(0xFF2FA943),
                             width: 2.5),
                       ),
                       alignment: Alignment.topCenter,

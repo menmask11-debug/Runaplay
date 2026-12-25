@@ -10,7 +10,7 @@ class CheckInReward {
     required this.label,
     this.assetPath,
     this.fallbackIcon = Icons.card_giftcard,
-    this.iconColor = const Color(0xFFE5A100),
+    this.iconColor = const Color(0xFF00D323),
   });
 }
 
@@ -140,7 +140,7 @@ class _DailyCheckInDialogState extends State<DailyCheckInDialog> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFB07B20),
+                    color: const Color(0xFF1DA234),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: const Row(
@@ -167,19 +167,19 @@ class _DailyCheckInDialogState extends State<DailyCheckInDialog> {
                     color: Color(0xFFFFC928),
                     shadows: [
                       Shadow(
-                          color: Color(0xFF7E5815),
+                          color: Color(0xFF137423),
                           blurRadius: 0,
                           offset: Offset(2, 2)),
                       Shadow(
-                          color: Color(0xFF7E5815),
+                          color: Color(0xFF137423),
                           blurRadius: 0,
                           offset: Offset(-2, -2)),
                       Shadow(
-                          color: Color(0xFF7E5815),
+                          color: Color(0xFF137423),
                           blurRadius: 0,
                           offset: Offset(2, -2)),
                       Shadow(
-                          color: Color(0xFF7E5815),
+                          color: Color(0xFF137423),
                           blurRadius: 0,
                           offset: Offset(-2, 2)),
                     ],
@@ -230,7 +230,7 @@ class _DailyCheckInDialogState extends State<DailyCheckInDialog> {
             color: isDone ? const Color(0xFFE4E4E8) : const Color(0xFFFFE9B8),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isToday ? const Color(0xFFB07B20) : Colors.transparent,
+              color: isToday ? const Color(0xFF1DA234) : Colors.transparent,
               width: 2.5,
             ),
           ),
@@ -277,7 +277,7 @@ class _DailyCheckInDialogState extends State<DailyCheckInDialog> {
                 const Positioned(
                   top: 5,
                   right: 6,
-                  child: Icon(Icons.lock, size: 15, color: Color(0xFFAB8A51)),
+                  child: Icon(Icons.lock, size: 15, color: Color(0xFF4B9D58)),
                 ),
               if (isToday)
                 Positioned(
@@ -323,7 +323,7 @@ class _DailyCheckInDialogState extends State<DailyCheckInDialog> {
           gradient: LinearGradient(
             colors: disabled
                 ? [const Color(0xFFC9C1B3), const Color(0xFF9E93AD)]
-                : [const Color(0xFFCC8C1D), const Color(0xFFB07B20)],
+                : [const Color(0xFF1BBC36), const Color(0xFF1DA234)],
           ),
           borderRadius: BorderRadius.circular(30),
           border: Border.all(color: const Color(0xFFFFD27A), width: 2.5),
@@ -350,7 +350,7 @@ class _DailyCheckInDialogState extends State<DailyCheckInDialog> {
                       radius: 14,
                       backgroundColor: Color(0xFFFFD27A),
                       child: Icon(Icons.arrow_forward,
-                          size: 18, color: Color(0xFFB07B20)),
+                          size: 18, color: Color(0xFF1DA234)),
                     ),
                   ],
                 ],

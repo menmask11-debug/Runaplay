@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 
 const _soft = Color(0xFFFAEED9);
 const _bubble = Color(0xFFF3DDB0);
-const _label = Color(0xFF5A3B0C);
-const _gold = Color(0xFF9B6B19);
+const _label = Color(0xFF0B5317);
+const _gold = Color(0xFF178F2B);
 
 class _Tool {
   final String key;

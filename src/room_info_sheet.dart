@@ -177,8 +177,8 @@ void showRoomInfo(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(14),
                               gradient: const LinearGradient(colors: [
-                                Color(0xFF8D4B00),
-                                Color(0xFFFFB300)
+                                Color(0xFF008216),
+                                Color(0xFF00EB27)
                               ]),
                             ),
                             child: const Text('🏆 Room Reward',

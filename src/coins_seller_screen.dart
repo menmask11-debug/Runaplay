@@ -257,12 +257,12 @@ class _SellerCard extends StatelessWidget {
                               horizontal: 4, vertical: 1),
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                                colors: [Color(0xFFFFE27A), Color(0xFFE09A12)]),
+                                colors: [Color(0xFFFFE27A), Color(0xFF11CE30)]),
                             borderRadius: BorderRadius.circular(5),
                           ),
                           child: const Text('ID',
                               style: TextStyle(
-                                  color: Color(0xFF5A3A00),
+                                  color: Color(0xFF00530E),
                                   fontSize: 9,
                                   fontWeight: FontWeight.w900)),
                         ),

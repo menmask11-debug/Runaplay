@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-const kRoyal = Color(0xFF7D5512);
-const kDeep = Color(0xFF48310A);
+const kRoyal = Color(0xFF117321);
+const kDeep = Color(0xFF094213);
 const kLilac = Color(0xFFF4DBB0);
 const kPink = Color(0xFFE9B965);
 const kGold = Color(0xFFFFD15A);
-const kDarkGold = Color(0xFFA96A16);
+const kDarkGold = Color(0xFF149B2B);
 
 ThemeData runaplayTheme() {
   final scheme = ColorScheme.fromSeed(

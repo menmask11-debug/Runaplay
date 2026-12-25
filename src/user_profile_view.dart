@@ -116,7 +116,7 @@ List<Widget> _chips(Map<String, dynamic> d) {
       _chip('ID ${d['displayId'] ?? '...'}', Colors.blue, Colors.white),
     if (country.isNotEmpty)
       _chip('${_flags[country] ?? '🌍'} $country', const Color(0xFFF6F0E7),
-          const Color(0xFF8A5A0C)),
+          const Color(0xFF0B7F1E)),
     if (tier != null) _chip(tier.label, tier.mid, tier.accent),
     // تین لیول کی نئی گولیاں (تصویر والی): ہیرا، دل، گیم پیڈ
     LevelPill(kind: LevelKind.gem, level: _n(d, 'level')),

@@ -9,7 +9,7 @@ class Royal {
   static const bg = Color(0xFF1C0004);
   static const bg2 = Color(0xFF3A0008);
   static const gold = Color(0xFFF6D27A);
-  static const gold2 = Color(0xFFC8932F);
+  static const gold2 = Color(0xFF2BB843);
   static const gold3 = Color(0xFFFFF1B8);
 
   static const goldGradient = LinearGradient(
@@ -258,7 +258,7 @@ class _Row extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
           decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Color(0x55C8932F))),
+            border: Border(bottom: BorderSide(color: Color(0x552BB843))),
           ),
           child: Row(children: [
             GoldShine(child: Icon(item.icon, size: 36)),

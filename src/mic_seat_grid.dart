@@ -95,7 +95,7 @@ class _SeatTile extends StatelessWidget {
             'mic_seat.png',
             fit: BoxFit.contain,
             errorBuilder: (_, __, ___) =>
-                const Icon(Icons.mic, color: Color(0xFFE0A526), size: 26),
+                const Icon(Icons.mic, color: Color(0xFF1ED33C), size: 26),
           ),
         ),
       );
