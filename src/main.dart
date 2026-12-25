@@ -13,6 +13,7 @@ import 'room.dart';
 import 'social.dart';
 import 'splash_screen.dart';
 import 'theme.dart';
+import 'user_id.dart';
 
 const String kWebClientId =
     '1035634115889-4ros175ck6k059tvo7ula48poijjmmsh.apps.googleusercontent.com';
@@ -108,6 +109,7 @@ class _ProfileGateState extends State<ProfileGate> {
         if (!_claimed) {
           _claimed = true;
           claimDevice(widget.uid);
+          ensureDisplayId();
         }
         return const HomeScreen();
       },

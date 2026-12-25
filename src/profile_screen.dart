@@ -20,6 +20,7 @@ import 'store_screen.dart';
 import 'user_profile_view.dart';
 import 'vip_center.dart';
 import 'rainbow_text.dart';
+import 'user_id.dart';
 import 'wallet_screen.dart';
 
 // ---------------------------------------------------------------------------
@@ -234,34 +235,7 @@ class _MeTabState extends State<MeTab> {
   @override
   void initState() {
     super.initState();
-    _ensureDisplayId();
-  }
-
-  /// Har user ko sirf ek dafa series wala ID milta hai (100001, 100002, ...).
-  /// Counter Firestore mein counters/users -> last mein rehta hai.
-  Future<void> _ensureDisplayId() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
-    final db = FirebaseFirestore.instance;
-    final userRef = db.collection('users').doc(user.uid);
-    final counterRef = db.collection('counters').doc('users');
-    try {
-      await db.runTransaction((tx) async {
-        final userSnap = await tx.get(userRef);
-        final existing = userSnap.data()?['displayId'];
-        // pehle se ID hai to kuch nahi karna
-        if (existing is num) return;
-        if (existing is String && existing.trim().isNotEmpty) return;
-
-        final cSnap = await tx.get(counterRef);
-        final last = ((cSnap.data()?['last'] ?? 100000) as num).toInt();
-        final next = last + 1;
-        tx.set(counterRef, {'last': next}, SetOptions(merge: true));
-        tx.set(userRef, {'displayId': next}, SetOptions(merge: true));
-      });
-    } catch (_) {
-      // fail ho to agli dafa dobara koshish hogi
-    }
+    ensureDisplayId();
   }
 
   @override
@@ -1124,15 +1098,16 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
   String? _foundName; // Confirm ke baad user ka naam
 
   Future<void> _confirmUser() async {
-    final id = int.tryParse(_idCtrl.text.trim());
-    if (id == null) return _toast('Enter a valid user ID');
+    final text = _idCtrl.text.trim();
+    if (text.isEmpty) return _toast('Enter a valid user ID');
+    final id = idValue(text);
     try {
       final q = await FirebaseFirestore.instance
           .collection('users')
           .where('displayId', isEqualTo: id)
           .limit(1)
           .get();
-      if (!mounted || _idCtrl.text.trim() != '$id') return;
+      if (!mounted || _idCtrl.text.trim() != text) return;
       if (q.docs.isEmpty) {
         setState(() => _foundName = null);
         return _toast('User not found');
@@ -1156,7 +1131,6 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
         title: const Text('Transfer to Coin Seller'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
-              keyboardType: TextInputType.number,
               onChanged: (v) => idText = v,
               decoration: const InputDecoration(labelText: 'Seller ID')),
           TextField(
@@ -1175,7 +1149,7 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
       ),
     );
     if (ok != true || !mounted) return;
-    final id = int.tryParse(idText.trim());
+    final id = idText.trim().isEmpty ? null : idValue(idText);
     final amount = int.tryParse(amtText.trim());
     if (id == null || amount == null || amount <= 0) {
       return _toast('Enter a valid ID and amount');
@@ -1287,7 +1261,7 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
   Future<void> _send() async {
     final me = FirebaseAuth.instance.currentUser;
     if (me == null) return;
-    final id = int.tryParse(_idCtrl.text.trim());
+    final id = _idCtrl.text.trim().isEmpty ? null : idValue(_idCtrl.text);
     final amount = int.tryParse(_amtCtrl.text.trim());
     if (id == null) {
       _toast('Enter a valid user ID');
@@ -1464,7 +1438,7 @@ class _RechargeAgencyPageState extends State<RechargeAgencyPage> {
                           child: TextField(
                             controller: _idCtrl,
                             enabled: !_busy,
-                            keyboardType: TextInputType.number,
+                            keyboardType: TextInputType.text,
                             style: const TextStyle(color: Colors.white),
                             onChanged: (_) {
                               if (_foundName != null) {

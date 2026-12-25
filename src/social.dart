@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'theme.dart';
+import 'user_id.dart';
 
 FirebaseFirestore get _db => FirebaseFirestore.instance;
 String get _me => FirebaseAuth.instance.currentUser!.uid;
@@ -169,7 +170,7 @@ class _ChatTabState extends State<ChatTab> {
     try {
       final users = _db.collection('users');
       var q = await users
-          .where('displayId', isEqualTo: int.tryParse(text) ?? text)
+          .where('displayId', isEqualTo: idValue(text))
           .limit(1)
           .get();
       if (q.docs.isEmpty) {

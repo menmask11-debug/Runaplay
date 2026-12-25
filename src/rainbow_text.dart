@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// Short IDs (1 - 99999) are the ones set from the admin panel.
+/// Series (100158 se) se alag IDs admin panel se di hui hoti hain.
 bool isSpecialId(dynamic id) {
-  final n = id is int ? id : int.tryParse('$id');
-  return n != null && n >= 1 && n <= 99999;
+  final t = '${id ?? ''}';
+  if (t.isEmpty || t == '...') return false;
+  final n = int.tryParse(t);
+  return n == null || (n >= 0 && n < 100158);
 }
 
 class _Slide extends GradientTransform {
