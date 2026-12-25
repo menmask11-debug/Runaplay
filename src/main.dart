@@ -198,8 +198,8 @@ class _NavItem extends StatelessWidget {
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: selected
-                      ? const Color(0xFF1F8A14)
-                      : const Color(0xFF6B6E68),
+                      ? const Color(0xFF0B5410)
+                      : const Color(0xFF4A3B14),
                 ),
               ),
             ],
@@ -237,8 +237,15 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: ColoredBox(
-        color: Colors.white,
+      bottomNavigationBar: DecoratedBox(
+        // neeche wali bar ka golden rang
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFFFE9A3), Color(0xFFF2C94C), Color(0xFFD9A42B)],
+          ),
+        ),
         child: SafeArea(
           top: false,
           child: Column(
@@ -252,7 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     _NavItem('home', 'Home', _tab == 0, () => _select(0)),
                     _NavItem(
-                        'moment', 'Community', _tab == 1, () => _select(1)),
+                        'community', 'Community', _tab == 1, () => _select(1)),
                     _NavItem('chat', 'Message', _tab == 2, () => _select(2)),
                     _NavItem('me', 'Profile', _tab == 3, () => _select(3)),
                   ],
