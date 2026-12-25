@@ -210,7 +210,8 @@ class _HomeTabState extends State<HomeTab> {
   void initState() {
     super.initState();
     // 7 Day Check-In: ہوم کھلنے کے بعد دن میں ایک بار دکھے گا
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowCheckIn());
+    // Daily check-in abhi band hai, wapas lane ke liye agli line se // hata dein
+    // WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowCheckIn());
     _watchMyCountry();
     _pinnedSub = FirebaseFirestore.instance
         .collection('rooms')
