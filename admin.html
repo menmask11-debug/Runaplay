@@ -96,7 +96,7 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, where, orderBy, limit, increment, serverTimestamp, getCountFromServer, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, where, orderBy, limit, increment, serverTimestamp, getCountFromServer, runTransaction, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ====== SETTINGS ====== */
 const firebaseConfig = {
@@ -135,7 +135,13 @@ const $ = s => document.querySelector(s), view = $("#view");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let me = null, page = "dash", U = null, tab = "Overview", users = [];
 const owner = () => me && me.role === "owner";
-const isSpecial = v => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 99999; };
+const FIRST_ID = 100158;
+const isSpecial = v => { const t = String(v ?? ""); if (!t) return false; return !/^\d+$/.test(t) || Number(t) < FIRST_ID; };
+const idValue = t => /^(0|[1-9]\d{0,14})$/.test(t) ? Number(t) : t;
+/* "." aur ".." Firestore document ID nahi ban sakte */
+const idKey = v => { const t = String(v); return /^\.+$/.test(t) ? "~" + t : t; };
+const COUNTRIES = ["Pakistan", "India", "Bangladesh", "Philippines", "Myanmar", "Saudi Arabia", "Indonesia", "United Arab Emirates", "Qatar", "Kuwait", "Oman", "Nepal", "Sri Lanka", "Afghanistan", "Malaysia", "Egypt", "Turkey"];
+const regionOf = c => ["Saudi Arabia", "United Arab Emirates", "Qatar", "Kuwait", "Oman", "Egypt"].includes(c) ? "Arab" : REGIONS.includes(c) ? c : "";
 const rid = v => (v === undefined || v === null || v === "") ? "-" : isSpecial(v) ? `<span class="rainbow">${esc(v)}</span>` : esc(v);
 const rname = u => isSpecial(u.displayId) ? `<span class="rainbow">${esc(u.name || "No name")}</span>` : esc(u.name || "No name");
 const toast = m => { const t = document.createElement("div"); t.className = "toast"; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2600); };
@@ -209,10 +215,9 @@ async function go(p) {
 async function findUser(input) {
   const raw = String(input || "").trim();
   if (!raw) return null;
-  if (/^\d+$/.test(raw)) {
-    const r = await getDocs(query(collection(db, "users"), where("displayId", "==", Number(raw)), limit(1)));
-    return r.empty ? null : { uid: r.docs[0].id, data: r.docs[0].data() };
-  }
+  const r = await getDocs(query(collection(db, "users"), where("displayId", "==", idValue(raw)), limit(1)));
+  if (!r.empty) return { uid: r.docs[0].id, data: r.docs[0].data() };
+  if (raw.includes("/") || /^\.+$/.test(raw)) return null;
   const s = await getDoc(doc(db, "users", raw));
   return s.exists() ? { uid: s.id, data: s.data() } : null;
 }
@@ -322,10 +327,11 @@ async function vUsers() {
   const q = owner() ? query(col, orderBy("diamonds", "desc"), limit(300)) : query(col, where("region", "==", me.region), limit(300));
   users = (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
   view.innerHTML = `<div class="bar"><input class="field" id="q" placeholder="Search name or ID" inputmode="search"><button class="ic" id="fd" aria-label="Find exact ID" style="flex:none">⌕</button></div><div id="ul"></div>`;
+  if (owner()) { view.insertAdjacentHTML("afterbegin", `<button class="sec" id="num" style="margin:0 0 12px">Number all users from ${FIRST_ID}</button>`); $("#num").onclick = async () => { try { await numberAllUsers(); } catch (er) { toast(errText(er)); } }; }
   const draw = () => {
     const t = $("#q").value.trim().toLowerCase();
-    const l = users.filter(u => String(u.name || "").toLowerCase().includes(t) || u.id.toLowerCase().includes(t) || String(u.displayId ?? "").includes(t));
-    $("#ul").innerHTML = l.length ? l.map(u => `<button class="row" data-id="${esc(u.id)}">${avatar(u)}<span class="t"><b>${rname(u)}${u.banned ? " (blocked)" : ""}</b><small class="sub">${rid(u.displayId)} / ${esc(u.region || "-")}</small></span><span class="go">›</span></button>`).join("") : '<p class="sub">No users match. Use ⌕ to find an exact ID.</p>';
+    const l = users.filter(u => String(u.name || "").toLowerCase().includes(t) || u.id.toLowerCase().includes(t) || String(u.displayId ?? "").toLowerCase().includes(t));
+    $("#ul").innerHTML = l.length ? l.map(u => `<button class="row" data-id="${esc(u.id)}">${avatar(u)}<span class="t"><b>${rname(u)}${u.banned ? " (blocked)" : ""}</b><small class="sub">${rid(u.displayId)} / ${esc(u.country || u.region || "-")}</small></span><span class="go">›</span></button>`).join("") : '<p class="sub">No users match. Use ⌕ to find an exact ID.</p>';
   };
   $("#q").oninput = draw; draw();
   $("#fd").onclick = async () => {
@@ -357,20 +363,20 @@ async function renderDetail() {
   const L = (ic, t, v) => `<div class="line"><span>${ic}</span><span class="t"><b>${t}</b></span><span class="v">${v}</span></div>`;
   const C = (ic, t, s, key, cls = "") => `<button class="line ${cls}" data-a="${key}"><span>${ic}</span><span class="t"><b>${t}</b><small class="sub">${s}</small></span><span class="v">›</span></button>`;
   let body = "";
-  if (tab === "Overview") body = L("🛡", "Account status", d.banned ? '<span class="pill bad">Blocked</span>' : '<span class="pill">Normal</span>') + L("🌍", "Region", esc(d.region || "-")) + L("🪙", "Coins", d.coins ?? 0) + L("💎", "Diamonds", d.diamonds ?? 0) + L("👑", "VIP", vipTxt("vip")) + L("💠", "SVIP", vipTxt("svip")) + L("🆔", "Long ID", `<small>${esc(d.id)}</small>`);
+  if (tab === "Overview") body = L("🛡", "Account status", d.banned ? '<span class="pill bad">Blocked</span>' : '<span class="pill">Normal</span>') + L("🌍", "Region", esc(d.country || d.region || "-")) + L("🪙", "Coins", d.coins ?? 0) + L("💎", "Diamonds", d.diamonds ?? 0) + L("👑", "VIP", vipTxt("vip")) + L("💠", "SVIP", vipTxt("svip")) + L("🆔", "Long ID", `<small>${esc(d.id)}</small>`);
   if (tab === "Controls") body = `<div class="grp">Access controls</div>${C("⛔", d.banned ? "Unblock user" : "Block user", "Disable login access", "ban", "bad")}` +
-    (owner() ? `<div class="grp">User actions</div>${C("🌍", "Change region", esc(d.region || "None"), "region")}${C("✚", "Set short ID", "Give an ID from 1 to 99999", "setid")}${Number(d.displayId) >= 1 && Number(d.displayId) <= 99999 ? C("✖", "Remove short ID", "Go back to a normal ID", "rmid") : ""}${C("🪙", "Coins & diamonds", "Add or remove", "coins")}` : "");
+    (owner() ? `<div class="grp">User actions</div>${C("🌍", "Change country", esc(d.country || d.region || "None"), "region")}${C("✚", "Set unique ID", "Numbers, letters or dots", "setid")}${d.customId || isSpecial(d.displayId) ? C("✖", "Remove unique ID", "Go back to a normal ID", "rmid") : ""}${C("🪙", "Coins & diamonds", "Add or remove", "coins")}` : "");
   if (tab === "Props") {
     let bag = [];
     try { bag = (await getDocs(collection(db, "users", d.id, "bag"))).docs.map(x => ({ id: x.id, ...x.data() })); } catch {}
     body = bag.length ? bag.map(b => { const e = ts(b.expiresAt); return `<div class="line"><span class="t"><b>${esc(b.name)}</b><small class="sub">${esc(b.type)}${b.frameKind ? " · " + esc(b.frameKind) : ""}</small></span><span class="v">${e ? "until " + e.toLocaleDateString() : "forever"}</span>${owner() ? `<button class="go" data-rm="${esc(b.id)}" aria-label="Remove">✕</button>` : ""}</div>`; }).join("") : '<p class="sub" style="padding:16px 2px">No items in the Bag yet.</p>';
   }
-  if (tab === "Identity") body = `<div class="grp">Identity</div>${L("🌍", "Region", esc(d.region || "-"))}${L("🪙", "Coin seller", d.isCoinSeller ? "Yes" : "No")}${L("💰", "Seller coins", d.sellerCoins ?? 0)}` + (owner() ? `<div class="grp">Management</div>${C("🪙", d.isCoinSeller ? "Remove coin seller" : "Make coin seller", "Seller portal access", "seller")}` : "");
+  if (tab === "Identity") body = `<div class="grp">Identity</div>${L("🌍", "Region", esc(d.country || d.region || "-"))}${L("🪙", "Coin seller", d.isCoinSeller ? "Yes" : "No")}${L("💰", "Seller coins", d.sellerCoins ?? 0)}` + (owner() ? `<div class="grp">Management</div>${C("🪙", d.isCoinSeller ? "Remove coin seller" : "Make coin seller", "Seller portal access", "seller")}` : "");
   if (tab === "Identity") body += await identityHtml(d, L, C);
 
   $("#ttl").textContent = "User Detail";
   $("#dock").hidden = !owner();
-  view.innerHTML = `<div class="head">${avatar(d)}<div><b style="font-size:18px">${rname(d)}</b><div class="sub">ID: ${rid(d.displayId)} · ${esc(d.region || "-")}</div></div></div>
+  view.innerHTML = `<div class="head">${avatar(d)}<div><b style="font-size:18px">${rname(d)}</b><div class="sub">ID: ${rid(d.displayId)} · ${esc(d.country || d.region || "-")}</div></div></div>
     <div class="tabs">${["Overview", "Controls", "Props", "Identity"].map(t => `<button data-t="${t}" class="${t === tab ? "on" : ""}">${t}</button>`).join("")}</div>${body}`;
   view.onclick = async e => {
     const t = e.target.closest("[data-t]"), a = e.target.closest("[data-a]"), r = e.target.closest("[data-rm]");
@@ -386,8 +392,12 @@ async function act(a) {
   if (a === "ban") { await setDoc(ref, { banned: !U.banned }, { merge: true }); await refresh(); toast("Saved"); }
   else if (a === "seller") { await setDoc(ref, { isCoinSeller: !U.isCoinSeller }, { merge: true }); await refresh(); toast("Saved"); }
   else if (a === "region") {
-    const s = sheet(`<h2>Change region</h2><select class="field" id="rg" style="margin-top:12px">${regionOptions(U.region)}</select><button class="pri" id="ok">Save</button>`);
-    s.q("#ok").onclick = async () => { await setDoc(ref, { region: s.q("#rg").value }, { merge: true }); s.close(); await refresh(); toast("Saved"); };
+    const cur = U.country || U.region;
+    const s = sheet(`<h2>Change country</h2><select class="field" id="rg" style="margin-top:12px">${COUNTRIES.map(c => `<option ${c === cur ? "selected" : ""}>${c}</option>`).join("")}</select><button class="pri" id="ok">Save</button>`);
+    s.q("#ok").onclick = async () => {
+      try { const c = s.q("#rg").value; await setDoc(ref, { country: c, region: regionOf(c) }, { merge: true }); s.close(); await refresh(); toast("Saved"); }
+      catch (er) { toast(errText(er)); }
+    };
   }
   else if (a === "setid") setIdSheet();
   else if (a === "rmid") await removeShortId();
@@ -459,7 +469,7 @@ async function identityAct(cmd) {
     return done();
   }
   const p = IDN[x.parent];
-  const s = sheet(`<h2>${op === "add" ? "Add" : "Transfer"} ${x.name}</h2><p class="sub">${esc(who)}</p><label>${p.name} user ID (optional, leave empty for none)</label><input class="field" id="pi" type="number" inputmode="numeric"><div class="err" id="pe"></div><button class="pri" id="ok">Save</button>`);
+  const s = sheet(`<h2>${op === "add" ? "Add" : "Transfer"} ${x.name}</h2><p class="sub">${esc(who)}</p><label>${p.name} user ID (optional, leave empty for none)</label><input class="field" id="pi" type="text" autocapitalize="none"><div class="err" id="pe"></div><button class="pri" id="ok">Save</button>`);
   s.q("#ok").onclick = async () => {
     const msg = t => s.q("#pe").textContent = t;
     s.q("#ok").disabled = true;
@@ -482,24 +492,24 @@ async function identityAct(cmd) {
 
 /* ---------- set short ID ---------- */
 function setIdSheet() {
-  const s = sheet(`<h2>Set short ID</h2><p class="sub">${esc(U.name || U.id)} · now ${esc(U.displayId ?? "-")}</p><input class="field" id="ni" type="number" inputmode="numeric" placeholder="New ID (1 - 99999)"><div class="err" id="nm"></div><button class="pri" id="ok">Set ID</button>`);
+  const s = sheet(`<h2>Set unique ID</h2><p class="sub">${esc(U.name || U.id)} · now ${esc(U.displayId ?? "-")}</p><input class="field" id="ni" type="text" autocapitalize="none" autocorrect="off" maxlength="20" placeholder="e.g. 7, 007, AMIR, a.b"><div class="err" id="nm"></div><button class="pri" id="ok">Set ID</button>`);
   s.q("#ok").onclick = async () => {
-    const newId = Number(s.q("#ni").value), msg = t => s.q("#nm").textContent = t;
-    if (!Number.isInteger(newId) || newId < 1 || newId > 99999) return msg("ID must be a whole number from 1 to 99999.");
+    const raw = s.q("#ni").value.trim(), newId = idValue(raw), msg = t => s.q("#nm").textContent = t;
+    if (!/^[A-Za-z0-9.]{1,20}$/.test(raw)) return msg("Use 1 to 20 characters: A-Z, a-z, 0-9 or dot.");
     s.q("#ok").disabled = true;
     try {
-      const taken = await findUser(String(newId));
-      if (taken && taken.uid !== U.id) { msg("This ID is already taken."); s.q("#ok").disabled = false; return; }
+      const taken = await findUser(raw);
+      if (taken && taken.uid !== U.id && String(taken.data.displayId) === raw) { msg("This ID is already taken."); s.q("#ok").disabled = false; return; }
       if (!confirm(`Set ID ${newId} for ${U.name || U.id}?`)) { s.q("#ok").disabled = false; return; }
       await runTransaction(db, async tx => {
-        const idRef = doc(db, "displayIds", String(newId)), userRef = doc(db, "users", U.id);
+        const idRef = doc(db, "displayIds", idKey(newId)), userRef = doc(db, "users", U.id);
         const idSnap = await tx.get(idRef), userSnap = await tx.get(userRef);
         if (idSnap.exists() && idSnap.data().uid !== U.id) throw new Error("This ID is already taken.");
         const old = userSnap.data().displayId;
-        if (old !== undefined && old !== null && String(old) !== String(newId)) tx.delete(doc(db, "displayIds", String(old)));
+        if (old !== undefined && old !== null && String(old) !== String(newId)) tx.delete(doc(db, "displayIds", idKey(old)));
         tx.set(idRef, { uid: U.id, at: serverTimestamp() });
-        const up = { displayId: newId };
-        if (Number(old) > 99999) up.originalDisplayId = Number(old); /* to restore later */
+        const up = { displayId: newId, customId: true };
+        if (!userSnap.data().customId && !isSpecial(old) && old !== undefined) up.originalDisplayId = old; /* to restore later */
         tx.update(userRef, up);
       });
       s.close(); await refresh(); toast("ID changed");
@@ -507,23 +517,42 @@ function setIdSheet() {
   };
 }
 
-/* remove short ID: give back the old normal ID, or the next one from the app's counter */
+/* remove unique ID: give back the old series number, or the next free one */
 async function removeShortId() {
-  if (!confirm(`Remove short ID ${U.displayId} from ${U.name || U.id}?`)) return;
+  if (!confirm(`Remove unique ID ${U.displayId} from ${U.name || U.id}?`)) return;
+  const free = async n => { const t = await findUser(String(n)); return !t || t.uid === U.id; };
+  const old = Number(U.originalDisplayId) || 0;
+  let next = old >= FIRST_ID && await free(old) ? old : 0, fresh = false;
+  if (!next) {
+    const c = await getDoc(doc(db, "counters", "users"));
+    next = Math.max(Number(c.data()?.last ?? 0) + 1, FIRST_ID);
+    while (!(await free(next))) next++;
+    fresh = true;
+  }
   await runTransaction(db, async tx => {
-    const userRef = doc(db, "users", U.id), counterRef = doc(db, "counters", "users");
-    const d = (await tx.get(userRef)).data() || {};
-    const cur = Number(d.displayId);
-    if (!(cur >= 1 && cur <= 99999)) throw new Error("This user has no short ID.");
-    let next = Number(d.originalDisplayId) || 0;
-    if (!next) {
-      next = Number((await tx.get(counterRef)).data()?.last ?? 100000) + 1;
-      tx.set(counterRef, { last: next }, { merge: true });
-    }
-    tx.delete(doc(db, "displayIds", String(cur)));
-    tx.update(userRef, { displayId: next });
+    if (fresh) tx.set(doc(db, "counters", "users"), { last: next }, { merge: true });
+    tx.delete(doc(db, "displayIds", idKey(U.displayId)));
+    tx.update(doc(db, "users", U.id), { displayId: next, customId: false });
   });
-  await refresh(); toast("Short ID removed");
+  await refresh(); toast("Unique ID removed");
+}
+
+/* one tap: number every user 100158, 100159, ... oldest first. Unique IDs stay. */
+async function numberAllUsers() {
+  if (!confirm(`Number all users from ${FIRST_ID}? Current normal IDs will change.`)) return;
+  const all = (await getDocs(collection(db, "users"))).docs.map(d => ({ id: d.id, ...d.data() }));
+  const custom = u => u.customId || (String(u.displayId ?? "") !== "" && (!/^\d+$/.test(String(u.displayId)) || Number(u.displayId) <= 99999));
+  const taken = new Set(all.filter(custom).map(u => String(u.displayId)));
+  const rows = all.filter(u => !custom(u)).sort((a, b) => (a.createdAt?.toMillis?.() ?? 0) - (b.createdAt?.toMillis?.() ?? 0) || (Number(a.displayId) || 0) - (Number(b.displayId) || 0));
+  let n = FIRST_ID;
+  const plan = rows.map(u => { while (taken.has(String(n))) n++; return [u.id, n++]; });
+  await setDoc(doc(db, "counters", "users"), { last: n - 1 }, { merge: true });
+  for (let i = 0; i < plan.length; i += 400) {
+    const batch = writeBatch(db);
+    plan.slice(i, i + 400).forEach(([id, num]) => batch.update(doc(db, "users", id), { displayId: num }));
+    await batch.commit();
+  }
+  toast(`${plan.length} users numbered`); go("users");
 }
 
 /* ---------- coins & diamonds ---------- */
