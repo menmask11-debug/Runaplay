@@ -13,6 +13,7 @@ import 'family_screen.dart' as new_family;
 import 'leaderboard.dart';
 import 'room.dart';
 import 'room_info_sheet.dart';
+import 'search_screen.dart';
 import 'theme.dart';
 
 const List<Map<String, String>> _kCountries = [
@@ -429,9 +430,8 @@ class _HomeTabState extends State<HomeTab> {
                     _topButton(
                       'top_search.png',
                       'Search',
-                      () => ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Search coming soon')),
-                      ),
+                      () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const SearchScreen())),
                     ),
                     const SizedBox(width: 10),
                     // apna room: na ho to banta hai, ho to khulta hai
