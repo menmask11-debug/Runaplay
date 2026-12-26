@@ -96,7 +96,7 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, where, orderBy, limit, increment, serverTimestamp, getCountFromServer, runTransaction, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, deleteField, updateDoc, query, where, orderBy, limit, increment, serverTimestamp, getCountFromServer, runTransaction, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ====== SETTINGS ====== */
 const firebaseConfig = {
@@ -373,6 +373,8 @@ async function renderDetail() {
     let bag = [];
     try { bag = (await getDocs(collection(db, "users", d.id, "bag"))).docs.map(x => ({ id: x.id, ...x.data() })); } catch {}
     body = bag.length ? bag.map(b => { const e = ts(b.expiresAt); return `<div class="line"><span class="t"><b>${esc(b.name)}</b><small class="sub">${esc(b.type)}${b.frameKind ? " · " + esc(b.frameKind) : ""}</small></span><span class="v">${e ? "until " + e.toLocaleDateString() : "forever"}</span>${owner() ? `<button class="go" data-rm="${esc(b.id)}" aria-label="Remove">✕</button>` : ""}</div>`; }).join("") : '<p class="sub" style="padding:16px 2px">No items in the Bag yet.</p>';
+    // pehni hui cheez user doc mein alag rehti hai, Bag se hatne ke baad bhi
+    if (owner()) body += Object.entries(d.equipped || {}).filter(([, v]) => v).map(([k, v]) => `<div class="line"><span class="t"><b>${esc(v.name || k)}</b><small class="sub">Wearing now · ${esc(k)}</small></span><button class="go" data-uneq="${esc(k)}" aria-label="Take off">✕</button></div>`).join("");
   }
   if (tab === "Identity") body = `<div class="grp">Identity</div>${L("🌍", "Region", esc(d.country || d.region || "-"))}${L("🪙", "Coin seller", d.isCoinSeller ? "Yes" : "No")}${L("💰", "Seller coins", d.sellerCoins ?? 0)}` + (owner() ? `<div class="grp">Management</div>${C("🪙", d.isCoinSeller ? "Remove coin seller" : "Make coin seller", "Seller portal access", "seller")}` : "");
   if (tab === "Identity") body += await identityHtml(d, L, C);
@@ -382,10 +384,19 @@ async function renderDetail() {
   view.innerHTML = `<div class="head">${avatar(d)}<div><b style="font-size:18px">${rname(d)}</b><div class="sub">ID: ${rid(d.displayId)} · ${esc(d.country || d.region || "-")}</div></div></div>
     <div class="tabs">${["Overview", "Controls", "Props", "Identity"].map(t => `<button data-t="${t}" class="${t === tab ? "on" : ""}">${t}</button>`).join("")}</div>${body}`;
   view.onclick = async e => {
-    const t = e.target.closest("[data-t]"), a = e.target.closest("[data-a]"), r = e.target.closest("[data-rm]");
-    if (t) { tab = t.dataset.t; renderDetail(); }
+    const t = e.target.closest("[data-t]"), a = e.target.closest("[data-a]"), r = e.target.closest("[data-rm]"), q = e.target.closest("[data-uneq]");
+    if (q) { if (confirm("Take this item off the user?")) { try { await updateDoc(doc(db, "users", U.id), { ["equipped." + q.dataset.uneq]: deleteField() }); await refresh(); toast("Removed"); } catch (er) { toast(errText(er)); } } }
+    else if (t) { tab = t.dataset.t; renderDetail(); }
     else if (a) { try { await act(a.dataset.a); } catch (er) { toast(errText(er)); } }
-    else if (r && confirm("Remove this item from the Bag?")) { await deleteDoc(doc(db, "users", U.id, "bag", r.dataset.rm)); renderDetail(); }
+    else if (r && confirm("Remove this item from the Bag?")) {
+      try {
+        const off = {};
+        for (const [k, v] of Object.entries(d.equipped || {})) if (v && v.id === r.dataset.rm) off["equipped." + k] = deleteField();
+        await deleteDoc(doc(db, "users", U.id, "bag", r.dataset.rm));
+        if (Object.keys(off).length) await updateDoc(doc(db, "users", U.id), off);
+        await refresh(); toast("Removed");
+      } catch (er) { toast(errText(er)); }
+    }
   };
 }
 $("#gv").onclick = () => giveMenu();
