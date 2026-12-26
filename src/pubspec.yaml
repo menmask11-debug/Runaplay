@@ -145,6 +145,13 @@ flutter:
     - row_feedback.png
     - row_about_us.png
     - logout_button.png
+    - cp_banner.png
+    - cp_timer.png
+    - cp_bind.png
+    - cp_1m.png
+    - cp_10m.png
+    - cp_rules.png
+    - cp_back.png
     - cp_header.png
     - cp_frame_top.png
     - cp_frame_mid.png
