@@ -4,28 +4,16 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'level_service.dart';
 import 'package:image_picker/image_picker.dart';
 
 const int kCreateFamilyCost = 1000000; // 10 lakh coins
 
-const bool kUsePng = true; // PNG tayyar hon to true karein (aur pubspec mein family_*.png wapas lagayen)
-
-const _gold = Color(0xFFE2B15C);
-
-BoxDecoration _deco(String png,
-    {double radius = 18, Color fill = const Color(0xFF2A1442), Gradient? gradient}) {
-  if (kUsePng) {
-    return BoxDecoration(
-        image: DecorationImage(image: AssetImage(png), fit: BoxFit.fill));
-  }
-  return BoxDecoration(
-    borderRadius: BorderRadius.circular(radius),
-    color: gradient == null ? fill : null,
-    gradient: gradient,
-    border: Border.all(color: _gold, width: 1.5),
-  );
-}
+const _dark = Color(0xFF0E1119);
+const _ink = Color(0xFF33231B);
+const _hint = Color(0xFF8E7D68);
+const _cream = Color(0xFFFFE9C4);
 
 String formatScore(num n) {
   if (n >= 1e9) return '${(n / 1e9).toStringAsFixed(2)}B';
@@ -47,270 +35,199 @@ class FamilyScreen extends StatefulWidget {
   State<FamilyScreen> createState() => _FamilyScreenState();
 }
 
-class _FamilyScreenState extends State<FamilyScreen> {
-  bool weekly = true;
+// سب ناپ 720 چوڑی تصویر کے حساب سے ہیں
+Widget _at(double s, double x, double y, double w, double h, Widget child) =>
+    Positioned(
+        left: x * s, top: y * s, width: w * s, height: h * s, child: child);
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> _stream() {
-    return FirebaseFirestore.instance
-        .collection('families')
-        .orderBy(weekly ? 'weeklyScore' : 'monthlyScore', descending: true)
-        .limit(50)
-        .snapshots();
-  }
+Widget _label720(String t, double size, Color color,
+        {FontWeight w = FontWeight.w600}) =>
+    Text(t,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(color: color, fontSize: size, fontWeight: w));
 
-  @override
-  Widget build(BuildContext context) {
-    final field = weekly ? 'weeklyScore' : 'monthlyScore';
-    return Scaffold(
-      body: Container(
-        decoration: kUsePng
-            ? const BoxDecoration(
-                color: Color(0xFF1A0B2E),
-                image: DecorationImage(
-                    image: AssetImage('family_bg.png'), fit: BoxFit.cover))
-            : const BoxDecoration(
-                gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xFF3A1A5C), Color(0xFF1A0B2E)])),
-        child: SafeArea(
-          child: Stack(
-            children: [
-              Column(
-                children: [
-                  _appBar(),
-                  _tabs(),
-                  Expanded(
-                    child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                      stream: _stream(),
-                      builder: (context, snap) {
-                        if (!snap.hasData) {
-                          return const Center(child: CircularProgressIndicator());
-                        }
-                        // sirf wo families jinki score > 0 ho (jin mein sending hui)
-                        final docs = snap.data!.docs
-                            .where((d) => ((d.data()[field] ?? 0) as num) > 0)
-                            .toList();
-                        if (docs.isEmpty) {
-                          return const Center(
-                            child: Text('No families yet',
-                                style: TextStyle(color: Colors.white70)),
-                          );
-                        }
-                        final top = docs.take(3).toList();
-                        final rest = docs.skip(3).toList();
-                        return ListView(
-                          padding: const EdgeInsets.only(bottom: 100),
-                          children: [
-                            _podium(top, field),
-                            for (int i = 0; i < rest.length; i++)
-                              _row(i + 4, rest[i].data(), field),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 16,
-                child: _createButton(),
-              ),
-            ],
-          ),
+/// تصویر والا ہیڈر، بیک بٹن کے ساتھ
+Widget _header(BuildContext context, double s, String asset, double h) =>
+    SizedBox(
+      width: 720 * s,
+      height: h * s,
+      child: Stack(children: [
+        Positioned.fill(child: Image.asset(asset, fit: BoxFit.fill)),
+        _at(
+            s,
+            0,
+            80,
+            110,
+            110,
+            GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.pop(context))),
+      ]),
+    );
+
+Widget _button(double width, double height, String text, double size,
+        VoidCallback onTap,
+        {Widget? child}) =>
+    GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: width,
+        height: height,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(height * 0.3),
+          border: Border.all(color: const Color(0xFFD9C093)),
+          gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFFCE9C4), Color(0xFFE0C28C)]),
         ),
+        child: child ?? _label720(text, size, _ink, w: FontWeight.w700),
       ),
+    );
+
+class _FamilyScreenState extends State<FamilyScreen> {
+  // ہفتہ وار رینکنگ
+  late final _stream = FirebaseFirestore.instance
+      .collection('families')
+      .orderBy('weeklyScore', descending: true)
+      .limit(50)
+      .snapshots();
+
+  Widget _avatar(Map<String, dynamic> d, double size) {
+    final v = '${d['avatar'] ?? ''}';
+    return CircleAvatar(
+      radius: size / 2,
+      backgroundColor: const Color(0xFF3C1E28),
+      backgroundImage: v.isEmpty ? null : _avatarImage(v),
+      child: v.isEmpty
+          ? Icon(Icons.groups, color: _cream, size: size * 0.6)
+          : null,
     );
   }
 
-  Widget _appBar() => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        child: Row(children: [
-          IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
-            onPressed: () => Navigator.pop(context),
-          ),
-          const Expanded(
-            child: Center(
-              child: Text('Family',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w600)),
-            ),
-          ),
-          const SizedBox(width: 48),
-        ]),
-      );
+  String _score(Map<String, dynamic> d) =>
+      formatScore((d['weeklyScore'] ?? 0) as num);
 
-  Widget _tabs() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      height: 60,
-      decoration: _deco('family_tab_frame.png', radius: 30),
-      child: Row(children: [
-        _tab('Weekly List', weekly, () => setState(() => weekly = true)),
-        _tab('Monthly List', !weekly, () => setState(() => weekly = false)),
+  Widget _podium(double s, List<Map<String, dynamic>> top) {
+    // (DP کا مرکز x, y, پلیٹ کا left, نام کا y, سکور کا y)
+    const spots = [
+      (202.0, 250.0, 100.0, 353.0, 394.0),
+      (519.0, 351.0, 418.0, 455.0, 495.0),
+      (467.0, 592.0, 366.0, 696.0, 737.0),
+    ];
+    return SizedBox(
+      width: 720 * s,
+      height: 920 * s,
+      child: Stack(children: [
+        Positioned.fill(
+            child: Image.asset('fam_podium.png', fit: BoxFit.fill)),
+        for (var i = 0; i < top.length; i++) ...[
+          _at(s, spots[i].$1 - 41, spots[i].$2 - 41, 82, 82,
+              _avatar(top[i], 82 * s)),
+          _at(
+              s,
+              spots[i].$3,
+              spots[i].$4 - 20,
+              202,
+              40,
+              Center(
+                  child:
+                      _label720('${top[i]['name'] ?? ''}', 23 * s, _ink))),
+          _at(s, spots[i].$3, spots[i].$5 - 20, 202, 40,
+              Center(child: _label720(_score(top[i]), 24 * s, _ink))),
+        ],
       ]),
     );
   }
 
-  Widget _tab(String t, bool sel, VoidCallback onTap) => Expanded(
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            alignment: Alignment.center,
-            decoration: sel
-                ? _deco('family_tab_selected.png', radius: 22, gradient: const LinearGradient(colors: [Color(0xFFF3D38A), Color(0xFF35BE4C)]))
-                : null,
-            child: Text(t,
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: sel ? const Color(0xFF003509) : Colors.white)),
-          ),
-        ),
-      );
-
-  Widget _podium(List<QueryDocumentSnapshot<Map<String, dynamic>>> top, String field) {
-    Widget slot(int rank, double w, double topPad) {
-      if (top.length < rank) return SizedBox(width: w);
-      final d = top[rank - 1].data();
-      final h = w * 1.8;
-      return Padding(
-        padding: EdgeInsets.only(top: topPad),
+  Widget _row(double s, int rank, Map<String, dynamic> d) => Padding(
+        padding: EdgeInsets.only(bottom: 12 * s),
         child: SizedBox(
-          width: w,
-          height: h,
-          child: Stack(alignment: Alignment.topCenter, children: [
-            // avatar frame ke peeche
-            Positioned(
-              top: h * 0.36 - w * 0.25,
-              child: CircleAvatar(
-                radius: w * 0.25,
-                backgroundImage:
-                    (d['avatar'] ?? '') != '' ? _avatarImage('${d['avatar']}') : null,
-                child: (d['avatar'] ?? '') == '' ? const Icon(Icons.groups) : null,
-              ),
-            ),
-            // poora badge PNG (TOP text, wings, plate) upar
+          width: 720 * s,
+          height: 146 * s,
+          child: Stack(children: [
             Positioned.fill(
-              child: kUsePng
-                  ? Image.asset('family_top$rank.png', fit: BoxFit.fill)
-                  : Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(18),
-                        color: Colors.black26,
-                        border: Border.all(
-                            color: rank == 1
-                                ? const Color(0xFF15C332)
-                                : rank == 2
-                                    ? const Color(0xFF4A90E2)
-                                    : const Color(0xFF2FA943),
-                            width: 2.5),
-                      ),
-                      alignment: Alignment.topCenter,
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text('TOP$rank',
-                          style: const TextStyle(
-                              color: Colors.white, fontWeight: FontWeight.bold)),
-                    ),
-            ),
+                child: Image.asset('fam_row.png', fit: BoxFit.fill)),
+            _at(s, 36, 54, 48, 40,
+                Center(child: _label720('$rank', 28 * s, _cream))),
+            _at(s, 90, 36, 76, 76, _avatar(d, 76 * s)),
             Positioned(
-              bottom: h * 0.2,
-              left: 8,
-              right: 8,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(d['name'] ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13)),
-                Text(formatScore((d[field] ?? 0) as num),
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600)),
+              left: 188 * s,
+              right: 120 * s,
+              top: 0,
+              bottom: 0,
+              child: Row(children: [
+                Expanded(
+                    child: _label720('${d['name'] ?? ''}', 25 * s, _cream,
+                        w: FontWeight.w500)),
+                SizedBox(width: 10 * s),
+                _label720(_score(d), 27 * s, _cream, w: FontWeight.w700),
               ]),
             ),
+            _at(s, 613, 52, 44, 44, Image.asset('coin.png')),
           ]),
         ),
       );
-    }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [slot(2, 115, 40), slot(1, 135, 0), slot(3, 115, 50)],
+  @override
+  Widget build(BuildContext context) {
+    final s = MediaQuery.of(context).size.width / 720;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: _dark,
+        body: Column(children: [
+          _header(context, s, 'fam_header.png', 192),
+          Expanded(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: _stream,
+              builder: (context, snap) {
+                // صرف وہ فیملیز جن میں سینڈنگ ہوئی
+                final list = (snap.data?.docs ?? [])
+                    .map((d) => d.data())
+                    .where((d) => ((d['weeklyScore'] ?? 0) as num) > 0)
+                    .toList();
+                return ListView(padding: EdgeInsets.zero, children: [
+                  _podium(s, list.take(3).toList()),
+                  SizedBox(height: 12 * s),
+                  for (var i = 3; i < list.length; i++)
+                    _row(s, i + 1, list[i]),
+                  if (snap.hasData && list.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text('No families yet',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white70)),
+                    ),
+                ]);
+              },
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 26 * s),
+              child: _button(
+                  225 * s,
+                  86 * s,
+                  'Create family',
+                  28 * s,
+                  () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const CreateFamilyScreen()))),
+            ),
+          ),
+        ]),
       ),
     );
   }
-
-  Widget _row(int rank, Map<String, dynamic> d, String field) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      height: 84,
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-      decoration: _deco('family_row_frame.png'),
-      child: Row(children: [
-        Container(
-          width: 30,
-          height: 30,
-          alignment: Alignment.center,
-          decoration: _deco('family_rank_box.png', radius: 8),
-          child: Text('$rank', style: const TextStyle(color: Colors.white)),
-        ),
-        const SizedBox(width: 12),
-        CircleAvatar(
-          radius: 26,
-          backgroundImage:
-              (d['avatar'] ?? '') != '' ? _avatarImage('${d['avatar']}') : null,
-          child: (d['avatar'] ?? '') == '' ? const Icon(Icons.groups) : null,
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(d['name'] ?? '',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 17)),
-        ),
-        Text(formatScore((d[field] ?? 0) as num),
-            style: const TextStyle(
-                color: Color(0xFFF3D38A),
-                fontSize: 18,
-                fontWeight: FontWeight.w600)),
-      ]),
-    );
-  }
-
-  Widget _createButton() => GestureDetector(
-        onTap: _onCreate,
-        child: Container(
-          height: 64,
-          alignment: Alignment.center,
-          decoration: _deco('family_create_btn.png', radius: 32, gradient: const LinearGradient(colors: [Color(0xFFF0589B), Color(0xFFEE8A3A)])),
-          child: const Text('Create family',
-              style: TextStyle(
-                  color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-        ),
-      );
-
-  void _onCreate() {
-    Navigator.push(context,
-        MaterialPageRoute(builder: (_) => const CreateFamilyScreen()));
-  }
 }
 
-const _ink = Color(0xFF4A2A55);
-const _hint = Color(0xFF8C7F99);
-
-/// "Create Family" ka poora page.
+/// \"Create Family\" ka poora page.
 class CreateFamilyScreen extends StatefulWidget {
   const CreateFamilyScreen({super.key});
   @override
@@ -403,20 +320,25 @@ class _CreateFamilyScreenState extends State<CreateFamilyScreen> {
     }
   }
 
-  Widget _label(String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+  Widget _title(String t) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
         child: Text(t,
             style: const TextStyle(
-                color: _ink, fontSize: 15, fontWeight: FontWeight.w600)),
+                color: _ink, fontSize: 15, fontWeight: FontWeight.w700)),
+      );
+
+  BoxDecoration get _box => BoxDecoration(
+        color: const Color(0xFFFCFAF6),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFB5A590)),
       );
 
   Widget _field(TextEditingController c, String hint, int max, int lines) =>
-      Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-            color: Colors.white, borderRadius: BorderRadius.circular(12)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          TextField(
+      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+          decoration: _box,
+          child: TextField(
             controller: c,
             maxLength: max,
             minLines: lines,
@@ -431,122 +353,88 @@ class _CreateFamilyScreenState extends State<CreateFamilyScreen> {
               border: InputBorder.none,
             ),
           ),
-          Text('${c.text.characters.length}/$max',
-              style: const TextStyle(color: _ink, fontSize: 12)),
-        ]),
-      );
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6, right: 18),
+          child: Text('${c.text.characters.length}/$max',
+              style: const TextStyle(color: _hint, fontSize: 12)),
+        ),
+      ]);
 
   @override
   Widget build(BuildContext context) {
-    final ready = _name.text.trim().isNotEmpty;
-    return Scaffold(
-      body: Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: [0, 0.15, 0.4, 1],
-              colors: [
-                Color(0xFF8A4FFF),
-                Color(0xFFF2CEFD),
-                Color(0xFFFEF6FD),
-                Color(0xFFFEF6FD)
-              ]),
-        ),
-        child: SafeArea(
-          child: Column(children: [
-            SizedBox(
-              height: 52,
-              child: Stack(alignment: Alignment.center, children: [
-                const Text('Create Family',
-                    style: TextStyle(
-                        color: _ink,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600)),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: IconButton(
-                    icon: const Icon(Icons.arrow_back_ios_new, color: _ink),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ),
-              ]),
-            ),
-            Expanded(
+    final s = MediaQuery.of(context).size.width / 720;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFFEF9F4),
+        body: Column(children: [
+          _header(context, s, 'fam_create_header.png', 420),
+          Expanded(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFF6EDD8), Color(0xFFFEF9F4)]),
+              ),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 24, 22, 16),
+                padding: const EdgeInsets.fromLTRB(22, 14, 22, 16),
                 children: [
-                  Center(
-                    child: GestureDetector(
-                      onTap: _busy ? null : _pickCover,
-                      child: Column(children: [
-                        Container(
-                          width: 72,
-                          height: 72,
-                          decoration: BoxDecoration(
-                            color: const Color(0x1A8A5AA8),
-                            borderRadius: BorderRadius.circular(20),
-                            image: _coverPath == null
-                                ? null
-                                : DecorationImage(
-                                    image: FileImage(File(_coverPath!)),
-                                    fit: BoxFit.cover),
-                          ),
-                          child: _coverPath == null
-                              ? const Icon(Icons.add, color: _hint, size: 36)
-                              : null,
-                        ),
-                        const SizedBox(height: 8),
-                        const Text('Edit Cover',
-                            style: TextStyle(
-                                color: _ink,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600)),
-                      ]),
+                  _title('Edit Cover'),
+                  GestureDetector(
+                    onTap: _busy ? null : _pickCover,
+                    child: Container(
+                      height: 128,
+                      decoration: _box.copyWith(
+                        image: _coverPath == null
+                            ? null
+                            : DecorationImage(
+                                image: FileImage(File(_coverPath!)),
+                                fit: BoxFit.cover),
+                      ),
+                      child: _coverPath == null
+                          ? const Icon(Icons.add,
+                              color: Color(0xFFD1B377), size: 26)
+                          : null,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  _label('Family Name'),
-                  _field(_name, 'Create a name for your family', 20, 2),
                   const SizedBox(height: 28),
-                  _label('Family Announcement'),
-                  _field(_notice, 'Input an announcement for your family', 100, 7),
+                  _title('Family Name'),
+                  _field(_name, 'Create a name for your family', 20, 1),
+                  const SizedBox(height: 20),
+                  _title('Family Announcement'),
+                  _field(
+                      _notice, 'Input an announcement for your family', 100, 4),
+                  const SizedBox(height: 40),
+                  SafeArea(
+                    top: false,
+                    child: _button(
+                      double.infinity,
+                      43,
+                      'Create with $kCreateFamilyCost coins',
+                      14,
+                      () {
+                        if (_name.text.trim().isEmpty) {
+                          _msg('Enter a family name');
+                        } else {
+                          _create();
+                        }
+                      },
+                      child: _busy
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2.5, color: _ink))
+                          : null,
+                    ),
+                  ),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
-              child: GestureDetector(
-                onTap: _create,
-                child: Container(
-                  height: 50,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(25),
-                    gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: ready
-                            ? const [Color(0xFFC9A2FF), Color(0xFF8A4FFF)]
-                            : const [Color(0xFFBDBDBD), Color(0xFF858585)]),
-                  ),
-                  child: _busy
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2.5, color: Colors.white))
-                      : Text('Create With $kCreateFamilyCost Coins',
-                          style: TextStyle(
-                              color: ready ? Colors.white : _ink,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold)),
-                ),
-              ),
-            ),
-          ]),
-        ),
+          ),
+        ]),
       ),
     );
   }

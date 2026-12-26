@@ -227,6 +227,10 @@ flutter:
     - game_62.png
     - game_63.png
     - game_64.png
+    - fam_header.png
+    - fam_podium.png
+    - fam_row.png
+    - fam_create_header.png
     - family_bg.png
     - family_tab_frame.png
     - family_tab_selected.png
