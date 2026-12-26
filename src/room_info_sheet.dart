@@ -1,8 +1,12 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'inline_edit.dart';
+import 'level_service.dart';
+import 'room_reward_screen.dart';
 
 const String kDefaultAnnouncement =
     "Welcome everyone! Let's chat and have fun together.";
@@ -18,30 +22,6 @@ String announcementOf(Map<String, dynamic> p) {
 
 List<String> _ids(Map<String, dynamic> p, String key) =>
     ((p[key] ?? const []) as List).map((e) => '$e').toList();
-
-/// اونر = تاج، ایڈمن = شیلڈ، ممبر = انسان
-Widget roleTag(Map<String, dynamic> p, String hostId, String uid,
-    {double size = 14}) {
-  final String image;
-  if (uid == hostId) {
-    image = 'room_tag_owner.png';
-  } else if (_ids(p, 'admins').contains(uid)) {
-    image = 'room_tag_admin.png';
-  } else if (_ids(p, 'joined').contains(uid)) {
-    image = 'room_tag_member.png';
-  } else {
-    return const SizedBox.shrink();
-  }
-  return Padding(
-    padding: const EdgeInsets.only(left: 3),
-    child: Image.asset(
-      image,
-      width: size * 1.6,
-      height: size * 1.6,
-      filterQuality: FilterQuality.high,
-    ),
-  );
-}
 
 /// دل: دبانے پر لال = Favorite، دوبارہ دبانے پر پھیکا
 class FavoriteHeart extends StatefulWidget {
@@ -85,15 +65,32 @@ class _FavoriteHeartState extends State<FavoriteHeart> {
   }
 }
 
+const _gold = Color(0xFFE3C48A);
+const _cream = Color(0xFFF7EFE2);
+const _roomLevelBase = 5000000; // LV1 = 50 لاکھ، آگے ہر لیول پر فرق بڑھتا ہے
+
+BoxDecoration _card() => BoxDecoration(
+      color: const Color(0x14FFFFFF),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: Colors.white24),
+    );
+
 void showRoomInfo(
   BuildContext context, {
   required String hostId,
   required String name,
   required String roomNumber,
+  String dp = '',
+  VoidCallback? onEdit,
 }) {
   final me = FirebaseAuth.instance.currentUser!.uid;
   final isOwner = me == hostId;
   final ref = roomProfile(hostId);
+  final ImageProvider? image = dp.isEmpty
+      ? null
+      : dp.startsWith('data:')
+          ? MemoryImage(base64Decode(dp.substring(dp.indexOf(',') + 1)))
+          : NetworkImage(dp) as ImageProvider;
 
   Widget userTile(Map<String, dynamic> p, String uid) {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -109,13 +106,11 @@ void showRoomInfo(
             backgroundImage: photo.isEmpty ? null : NetworkImage(photo),
             child: photo.isEmpty ? const Icon(Icons.person) : null,
           ),
-          title: Row(children: [
-            Flexible(
-                child: Text('${u['name'] ?? 'User'}',
-                    overflow: TextOverflow.ellipsis)),
-            roleTag(p, hostId, uid),
-          ]),
-          subtitle: Text('${u['displayId'] ?? ''}'),
+          title: Text('${u['name'] ?? 'User'}',
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: _cream)),
+          subtitle: Text('ID: ${u['displayId'] ?? ''}',
+              style: const TextStyle(color: Colors.white54)),
           trailing: isOwner && uid != hostId
               ? TextButton(
                   onPressed: () => ref.set({
@@ -123,7 +118,8 @@ void showRoomInfo(
                         ? FieldValue.arrayRemove([uid])
                         : FieldValue.arrayUnion([uid]),
                   }, SetOptions(merge: true)),
-                  child: Text(admin ? 'Remove admin' : 'Make admin'),
+                  child: Text(admin ? 'Remove admin' : 'Make admin',
+                      style: const TextStyle(color: _gold)),
                 )
               : null,
         );
@@ -131,126 +127,235 @@ void showRoomInfo(
     );
   }
 
+  Widget profileTab(Map<String, dynamic> p, int count) {
+    final value = ((p['value'] ?? 0) as num).toInt();
+    final lv = levelFor(value, _roomLevelBase);
+    final done = value - levelTotal(lv, _roomLevelBase);
+    final need = _roomLevelBase * (lv + 1);
+    final max = lv == kMaxLevel;
+    const label = TextStyle(color: _gold, fontSize: 14);
+    const small = TextStyle(color: Colors.white54, fontSize: 10);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      children: [
+        Container(
+          height: 90,
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+          decoration: _card(),
+          child: Row(children: [
+            Expanded(
+              flex: 7,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Room Value', style: label),
+                  const SizedBox(height: 5),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('LV $lv',
+                          style: const TextStyle(
+                              color: _cream,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700)),
+                      Text(max ? 'MAX' : 'LV ${lv + 1}', style: small),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  LinearProgressIndicator(
+                    value: max ? 1 : (done / need).clamp(0.0, 1.0),
+                    minHeight: 3,
+                    color: _gold,
+                    backgroundColor: Colors.white10,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(max ? '$value' : '$done/$need', style: small),
+                ],
+              ),
+            ),
+            const VerticalDivider(width: 30, color: Colors.white24),
+            Expanded(
+              flex: 4,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Members', style: label),
+                  const SizedBox(height: 8),
+                  Text('$count',
+                      style: const TextStyle(
+                          color: _cream,
+                          fontSize: 25,
+                          fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        GestureDetector(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => RoomRewardScreen(hostId: hostId))),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.asset('room_reward.png',
+                width: double.infinity, fit: BoxFit.fitWidth),
+          ),
+        ),
+        const SizedBox(height: 18),
+        InlineEdit(
+          value: announcementOf(p),
+          maxLength: 200,
+          maxLines: 3,
+          onSave: (v) async {
+            await ref.set({'announcement': v}, SetOptions(merge: true));
+          },
+          builder: (field, start) => ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Announcement',
+                style: TextStyle(
+                    color: _cream,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700)),
+            subtitle: field ??
+                Text(announcementOf(p),
+                    style: const TextStyle(color: Colors.white60)),
+            onTap: isOwner ? start : null,
+          ),
+        ),
+      ],
+    );
+  }
+
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: const Color(0xFFFCF3FF),
-    builder: (c) => Container(
-      // کی بورڈ کھلے تو شیٹ اوپر اٹھ جائے
-      margin: EdgeInsets.only(bottom: MediaQuery.of(c).viewInsets.bottom),
-      height: math.min(MediaQuery.of(c).size.height * 0.65,
-          MediaQuery.of(c).size.height - MediaQuery.of(c).viewInsets.bottom - 40),
-      child: DefaultTabController(
-        length: 2,
-        child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: ref.snapshots(),
-          builder: (context, s) {
-            final p = s.data?.data() ?? <String, dynamic>{};
-            final admins = _ids(p, 'admins').where((e) => e != hostId).toList();
-            final members = _ids(p, 'joined')
-                .where((e) => e != hostId && !admins.contains(e))
-                .toList();
-            Widget head(String t) => Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Center(
-                      child: Text(t,
-                          style: const TextStyle(color: Colors.black54))),
-                );
-            return Column(
-              children: [
-                const SizedBox(height: 16),
-                Text(name,
-                    style: const TextStyle(
-                        fontSize: 24, fontWeight: FontWeight.bold)),
-                Text('ID : $roomNumber',
-                    style: const TextStyle(color: Colors.black45)),
-                const TabBar(tabs: [Tab(text: 'Profile'), Tab(text: 'Member')]),
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      ListView(
-                        padding: const EdgeInsets.all(20),
+    backgroundColor: const Color(0xF21E1916),
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (c) => Theme(
+      data: ThemeData.dark(),
+      child: Container(
+        margin: EdgeInsets.only(bottom: MediaQuery.of(c).viewInsets.bottom),
+        height: math.min(
+            466.0,
+            MediaQuery.of(c).size.height -
+                MediaQuery.of(c).viewInsets.bottom -
+                40),
+        child: DefaultTabController(
+          length: 2,
+          child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: ref.snapshots(),
+            builder: (context, s) {
+              final p = s.data?.data() ?? <String, dynamic>{};
+              final admins =
+                  _ids(p, 'admins').where((e) => e != hostId).toList();
+              final members = _ids(p, 'joined')
+                  .where((e) => e != hostId && !admins.contains(e))
+                  .toList();
+              Widget head(String t) => Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+                    child: Text(t,
+                        style: const TextStyle(
+                            color: _gold, fontWeight: FontWeight.w700)),
+                  );
+              return Column(children: [
+                const SizedBox(height: 11),
+                Container(width: 40, height: 3, color: Colors.white38),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 24, 10),
+                  child: Row(children: [
+                    Container(
+                      width: 58,
+                      height: 58,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF7B1FA2),
+                        borderRadius: BorderRadius.circular(12),
+                        image: image == null
+                            ? null
+                            : DecorationImage(image: image, fit: BoxFit.cover),
+                      ),
+                      child: image == null
+                          ? Text(name.isEmpty ? '?' : name[0].toUpperCase(),
+                              style: const TextStyle(fontSize: 30))
+                          : null,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            height: 110,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              gradient: const LinearGradient(colors: [
-                                Color(0xFF008216),
-                                Color(0xFF00EB27)
-                              ]),
-                            ),
-                            child: const Text('🏆 Room Reward',
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.bold)),
+                          Text(name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: _cream,
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 6),
+                          GestureDetector(
+                            onTap: () => Clipboard.setData(
+                                ClipboardData(text: roomNumber)),
+                            child: Row(children: [
+                              Text('ID: $roomNumber',
+                                  style:
+                                      const TextStyle(color: Colors.white60)),
+                              const SizedBox(width: 6),
+                              const Icon(Icons.copy,
+                                  size: 13, color: Colors.white60),
+                            ]),
                           ),
-                          InlineEdit(
-                            value: announcementOf(p),
-                            maxLength: 200,
-                            maxLines: 3,
-                            onSave: (v) async {
-                              await ref.set({'announcement': v},
-                                  SetOptions(merge: true));
-                            },
-                            builder: (field, start) => ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: const Text('Announcement'),
-                              subtitle: field ?? Text(announcementOf(p)),
-                              trailing: isOwner
-                                  ? IconButton(
-                                      icon: const Icon(Icons.edit),
-                                      onPressed: start,
-                                    )
-                                  : null,
-                            ),
-                          ),
-                          const Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text('Room Value',
-                                  style: TextStyle(
-                                      color: Colors.orange,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold)),
-                              Text('LV 0'),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          const LinearProgressIndicator(
-                              value: 0, minHeight: 8),
                         ],
                       ),
-                      ListView(
-                        children: [
-                          head('Owner'),
-                          userTile(p, hostId),
-                          head('Admin'),
-                          for (final id in admins) userTile(p, id),
-                          head('Member'),
-                          for (final id in members) userTile(p, id),
-                          if (!isOwner &&
-                              !admins.contains(me) &&
-                              !members.contains(me))
-                            Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: ElevatedButton(
-                                onPressed: () => ref.set({
-                                  'joined': FieldValue.arrayUnion([me]),
-                                }, SetOptions(merge: true)),
-                                child: const Text('Join as member'),
-                              ),
-                            ),
-                        ],
+                    ),
+                    if (isOwner && onEdit != null)
+                      IconButton(
+                        style: IconButton.styleFrom(
+                            backgroundColor: Colors.white10),
+                        icon: const Icon(Icons.edit_square,
+                            color: _cream, size: 19),
+                        onPressed: () {
+                          Navigator.pop(c);
+                          onEdit();
+                        },
                       ),
-                    ],
-                  ),
+                  ]),
                 ),
-              ],
-            );
-          },
+                const TabBar(
+                  labelColor: _gold,
+                  unselectedLabelColor: Colors.white54,
+                  indicatorColor: _gold,
+                  indicatorSize: TabBarIndicatorSize.label,
+                  tabs: [Tab(text: 'Profile'), Tab(text: 'Member')],
+                ),
+                Expanded(
+                  child: TabBarView(children: [
+                    profileTab(p, 1 + admins.length + members.length),
+                    ListView(children: [
+                      head('Owner'),
+                      userTile(p, hostId),
+                      head('Admin'),
+                      for (final id in admins) userTile(p, id),
+                      head('Member'),
+                      for (final id in members) userTile(p, id),
+                      if (!isOwner &&
+                          !admins.contains(me) &&
+                          !members.contains(me))
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: ElevatedButton(
+                            onPressed: () => ref.set({
+                              'joined': FieldValue.arrayUnion([me]),
+                            }, SetOptions(merge: true)),
+                            child: const Text('Join as member'),
+                          ),
+                        ),
+                    ]),
+                  ]),
+                ),
+              ]);
+            },
+          ),
         ),
       ),
     ),

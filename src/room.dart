@@ -1176,6 +1176,15 @@ class _RoomScreenState extends State<RoomScreen> {
           tx.set(to, {'diamonds': reward}, SetOptions(merge: true));
         }
       });
+      try {
+        // Room Value (روم لیول)
+        await roomProfile(widget.hostId).set(
+            {
+              'value': FieldValue.increment(total),
+              // Room Reward: ہفتہ وار سینڈنگ
+              'week': {periodKeys()[1]: FieldValue.increment(total)},
+            }, SetOptions(merge: true));
+      } catch (_) {}
       await addExp(me.id, 0, total); // Wealth: gift bhejna
       if (to.id != me.id) await addExp(to.id, 1, total); // Charm: gift milna
       await addGiftToRanks(
@@ -1930,7 +1939,11 @@ class _RoomScreenState extends State<RoomScreen> {
               // ہوسٹ کی گلابی گولی
               GestureDetector(
                 onTap: () => showRoomInfo(context,
-                    hostId: widget.hostId, name: name, roomNumber: id),
+                    hostId: widget.hostId,
+                    name: name,
+                    roomNumber: id,
+                    dp: roomDp,
+                    onEdit: _openSettings),
                 child: Container(
                 padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
                 decoration: BoxDecoration(
@@ -2179,9 +2192,6 @@ class _RoomScreenState extends State<RoomScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (!empty)
-                    roleTag(_profile, widget.hostId, s.userId!, size: 9),
-                  if (!empty) const SizedBox(width: 3),
                   Flexible(
                     child: Text(
                       empty ? 'No.${s.number}' : (name.isEmpty ? 'User' : name),
