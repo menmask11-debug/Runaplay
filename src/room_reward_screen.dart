@@ -112,27 +112,80 @@ class _RoomRewardScreenState extends State<RoomRewardScreen> {
         ),
       );
 
+  // ایپ کا اپنا کوائن آئیکن
+  Widget _coin(double size) => Image.asset('coin.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high);
+
   // تصویر 720 چوڑی ہے، ناپ اسی حساب سے
-  Widget _value(double top, String text) => Positioned(
+  Widget _value(double top, String text, {bool coin = false}) => Positioned(
         right: 86,
         top: top,
         height: 36,
-        child: Center(
-          child: Text(text,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (coin) ...[_coin(34), const SizedBox(width: 8)],
+          Text(text,
               style: const TextStyle(
                   color: Colors.white,
                   fontSize: 28,
                   fontWeight: FontWeight.w700)),
-        ),
+        ]),
       );
 
-  Widget _cell(String text, Color color) => Expanded(
-        child: Center(
-          child: Text(text,
+  Widget _cell(String text, Color color, {bool coin = false}) => Expanded(
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text(text,
               style: TextStyle(
                   color: color, fontSize: 14, fontWeight: FontWeight.w700)),
-        ),
+          if (coin) ...[const SizedBox(width: 4), _coin(16)],
+        ]),
       );
+
+  /// اوپر والی تصویر کے فریم کے ساتھ جڑی ہوئی ریوارڈ لسٹ
+  Widget _table(double s) {
+    const gold = Color(0xFFB8860B);
+    const side = BorderSide(color: Color(0xFF5F86B8), width: 2);
+    return Container(
+      margin: EdgeInsets.fromLTRB(23 * s, 0, 23 * s, 24),
+      padding: EdgeInsets.fromLTRB(15 * s, 0, 15 * s, 16 * s),
+      decoration: const BoxDecoration(
+        color: Color(0xFF132241),
+        border: Border(left: side, right: side, bottom: side),
+      ),
+      child: Column(children: [
+        Container(
+          height: 36,
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
+            gradient: LinearGradient(
+                colors: [Color(0xFF8A6200), Color(0xFFE0A80A), Color(0xFF8A6200)]),
+          ),
+          child: Row(children: [
+            _cell('Room contribution', Colors.white),
+            _cell('Rewards', Colors.white),
+          ]),
+        ),
+        for (final t in _tiers)
+          Container(
+            height: 28,
+            decoration: const BoxDecoration(
+              color: Color(0xFF050A14),
+              border: Border(
+                left: BorderSide(color: gold),
+                right: BorderSide(color: gold),
+                bottom: BorderSide(color: gold),
+              ),
+            ),
+            child: Row(children: [
+              _cell('${t}M', Colors.white),
+              _cell(_short(t * 100000), const Color(0xFFFFD54A), coin: true),
+            ]),
+          ),
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -159,11 +212,12 @@ class _RoomRewardScreenState extends State<RoomRewardScreen> {
               (((p['week'] as Map?)?[periodKeys()[1]] ?? 0) as num).toInt();
           final open = _unclaimed(p).values.fold(0, (a, b) => a + b);
           final total = ((p['rewardTotal'] ?? 0) as num).toInt();
-          return ListView(children: [
+          final scale = MediaQuery.of(context).size.width / 720;
+          return ListView(padding: EdgeInsets.zero, children: [
             FittedBox(
               child: SizedBox(
                 width: 720,
-                height: 1268,
+                height: 1222,
                 child: Stack(children: [
                   Positioned.fill(
                       child: Image.asset('reward_bg.png', fit: BoxFit.fill)),
@@ -175,8 +229,8 @@ class _RoomRewardScreenState extends State<RoomRewardScreen> {
                     child: GestureDetector(
                         behavior: HitTestBehavior.opaque, onTap: _rules),
                   ),
-                  _value(678, _short(total)),
-                  _value(830, _short(open)),
+                  _value(694, _short(total), coin: true),
+                  _value(849, _short(open), coin: true),
                   _value(968, _short(week)),
                 ]),
               ),
@@ -189,23 +243,7 @@ class _RoomRewardScreenState extends State<RoomRewardScreen> {
                   child: Text('Claim ${_short(open)} coins'),
                 ),
               ),
-            Container(
-              margin: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-              color: Colors.black87,
-              child: Column(children: [
-                for (final t in _tiers)
-                  Container(
-                    height: 28,
-                    decoration: const BoxDecoration(
-                        border: Border(
-                            bottom: BorderSide(color: Color(0xFFB8860B)))),
-                    child: Row(children: [
-                      _cell('${t}M', Colors.white),
-                      _cell('${_short(t * 100000)} 🪙', const Color(0xFFFFD54A)),
-                    ]),
-                  ),
-              ]),
-            ),
+            SafeArea(top: false, child: _table(scale)),
           ]);
         },
       ),

@@ -1958,8 +1958,10 @@ class _RoomScreenState extends State<RoomScreen> {
                   children: [
                     _roomAvatar(roomDp, name, 22),
                     const SizedBox(width: 10),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 90),
+                    SizedBox(
+                      width: (MediaQuery.of(context).size.width - 252)
+                          .clamp(70.0, 108.0)
+                          .toDouble(),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1971,7 +1973,7 @@ class _RoomScreenState extends State<RoomScreen> {
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 17,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                           Text(
@@ -1979,7 +1981,9 @@ class _RoomScreenState extends State<RoomScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                color: Colors.white, fontSize: 14),
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700),
                           ),
                         ],
                       ),
@@ -2482,7 +2486,8 @@ class _RoomScreenState extends State<RoomScreen> {
           _imgBtn('btn_mail.png', 42, () => _toast('Messages coming soon'),
               icon: Icons.mail_rounded),
           _imgBtn('btn_apps.png', 42, _openTools, icon: Icons.apps_rounded),
-          _imgBtn('btn_mic.png', 42, () => _onMic ? _toggleMute() : _takeSeat(),
+          _imgBtn('btn_mic.png', 42,
+              () => _onMic ? _toggleMute() : _toast('Tap a seat to join the mic'),
               icon: Icons.mic_rounded,
               opacity: (_onMic && _muted) ? 0.45 : 1),
           _imgBtn(

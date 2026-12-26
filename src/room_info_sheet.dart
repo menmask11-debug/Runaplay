@@ -139,10 +139,11 @@ void showRoomInfo(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
       children: [
         Container(
-          height: 90,
+          constraints: const BoxConstraints(minHeight: 90),
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
           decoration: _card(),
-          child: Row(children: [
+          child: IntrinsicHeight(
+              child: Row(children: [
             Expanded(
               flex: 7,
               child: Column(
@@ -189,7 +190,7 @@ void showRoomInfo(
                 ],
               ),
             ),
-          ]),
+          ])),
         ),
         const SizedBox(height: 16),
         GestureDetector(
