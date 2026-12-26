@@ -13,6 +13,7 @@ import 'account_login.dart';
 import 'bag_screen.dart';
 import 'cp_space_screen.dart';
 import 'equipped_frame.dart';
+import 'level_screen.dart';
 import 'family_screen.dart';
 import 'inline_edit.dart';
 import 'leaderboard.dart';
@@ -409,7 +410,8 @@ class ProfileScreen extends StatelessWidget {
             _row(context, 'tool_cp.png', 'CP', page: const CpSpaceScreen()),
             _row(context, 'tool_brother.png', 'Brother and Sister'),
             _section('Growth & Rewards'),
-            _row(context, 'tool_level.png', 'Level'),
+            _row(context, 'tool_level.png', 'Level',
+                page: const LevelScreen()),
             _section('Creator & Services'),
             _row(context, 'tool_host.png', 'Host Center'),
             _row(context, 'tool_manager.png', 'Become a Manager'),

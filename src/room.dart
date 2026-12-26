@@ -7,6 +7,7 @@ import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'level_service.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
@@ -1175,6 +1176,8 @@ class _RoomScreenState extends State<RoomScreen> {
           tx.set(to, {'diamonds': reward}, SetOptions(merge: true));
         }
       });
+      await addExp(me.id, 0, total); // Wealth: gift bhejna
+      if (to.id != me.id) await addExp(to.id, 1, total); // Charm: gift milna
       await addGiftToRanks(
           senderId: _user.uid, receiverId: to.id, room: _room, coins: total);
       try {

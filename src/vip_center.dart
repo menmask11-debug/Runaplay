@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'level_service.dart';
 
 import 'profile_screen.dart'; // VipTier, TierBanner, kVipDays وغیرہ یہیں سے آتے ہیں
 
@@ -149,6 +150,7 @@ class _VipCenterScreenState extends State<VipCenterScreen> {
           'createdAt': FieldValue.serverTimestamp(),
         });
       });
+      await addExp(ref.id, 0, price);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('$_name$sel activated!')),

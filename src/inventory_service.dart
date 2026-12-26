@@ -1,3 +1,4 @@
+import 'level_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Firestore structure:
@@ -45,6 +46,7 @@ class InventoryService {
     final userRef = _user(uid);
     final itemRef = _db.collection('store_items').doc(itemId);
     final bagRef = userRef.collection('bag').doc(itemId);
+    var spent = 0;
     try {
       await _db.runTransaction((tx) async {
         final item = await tx.get(itemRef);
@@ -74,6 +76,7 @@ class InventoryService {
           throw 'You already own this item';
         }
 
+        spent = price;
         tx.update(userRef, {'coins': coins - price});
         tx.set(bagRef, {
           'name': data['name'],
@@ -84,6 +87,7 @@ class InventoryService {
           'acquiredAt': FieldValue.serverTimestamp(),
         });
       });
+      await addExp(uid, 0, spent);
       return null;
     } catch (e) {
       return e is String ? e : 'Purchase failed, please try again';

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'level_service.dart';
 import 'package:image_picker/image_picker.dart';
 
 const int kCreateFamilyCost = 1000000; // 10 lakh coins
@@ -390,6 +391,7 @@ class _CreateFamilyScreenState extends State<CreateFamilyScreen> {
         tx.set(famRef.collection('members').doc(uid),
             {'role': 'owner', 'joinedAt': FieldValue.serverTimestamp()});
       });
+      await addExp(uid, 0, kCreateFamilyCost);
       if (!mounted) return;
       _msg('Family created!');
       Navigator.pop(context);

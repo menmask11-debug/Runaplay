@@ -110,6 +110,9 @@ flutter:
     - me_bag.png
     - me_reward.png
     - tool_level.png
+    - lvbg_wealth.png
+    - lvbg_charm.png
+    - lvbg_game.png
     - tool_family.png
     - tool_cp.png
     - tool_brother.png

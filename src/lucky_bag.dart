@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'level_service.dart';
 
 const _ink = Color(0xFF45294F);
 const _border = Color(0xFFE5A862);
@@ -74,6 +75,7 @@ class _LuckyBagSheetState extends State<_LuckyBagSheet> {
           'createdAt': FieldValue.serverTimestamp(),
         });
       });
+      await addExp(user.uid, 0, _coins);
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
