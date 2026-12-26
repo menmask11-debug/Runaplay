@@ -18,6 +18,7 @@ import 'family_screen.dart';
 import 'inline_edit.dart';
 import 'leaderboard.dart';
 import 'store_screen.dart';
+import 'brother_sister_screen.dart';
 import 'user_profile_view.dart';
 import 'social_stats.dart';
 import 'vip_center.dart';
@@ -408,7 +409,8 @@ class ProfileScreen extends StatelessWidget {
             _row(context, 'tool_family.png', 'Family',
                 page: const FamilyScreen()),
             _row(context, 'tool_cp.png', 'CP', page: const CpSpaceScreen()),
-            _row(context, 'tool_brother.png', 'Brother and Sister'),
+            _row(context, 'tool_brother.png', 'Brother and Sister',
+                page: const BrotherSisterScreen()),
             _section('Growth & Rewards'),
             _row(context, 'tool_level.png', 'Level',
                 page: const LevelScreen()),

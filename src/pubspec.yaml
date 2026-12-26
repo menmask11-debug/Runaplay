@@ -252,3 +252,12 @@ flutter:
     - msg_support.png
     - msg_newfriends.png
     - msg_empty.png
+    - bs_header.png
+    - bs_tab_brother.png
+    - bs_tab_sister.png
+    - bs_brother_bind.png
+    - bs_brother_1m.png
+    - bs_brother_10m.png
+    - bs_sister_bind.png
+    - bs_sister_1m.png
+    - bs_sister_10m.png
