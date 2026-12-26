@@ -14,6 +14,7 @@ import 'social.dart';
 import 'splash_screen.dart';
 import 'theme.dart';
 import 'user_id.dart';
+import 'community_screen.dart';
 
 const String kWebClientId =
     '1035634115889-4ros175ck6k059tvo7ula48poijjmmsh.apps.googleusercontent.com';
@@ -233,7 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
           index: _tab,
           children: const [
             HomeTab(),
-            MomentsTab(),
+            CommunityTab(),
             ChatTab(),
             MeTab(),
           ],
