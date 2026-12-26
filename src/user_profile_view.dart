@@ -11,6 +11,7 @@ import 'profile_screen.dart';
 import 'rainbow_text.dart';
 import 'role_tags.dart';
 import 'social.dart';
+import 'social_stats.dart';
 
 // Pehla tap   -> showUserCard(context, uid)  (chota card)
 // Card par tap -> UserFullProfilePage        (poora profile)
@@ -25,6 +26,7 @@ void showUserCard(
   void Function(String name)? onGift,
   Map<String, VoidCallback> extra = const {},
 }) {
+  recordVisit(uid);
   if (uid.isEmpty) return;
   showModalBottomSheet(
     context: context,
@@ -178,9 +180,15 @@ Widget _actions(BuildContext context, String uid) {
           ),
           onPressed: () => label == 'Chat'
               ? openChat(context, uid)
-              : _soon(context, label),
-          child: Text(label,
-              style: const TextStyle(fontWeight: FontWeight.w800)),
+              : label == 'Follow'
+                  ? toggleFollow(context, uid)
+                  : _soon(context, label),
+          child: label == 'Follow'
+              ? FollowLabel(
+                  uid: uid,
+                  style: const TextStyle(fontWeight: FontWeight.w800))
+              : Text(label,
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
       );
 
@@ -355,7 +363,7 @@ class UserCardSheet extends StatelessWidget {
                                   () => isMe
                                       ? _soonText(context,
                                           'Ye aap ki apni profile hai')
-                                      : _soon(context, 'Follow')),
+                                      : toggleFollow(context, uid)),
                               _action('pf_mention.png', 'Mention', () {
                                 Navigator.pop(context);
                                 if (onMention != null) onMention!(name);
@@ -645,14 +653,19 @@ class UserFullProfilePage extends StatefulWidget {
 }
 
 class _UserFullProfilePageState extends State<UserFullProfilePage> {
-  int _tab = 0; // 0 Relationship, 1 Frame, 2 Gift
+  int _tab = 0; // 0 Profile, 1 Relationship
+
+  @override
+  void initState() {
+    super.initState();
+    recordVisit(widget.uid);
+  }
 
   @override
   Widget build(BuildContext context) {
     final ref =
         FirebaseFirestore.instance.collection('users').doc(widget.uid);
     final isMe = FirebaseAuth.instance.currentUser?.uid == widget.uid;
-    final coverHeight = MediaQuery.of(context).size.height * 0.40;
 
     return Theme(
       data: ThemeData.light(useMaterial3: true),
@@ -671,113 +684,193 @@ class _UserFullProfilePageState extends State<UserFullProfilePage> {
           final name = _s(d, 'name').isEmpty ? 'User' : _s(d, 'name');
           final photo = _s(d, 'photoUrl');
           final tier = _tierOf(d);
-          final small = _avatar(photo, name, 30);
           final frame = frameUrlFrom(d);
+
+          final country = _s(d, 'country');
+          final gender = _s(d, 'gender');
+          final age = _ageOf(d['birthday']);
+          final special = isSpecialId(d['displayId']) || tier != null;
+          final id = '${d['displayId'] ?? '...'}';
+          const top = 259.0; // cream card yahan se shuru
 
           return Scaffold(
             backgroundColor: Colors.white,
-            body: CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                SliverAppBar(
-                  expandedHeight: coverHeight,
-                  backgroundColor: _purple,
-                  foregroundColor: Colors.white,
-                  actions: [
-                    if (isMe)
-                      IconButton(
-                        icon: const Icon(Icons.edit_note),
-                        onPressed: () =>
-                            Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => EditProfilePage(
-                            name: name,
-                            photoUrl: photo,
-                            country: _s(d, 'country'),
-                            countryLocked: d['countryChanged'] == true,
-                          ),
-                        )),
-                      ),
-                  ],
-                  flexibleSpace: FlexibleSpaceBar(
-                    background: photo.isNotEmpty
-                        ? Image.network(photo,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => _letter(name))
-                        : _letter(name),
-                  ),
+            body: SingleChildScrollView(
+              child: Stack(children: [
+                SizedBox(
+                  height: top + 40,
+                  width: double.infinity,
+                  child: photo.isNotEmpty
+                      ? Image.network(photo,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => _letter(name))
+                      : _letter(name),
                 ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+                Container(
+                  width: double.infinity,
+                  constraints: BoxConstraints(
+                      minHeight: MediaQuery.of(context).size.height - top),
+                  margin: const EdgeInsets.only(top: top),
+                  padding: const EdgeInsets.only(top: 2),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFA87B12), // sunehri kinara
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(32)),
+                  ),
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFFFFFBD6), Colors.white],
+                        stops: [0, 0.7],
+                      ),
+                      borderRadius:
+                          BorderRadius.vertical(top: Radius.circular(31)),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(36, 66, 36, 18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(children: [
+                                Flexible(
+                                  child: RainbowText(name,
+                                      enabled: special,
+                                      style: const TextStyle(
+                                          fontSize: 21,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.black)),
+                                ),
+                                if (country.isNotEmpty) ...[
+                                  const SizedBox(width: 6),
+                                  Text(_flags[country] ?? '🌍',
+                                      style: const TextStyle(fontSize: 21)),
+                                ],
+                              ]),
+                              const SizedBox(height: 4),
+                              Row(children: [
+                                GestureDetector(
+                                  onTap: () {
+                                    Clipboard.setData(ClipboardData(text: id));
+                                    _soonText(context, 'ID copied');
+                                  },
+                                  child: RainbowText('ID:$id',
+                                      enabled: special,
+                                      style: const TextStyle(
+                                          fontSize: 13, color: Colors.grey)),
+                                ),
+                                if (gender.isNotEmpty) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 7, vertical: 1),
+                                    decoration: BoxDecoration(
+                                      color: gender == 'Female'
+                                          ? const Color(0xFFFF77B7)
+                                          : const Color(0xFF4A95EE),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                        age == null ? gender : '$gender $age',
+                                        style: const TextStyle(
+                                            fontSize: 10, color: Colors.white)),
+                                  ),
+                                ],
+                              ]),
+                              const SizedBox(height: 18),
+                              ProfileStats(uid: widget.uid),
+                              const SizedBox(height: 18),
+                              Wrap(spacing: 8, runSpacing: 6, children: [
+                                ...roleTags(d),
+                                if (tier != null)
+                                  _chip(tier.label, tier.mid, tier.accent),
+                                LevelPill(
+                                    kind: LevelKind.gem, level: _n(d, 'level')),
+                                LevelPill(
+                                    kind: LevelKind.heart,
+                                    level: _n(d, 'charmLevel')),
+                                LevelPill(
+                                    kind: LevelKind.game,
+                                    level: _n(d, 'gameLevel')),
+                              ]),
+                              if (!isMe) ...[
+                                const SizedBox(height: 16),
+                                _actions(context, widget.uid),
+                              ],
+                            ],
+                          ),
+                        ),
+                        Container(height: 16, color: const Color(0xFFF5F0D0)),
                         Row(children: [
                           Expanded(
-                            child: RainbowText(
-                              name,
-                              enabled: isSpecialId(d['displayId']) || _tierOf(d) != null,
-                              style: const TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                  color: _pink),
-                            ),
-                          ),
-                          _framed(d, tier, 60, small),
+                              child: Center(child: _tabButton(0, 'Profile'))),
+                          Expanded(
+                              child:
+                                  Center(child: _tabButton(1, 'Relationship'))),
                         ]),
-                        const SizedBox(height: 10),
-                        Wrap(spacing: 6, runSpacing: 6, children: _chips(d)),
-                        const SizedBox(height: 16),
-                        _stats(d, Colors.black87, Colors.grey),
-                        if (!isMe) ...[
-                          const SizedBox(height: 16),
-                          _actions(context, widget.uid),
-                        ],
-                        const SizedBox(height: 14),
-                        Row(children: [
-                          _tabButton(0, 'Relationship'),
-                          _tabButton(1, 'Frame'),
-                          _tabButton(2, 'Gift'),
-                        ]),
-                        const SizedBox(height: 8),
-                        if (_tab == 0) ...[
-                          _relation('CP', const Color(0xFF5A0A1E),
-                              Icons.favorite, photo, name),
-                          _relation('Brother', const Color(0xFF3D0C66),
-                              Icons.handshake, photo, name),
-                          _relation('Sister', const Color(0xFF0B2C8A),
-                              Icons.diamond, photo, name),
-                        ] else if (_tab == 1 && frame != null)
-                          Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: EquippedFrame(
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                          child: Column(children: [
+                            if (_tab == 1) ...[
+                              _relation('CP', const Color(0xFF5A0A1E),
+                                  Icons.favorite, photo, name),
+                              _relation('Brother', const Color(0xFF3D0C66),
+                                  Icons.handshake, photo, name),
+                              _relation('Sister', const Color(0xFF0B2C8A),
+                                  Icons.diamond, photo, name),
+                            ] else if (frame != null)
+                              EquippedFrame(
                                   size: 90,
                                   frameUrl: frame,
-                                  child: _avatar(photo, name, 45)),
-                            ),
-                          )
-                        else if (_tab == 1 && tier != null)
-                          Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: TierBanner(tier: tier),
-                            ),
-                          )
-                        else
-                          Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(40),
-                              child: Text(
-                                  _tab == 1 ? 'No frames yet' : 'No gifts yet',
-                                  style: const TextStyle(color: Colors.grey)),
-                            ),
-                          ),
+                                  child: _avatar(photo, name, 45))
+                            else if (tier != null)
+                              TierBanner(tier: tier),
+                          ]),
+                        ),
                       ],
                     ),
                   ),
                 ),
-              ],
+                Positioned(
+                  left: 37,
+                  top: top - 51,
+                  child: frame != null || tier != null
+                      ? _framed(d, tier, 90, _avatar(photo, name, 45))
+                      : CircleAvatar(
+                          radius: 51,
+                          backgroundColor: Colors.white,
+                          child: _avatar(photo, name, 49)),
+                ),
+                Positioned(
+                  left: 4,
+                  right: 4,
+                  top: 0,
+                  child: SafeArea(
+                    child: Row(children: [
+                      const BackButton(color: Colors.white),
+                      const Spacer(),
+                      if (isMe)
+                        IconButton(
+                          icon: const Icon(Icons.edit_note,
+                              color: Colors.white),
+                          onPressed: () =>
+                              Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => EditProfilePage(
+                              name: name,
+                              photoUrl: photo,
+                              country: country,
+                              countryLocked: d['countryChanged'] == true,
+                            ),
+                          )),
+                        ),
+                    ]),
+                  ),
+                ),
+              ]),
             ),
           );
         },

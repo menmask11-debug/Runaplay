@@ -18,6 +18,7 @@ import 'inline_edit.dart';
 import 'leaderboard.dart';
 import 'store_screen.dart';
 import 'user_profile_view.dart';
+import 'social_stats.dart';
 import 'vip_center.dart';
 import 'rainbow_text.dart';
 import 'user_id.dart';
@@ -518,11 +519,7 @@ class ProfileScreen extends StatelessWidget {
                           const TextStyle(fontSize: 11, color: Colors.white)),
                 ),
               const SizedBox(height: 14),
-              Row(children: [
-                Expanded(child: _stat(visitors, 'Visitors')),
-                Expanded(child: _stat(following, 'Following')),
-                Expanded(child: _stat(followers, 'Followers')),
-              ]),
+              ProfileStats(uid: FirebaseAuth.instance.currentUser!.uid),
             ]),
           ),
         ),
