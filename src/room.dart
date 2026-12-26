@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
 
 import 'equipped_frame.dart';
 import 'effects_sheet.dart';
@@ -99,6 +100,7 @@ class Gift {
   final int price;
   final String category;
   final String? imageUrl;
+  final String videoUrl; // admin ka "Animation file link"
   const Gift(
     this.name,
     this.emoji,
@@ -106,6 +108,7 @@ class Gift {
     this.id = '',
     this.category = 'gift',
     this.imageUrl,
+    this.videoUrl = '',
   });
 
   /// Builds a gift from a document of the Firestore `gifts` collection.
@@ -119,6 +122,7 @@ class Gift {
       id: d.id,
       category: (m['category'] ?? 'gift') as String,
       imageUrl: img.isEmpty ? null : img,
+      videoUrl: '${m['animationUrl'] ?? ''}'.trim(),
     );
   }
 }
@@ -177,6 +181,7 @@ class _RoomScreenState extends State<RoomScreen> {
   Set<int> _mutedSeats = {}; // ہوسٹ کی میوٹ کی ہوئی سیٹیں
   bool _inviteOpen = false;
   Timer? _fxTimer;
+  VideoPlayerController? _fxVideo;
   Timer? _closeTimer;
   Map<String, dynamic> _profile = {};
   StreamSubscription? _profileSub;
@@ -264,16 +269,62 @@ class _RoomScreenState extends State<RoomScreen> {
       _fxEmoji = (m['giftEmoji'] ?? '🎁') as String;
       _fxText = '${m['name']}: ${m['text']}';
     });
+    _stopVideo();
+    final video = '${m['giftVideo'] ?? ''}';
+    if (video.startsWith('https://')) {
+      _playVideo(video);
+    } else {
+      _endEffectAfter(const Duration(seconds: 3));
+    }
+  }
+
+  void _endEffectAfter(Duration time) {
     _fxTimer?.cancel();
-    _fxTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted) {
-        setState(() {
-          _fxImage = null;
-          _fxEmoji = null;
-          _fxText = null;
-        });
-      }
+    _fxTimer = Timer(time, _endEffect);
+  }
+
+  void _endEffect() {
+    if (!mounted) return;
+    _stopVideo();
+    setState(() {
+      _fxImage = null;
+      _fxEmoji = null;
+      _fxText = null;
     });
+  }
+
+  void _stopVideo() {
+    final old = _fxVideo;
+    _fxVideo = null;
+    old?.dispose();
+  }
+
+  /// Gift ki video awaz ke sath chalata hai.
+  Future<void> _playVideo(String url) async {
+    _fxTimer?.cancel();
+    // mixWithOthers: room ki voice chalti rahe
+    final video = VideoPlayerController.networkUrl(Uri.parse(url),
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
+    _fxVideo = video;
+    // link kharab ya net slow ho to effect atka na rahe
+    _endEffectAfter(const Duration(seconds: 15));
+    try {
+      await video.initialize();
+      if (!mounted || _fxVideo != video) return;
+      await video.setVolume(1);
+      await video.play();
+      if (!mounted || _fxVideo != video) return;
+      final length = video.value.duration;
+      _endEffectAfter(length > const Duration(seconds: 30)
+          ? const Duration(seconds: 30)
+          : length + const Duration(milliseconds: 300));
+      setState(() {});
+    } catch (e) {
+      debugPrint('gift video failed: $e');
+      if (_fxVideo != video) return;
+      _stopVideo();
+      _endEffectAfter(const Duration(seconds: 3));
+    }
   }
 
   /// روم میں داخل ہونے سے پہلے پاس ورڈ چیک (ہوسٹ کے لیے نہیں)۔
@@ -363,7 +414,10 @@ class _RoomScreenState extends State<RoomScreen> {
         showEffectsSheet(context, onChanged: () {
           if (!mounted) return;
           setState(() {
-            if (!RoomEffects.on(RoomEffects.gift)) _fxImage = null;
+            if (!RoomEffects.on(RoomEffects.gift)) {
+              _fxImage = null;
+              _stopVideo();
+            }
           });
         });
         break;
@@ -1217,6 +1271,7 @@ class _RoomScreenState extends State<RoomScreen> {
         'text': '$icon sent ${gift.name}$times to $targetName',
         'giftEmoji': icon,
         'giftImage': gift.imageUrl ?? '',
+        'giftVideo': gift.videoUrl,
         'giftCategory': gift.category,
         'giftQty': qty,
         'createdAt': FieldValue.serverTimestamp(),
@@ -1585,6 +1640,32 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Widget _giftEffect() {
     if (_fxText == null) return const SizedBox.shrink();
+    final video = _fxVideo;
+    if (video != null && video.value.isInitialized) {
+      return Positioned.fill(
+        child: IgnorePointer(
+          child: ColoredBox(
+            color: Colors.black54,
+            child: Stack(alignment: Alignment.center, children: [
+              AspectRatio(
+                  aspectRatio: video.value.aspectRatio,
+                  child: VideoPlayer(video)),
+              Positioned(
+                left: 24,
+                right: 24,
+                bottom: 90,
+                child: Text(_fxText!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: Colors.amber,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold)),
+              ),
+            ]),
+          ),
+        ),
+      );
+    }
     return Positioned.fill(
       child: IgnorePointer(
         child: Container(
@@ -1632,6 +1713,7 @@ class _RoomScreenState extends State<RoomScreen> {
     }
     _giftSub?.cancel();
     _fxTimer?.cancel();
+    _stopVideo();
     _closeTimer?.cancel();
     _profileSub?.cancel();
     _msgCtrl.dispose();
