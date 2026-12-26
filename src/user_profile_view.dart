@@ -112,7 +112,7 @@ List<Widget> _chips(Map<String, dynamic> d) {
   final country = _s(d, 'country');
   final tier = _tierOf(d);
   return [
-    if (isSpecialId(d['displayId']))
+    if (isSpecialId(d['displayId']) || _tierOf(d) != null)
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
         decoration: BoxDecoration(
@@ -250,13 +250,14 @@ class UserCardSheet extends StatelessWidget {
         final name = _s(d, 'name').isEmpty ? 'User' : _s(d, 'name');
         final avatar = _avatar(_s(d, 'photoUrl'), name, 46);
 
-        return SingleChildScrollView(
+        final tier = _tierOf(d);
+        final Widget card = SingleChildScrollView(
           child: Stack(
             alignment: Alignment.topCenter,
             children: [
               Container(
                 width: double.infinity,
-                margin: const EdgeInsets.only(top: _lift),
+                margin: EdgeInsets.only(top: tier == null ? _lift : 0),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
@@ -275,10 +276,29 @@ class UserCardSheet extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _topRow(context),
-                        const SizedBox(height: 26),
-                        _nameRow(d, name),
-                        const SizedBox(height: 4),
-                        _idRow(context, d),
+                        if (tier == null) ...[
+                          const SizedBox(height: 26),
+                          _nameRow(d, name),
+                          const SizedBox(height: 4),
+                          _idRow(context, d),
+                        ] else
+                          Row(children: [
+                            GestureDetector(
+                              onTap: () => _openFull(context),
+                              child: _framed(d, tier, 92, avatar),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _nameRow(d, name, MainAxisAlignment.start),
+                                  const SizedBox(height: 4),
+                                  _idRow(context, d, MainAxisAlignment.start),
+                                ],
+                              ),
+                            ),
+                          ]),
                         const SizedBox(height: 8),
                         Wrap(
                           alignment: WrapAlignment.center,
@@ -353,13 +373,44 @@ class UserCardSheet extends StatelessWidget {
                 ),
               ),
               // Avatar (frame ke saath). Tap = poora profile
-              GestureDetector(
+              if (tier == null) GestureDetector(
                 onTap: () => _openFull(context),
                 child: SizedBox(
                   height: _lift * 2,
                   child: Center(child: _framed(d, _tierOf(d), 92, avatar)),
                 ),
               ),
+            ],
+          ),
+        );
+        if (tier == null) return card;
+        const palettes = [
+          [Color(0xFF0E7C86), Color(0xFFE8B64C), Color(0xFF0B3D5C)],
+          [Color(0xFF1746A2), Color(0xFFE8B64C), Color(0xFF0A1B4D)],
+          [Color(0xFF720D9E), Color(0xFFFFD86B), Color(0xFF2B0640)],
+          [Color(0xFF9E0D2E), Color(0xFFFFD86B), Color(0xFF3D0010)],
+        ];
+        return Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: palettes[tier.level % palettes.length],
+            ),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(40)),
+            border: Border.all(color: _gold, width: 3),
+          ),
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('${tier.svip ? 'SVIP' : 'VIP'}${tier.level}',
+                  style: const TextStyle(
+                      color: Color(0xFFFFE9A8),
+                      fontSize: 30,
+                      fontWeight: FontWeight.w900,
+                      fontStyle: FontStyle.italic)),
+              Flexible(child: card),
             ],
           ),
         );
@@ -424,17 +475,18 @@ class UserCardSheet extends StatelessWidget {
     return [...tags]..insert(tags.isEmpty ? 0 : 1, chip);
   }
 
-  Widget _nameRow(Map<String, dynamic> d, String name) {
+  Widget _nameRow(Map<String, dynamic> d, String name,
+      [MainAxisAlignment align = MainAxisAlignment.center]) {
     final country = _s(d, 'country');
     final female = _s(d, 'gender') == 'Female';
     final age = _ageOf(d['birthday']);
     return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisAlignment: align,
       children: [
         Flexible(
           child: RainbowText(
             name,
-            enabled: isSpecialId(d['displayId']),
+            enabled: isSpecialId(d['displayId']) || _tierOf(d) != null,
             style: const TextStyle(
                 fontSize: 20, fontWeight: FontWeight.bold, color: _purple),
           ),
@@ -465,7 +517,8 @@ class UserCardSheet extends StatelessWidget {
     );
   }
 
-  Widget _idRow(BuildContext context, Map<String, dynamic> d) {
+  Widget _idRow(BuildContext context, Map<String, dynamic> d,
+      [MainAxisAlignment align = MainAxisAlignment.center]) {
     final id = '${d['displayId'] ?? '...'}';
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -474,9 +527,10 @@ class UserCardSheet extends StatelessWidget {
         _soonText(context, 'ID copied');
       },
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: align,
         children: [
-          Text('ID : $id',
+          RainbowText('ID : $id',
+              enabled: isSpecialId(d['displayId']) || _tierOf(d) != null,
               style: const TextStyle(
                   color: _purple, fontWeight: FontWeight.bold)),
           const SizedBox(width: 6),
@@ -662,7 +716,7 @@ class _UserFullProfilePageState extends State<UserFullProfilePage> {
                           Expanded(
                             child: RainbowText(
                               name,
-                              enabled: isSpecialId(d['displayId']),
+                              enabled: isSpecialId(d['displayId']) || _tierOf(d) != null,
                               style: const TextStyle(
                                   fontSize: 24,
                                   fontWeight: FontWeight.bold,

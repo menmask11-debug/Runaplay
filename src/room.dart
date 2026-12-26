@@ -1286,7 +1286,7 @@ class _RoomScreenState extends State<RoomScreen> {
                           fallback: Center(
                             child: Text(
                               g.emoji.isEmpty ? '🎁' : g.emoji,
-                              style: const TextStyle(fontSize: 40),
+                              style: const TextStyle(fontSize: 28),
                             ),
                           ),
                         ),
@@ -1295,7 +1295,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        _coinIcon(20),
+                        _coinIcon(12),
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
@@ -1304,13 +1304,13 @@ class _RoomScreenState extends State<RoomScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Color(0xFFD9C2FF),
-                              fontSize: 16,
+                              fontSize: 11,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 3),
                   ],
                 ),
               ),
@@ -1318,7 +1318,7 @@ class _RoomScreenState extends State<RoomScreen> {
           }
 
           return Container(
-            height: math.min(screenH * 0.58, 540),
+            height: math.min(screenH * 0.50, 460),
             decoration: const BoxDecoration(
               color: Color(0xF2171027),
               borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
@@ -1398,9 +1398,9 @@ class _RoomScreenState extends State<RoomScreen> {
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 4,
-                          mainAxisSpacing: 10,
+                          mainAxisSpacing: 6,
                           crossAxisSpacing: 6,
-                          childAspectRatio: 0.78,
+                          childAspectRatio: 0.85,
                         ),
                         itemBuilder: (_, i) => tile(list[i]),
                       );
@@ -1436,7 +1436,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         },
                         child: Row(
                           children: [
-                            _coinIcon(38),
+                            _coinIcon(20),
                             const SizedBox(width: 8),
                             StreamBuilder<
                                 DocumentSnapshot<Map<String, dynamic>>>(
@@ -1832,6 +1832,61 @@ class _RoomScreenState extends State<RoomScreen> {
     }
   }
 
+  Future<void> _openOnline() async {
+    final uid = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xF2171027),
+      builder: (c) => SafeArea(
+        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _room.collection('members').snapshots(),
+          builder: (context, snap) {
+            final docs = snap.data?.docs ?? [];
+            return Column(children: [
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text('Online (${docs.length})',
+                    style: const TextStyle(color: Colors.white, fontSize: 16)),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: docs.length,
+                  itemBuilder: (_, i) => FutureBuilder<
+                      DocumentSnapshot<Map<String, dynamic>>>(
+                    future: FirebaseFirestore.instance
+                        .collection('users')
+                        .doc(docs[i].id)
+                        .get(),
+                    builder: (_, s) {
+                      final u = s.data?.data() ?? {};
+                      final photo = '${u['photoUrl'] ?? ''}';
+                      return ListTile(
+                        dense: true,
+                        onTap: () => Navigator.pop(c, docs[i].id),
+                        leading: CircleAvatar(
+                          backgroundImage: photo.startsWith('http')
+                              ? NetworkImage(photo)
+                              : null,
+                          child: photo.startsWith('http')
+                              ? null
+                              : const Icon(Icons.person),
+                        ),
+                        title: RainbowText('${u['name'] ?? '...'}',
+                            style: const TextStyle(color: Colors.white)),
+                        subtitle: RainbowText('ID: ${u['displayId'] ?? '...'}',
+                            style: const TextStyle(fontSize: 12)),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ]);
+          },
+        ),
+      ),
+    );
+    if (uid != null && mounted) _openCard(uid);
+  }
+
   Widget _topBar(Map<String, dynamic> room, int memberCount) {
     final hu = _userCache[widget.hostId] ?? <String, dynamic>{};
     final savedName = (hu['name'] ?? '').toString().trim();
@@ -1970,7 +2025,9 @@ class _RoomScreenState extends State<RoomScreen> {
               const Spacer(),
               _roomAvatar(roomDp, name, 16),
               const SizedBox(width: 10),
-              Container(
+              GestureDetector(
+                onTap: _openOnline,
+                child: Container(
                 width: 44,
                 height: 44,
                 decoration: const BoxDecoration(
@@ -1989,6 +2046,7 @@ class _RoomScreenState extends State<RoomScreen> {
                             fontWeight: FontWeight.w700)),
                   ],
                 ),
+              ),
               ),
             ],
           ),
