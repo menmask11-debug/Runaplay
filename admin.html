@@ -100,10 +100,10 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
     <p data-t="1">Sign in to the RunaPlay VIP panel to manage users, rooms and rewards.</p>
     <label for="lu" data-t="2">USERNAME</label>
     <div class="box"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg>
-      <input id="lu" data-ph="3" placeholder="Enter your username" autocomplete="username" autocapitalize="none" required></div>
+      <input id="lu" data-ph="3" placeholder="Enter your username" autocomplete="off" autocapitalize="none" required></div>
     <label for="lp" data-t="4">PASSWORD</label>
     <div class="box"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-      <input id="lp" type="password" data-ph="5" placeholder="Enter your password" autocomplete="current-password" required>
+      <input id="lp" type="password" data-ph="5" placeholder="Enter your password" autocomplete="new-password" required>
       <button type="button" id="eye" aria-label="Show password"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
     <div id="lerr" class="err"></div>
     <button class="go2" type="submit" data-t="6">SIGN IN</button>
@@ -140,7 +140,7 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getAuth, initializeAuth, inMemoryPersistence, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, deleteField, updateDoc, query, where, orderBy, limit, increment, serverTimestamp, getCountFromServer, runTransaction, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ====== SETTINGS ====== */
@@ -175,7 +175,7 @@ const CATALOGS = {
 };
 /* ====================== */
 
-const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
+const app = initializeApp(firebaseConfig), auth = initializeAuth(app, { persistence: inMemoryPersistence }), db = getFirestore(app);
 const $ = s => document.querySelector(s), view = $("#view");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let me = null, page = "dash", U = null, tab = "Overview", users = [];
@@ -219,7 +219,7 @@ $("#lform").onsubmit = async e => {
 $("#lo").onclick = () => signOut(auth);
 
 onAuthStateChanged(auth, async user => {
-  if (!user) { me = null; $("#app").hidden = true; $("#login").hidden = false; return; }
+  if (!user) { me = null; $("#lform").reset(); $("#app").hidden = true; $("#login").hidden = false; return; }
   try {
     if ((user.email || "").toLowerCase() === OWNER_EMAIL) me = { role: "owner", region: "", uid: user.uid };
     else {
