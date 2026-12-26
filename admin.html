@@ -606,7 +606,7 @@ function coinSheet() {
 
 /* ---------- Give Item ---------- */
 function giveMenu() {
-  const rows = [["frame", "🖼", "Send Frame", "From the Frames list"], ["store", "🎁", "Send Store Item", "Frame, Entry or Room Lock"], ["vip", "👑", "Give VIP / SVIP", "Level and days"], ["coins", "🪙", "Coins & diamonds", "Add or remove"]];
+  const rows = [["frame", "🖼", "Send Frame", "From the Frames list"], ["store", "🎁", "Send Store Item", "Frame, Entry or Room Lock"], ["badge", "🎖", "Send Badge", "Shows on the user profile"], ["vip", "👑", "Give VIP / SVIP", "Level and days"], ["coins", "🪙", "Coins & diamonds", "Add or remove"]];
   const s = sheet(`<h2>Give item</h2><p class="sub">To ${esc(U.name || U.id)}</p>` + rows.map(r => `<button class="line" data-g="${r[0]}"><span>${r[1]}</span><span class="t"><b>${r[2]}</b><small class="sub">${r[3]}</small></span><span class="v">›</span></button>`).join(""));
   s.onclick = e => {
     if (e.target === s) return s.close();
@@ -615,8 +615,26 @@ function giveMenu() {
     const g = b.dataset.g;
     if (g === "frame") picker("Send Frame", "frames", x => x.imageUrl, (x, days) => grantBag(x.id, { name: x.name, type: "frame", image: x.imageUrl || "", fileUrl: x.fileUrl || "", frameKind: x.kind || "picture" }, days));
     else if (g === "store") picker("Send Store Item", "store_items", x => x.image, (x, days) => grantBag(x.id, { name: x.name, type: x.type, image: x.image, frameKind: x.type === "frame" ? (x.frameKind || "picture") : "", videoUrl: x.videoUrl || "", duration: x.duration || 0 }, days));
+    else if (g === "badge") badgeSheet();
     else if (g === "vip") vipSheet();
     else coinSheet();
+  };
+}
+
+function badgeSheet() {
+  const s = sheet(`<h2>Send Badge</h2><p class="sub">To ${esc(U.name || U.id)}</p>
+    <label>Name</label><input class="field" id="bn" placeholder="Badge name">
+    <label>Picture link</label><input class="field" id="bi" placeholder="https://...">
+    <label>Days (0 = forever)</label><input class="field" id="bd" type="number" min="0" value="0">
+    <div class="err" id="bm"></div><button class="pri" id="bgo">Give</button>`);
+  s.onclick = e => { if (e.target === s) s.close(); };
+  s.q("#bgo").onclick = async () => {
+    const name = s.q("#bn").value.trim(), image = s.q("#bi").value.trim(), days = parseInt(s.q("#bd").value, 10);
+    if (!name || !image.startsWith("https://")) return s.q("#bm").textContent = "Enter a name and an https picture link.";
+    if (!Number.isInteger(days) || days < 0 || days > 3650) return s.q("#bm").textContent = "Days must be from 0 to 3650.";
+    s.q("#bgo").disabled = true;
+    try { await grantBag("badge_" + Date.now(), { name, type: "badge", image }, days); s.close(); toast("Badge given"); if (tab === "Props") renderDetail(); }
+    catch (er) { s.q("#bm").textContent = errText(er); s.q("#bgo").disabled = false; }
   };
 }
 
