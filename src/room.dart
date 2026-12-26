@@ -1466,7 +1466,7 @@ class _RoomScreenState extends State<RoomScreen> {
                       Container(
                         height: 28,
                         decoration: BoxDecoration(
-                          color: const Colors.transparent,
+                          color: Colors.transparent,
                           borderRadius: BorderRadius.circular(26),
                           border: Border.all(
                               color: const Color(0xFFFFC53D), width: 1),
