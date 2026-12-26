@@ -6,7 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 /// تینوں مدتوں کی کنجیاں (UTC، تاکہ ہر ملک میں دن ایک ہی وقت بدلے)
-List<String> _periodKeys() {
+List<String> periodKeys() {
   final now = DateTime.now().toUtc();
   final monday = now.subtract(Duration(days: now.weekday - 1));
   String two(int n) => n.toString().padLeft(2, '0');
@@ -30,7 +30,7 @@ Future<void> addGiftToRanks({
     try {
       await ref.set({
         'rank': {
-          for (final k in _periodKeys()) '$board$k': FieldValue.increment(coins)
+          for (final k in periodKeys()) '$board$k': FieldValue.increment(coins)
         }
       }, SetOptions(merge: true));
     } catch (_) {} // رینک نہ لکھا جائے تو بھی گفٹ چلا جاتا ہے
@@ -40,6 +40,8 @@ Future<void> addGiftToRanks({
     add(users.doc(senderId), 's'),
     add(users.doc(receiverId), 'r'),
     add(room, 'g'),
+    // اس روم میں کس نے کتنا بھیجا (Contribution Ranking)
+    add(room.collection('contrib').doc(senderId), ''),
   ]);
 }
 
@@ -48,7 +50,7 @@ Future<void> addRechargeToRanks(String userId, int coins) async {
   try {
     await FirebaseFirestore.instance.collection('users').doc(userId).set({
       'rank': {
-        for (final k in _periodKeys()) 'p$k': FieldValue.increment(coins)
+        for (final k in periodKeys()) 'p$k': FieldValue.increment(coins)
       }
     }, SetOptions(merge: true));
   } catch (_) {} // رینک نہ لکھا جائے تو بھی ریچارج ہو جاتا ہے
@@ -103,7 +105,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
   Stream<List<_Entry>> _load() {
     final key =
-        '${const ['g', 's', 'r', 'p'][_board]}${_periodKeys()[_period]}';
+        '${const ['g', 's', 'r', 'p'][_board]}${periodKeys()[_period]}';
     return FirebaseFirestore.instance
         .collection(_board == 0 ? 'rooms' : 'users')
         .orderBy('rank.$key', descending: true)

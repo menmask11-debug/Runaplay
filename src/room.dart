@@ -8,6 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'level_service.dart';
+import 'contribution_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
@@ -52,7 +53,6 @@ const List<List<String>> kGiftTabs = [
   ['gift', 'Gift'],
   ['cp', 'CP'],
   ['lucky', 'Lucky Gift'],
-  ['flag', 'Flag'],
   ['exclusive', 'Exclusive'],
 ];
 
@@ -1249,88 +1249,79 @@ class _RoomScreenState extends State<RoomScreen> {
               onTap: () => setS(() => tabIndex = i),
               child: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                child: Text(
-                  kGiftTabs[i][1],
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: on ? FontWeight.w700 : FontWeight.w500,
-                    color: on ? Colors.white : const Color(0xAAD9C2FF),
-                  ),
-                ),
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(kGiftTabs[i][1],
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+                          color: on ? Colors.white : Colors.white38)),
+                  const SizedBox(height: 4),
+                  Container(
+                      width: 10,
+                      height: 2,
+                      color:
+                          on ? const Color(0xFFFFCF4D) : Colors.transparent),
+                ]),
               ),
             );
           }
 
           Widget tile(Gift g) {
-            final on = selected?.id == g.id;
             return GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () => setS(() {
                 selected = g;
                 msg = null;
               }),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: on ? const Color(0x22FFFFFF) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: on ? const Color(0xFF7B5CFF) : Colors.transparent,
-                    width: 2,
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.all(6),
-                        child: _netImage(
-                          g.imageUrl ?? '',
-                          fit: BoxFit.contain,
-                          fallback: Center(
-                            child: Text(
-                              g.emoji.isEmpty ? '🎁' : g.emoji,
-                              style: const TextStyle(fontSize: 28),
-                            ),
-                          ),
-                        ),
+              child: Stack(children: [
+                Column(children: [
+                  Expanded(
+                    child: Center(
+                      child: _netImage(
+                        g.imageUrl ?? '',
+                        width: 62,
+                        height: 62,
+                        fallback: Text(g.emoji.isEmpty ? '🎁' : g.emoji,
+                            style: const TextStyle(fontSize: 36)),
                       ),
                     ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _coinIcon(12),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            '${g.price}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFFD9C2FF),
-                              fontSize: 11,
-                            ),
-                          ),
-                        ),
-                      ],
+                  ),
+                  Row(children: [
+                    _coinIcon(13),
+                    const SizedBox(width: 3),
+                    Text('${g.price}',
+                        style: const TextStyle(
+                            color: Colors.white70, fontSize: 11)),
+                  ]),
+                  const SizedBox(height: 6),
+                ]),
+                if (selected?.id == g.id)
+                  const Positioned(
+                    top: 8,
+                    right: 8,
+                    child: CircleAvatar(
+                      radius: 6,
+                      backgroundColor: Color(0xFFF3D9A4),
+                      child: Icon(Icons.check, size: 9, color: Colors.black87),
                     ),
-                    const SizedBox(height: 3),
-                  ],
-                ),
-              ),
+                  ),
+              ]),
             );
           }
 
           return Container(
-            height: math.min(screenH * 0.50, 460),
+            height: math.min(screenH * 0.60, 363 + bottomInset),
             decoration: const BoxDecoration(
-              color: Color(0xF2171027),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+              color: Color(0xF5221C2B),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border(top: BorderSide(color: Colors.white30)),
             ),
             child: Column(
               children: [
                 // اوپر: وصول کنندہ + بند کرنے کا بٹن
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
                   child: Row(
                     children: [
                       Expanded(
@@ -1345,8 +1336,8 @@ class _RoomScreenState extends State<RoomScreen> {
                       GestureDetector(
                         onTap: () => Navigator.pop(c),
                         child: Container(
-                          width: 46,
-                          height: 46,
+                          width: 40,
+                          height: 40,
                           decoration: const BoxDecoration(
                             shape: BoxShape.circle,
                             color: Color(0x33FFFFFF),
@@ -1354,7 +1345,7 @@ class _RoomScreenState extends State<RoomScreen> {
                           child: const Icon(
                             Icons.keyboard_arrow_down_rounded,
                             color: Colors.white,
-                            size: 32,
+                            size: 24,
                           ),
                         ),
                       ),
@@ -1364,7 +1355,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 // ٹیبز
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Row(
                     children: [
                       for (var i = 0; i < kGiftTabs.length; i++) tabW(i),
@@ -1396,14 +1387,12 @@ class _RoomScreenState extends State<RoomScreen> {
                         );
                       }
                       return GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
+                        padding: const EdgeInsets.fromLTRB(12, 4, 0, 0),
                         itemCount: list.length,
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 4,
-                          mainAxisSpacing: 6,
-                          crossAxisSpacing: 6,
-                          childAspectRatio: 0.85,
+                          crossAxisCount: 3,
+                          mainAxisExtent: 91,
                         ),
                         itemBuilder: (_, i) => tile(list[i]),
                       );
@@ -1439,7 +1428,7 @@ class _RoomScreenState extends State<RoomScreen> {
                         },
                         child: Row(
                           children: [
-                            _coinIcon(20),
+                            _coinIcon(18),
                             const SizedBox(width: 8),
                             StreamBuilder<
                                 DocumentSnapshot<Map<String, dynamic>>>(
@@ -1452,13 +1441,13 @@ class _RoomScreenState extends State<RoomScreen> {
                                   '$coins',
                                   style: const TextStyle(
                                     color: Colors.white,
-                                    fontSize: 24,
+                                    fontSize: 15,
                                   ),
                                 );
                               },
                             ),
                             const Icon(Icons.chevron_right,
-                                color: Colors.white, size: 26),
+                                color: Colors.white, size: 20),
                           ],
                         ),
                       ),
@@ -1466,12 +1455,12 @@ class _RoomScreenState extends State<RoomScreen> {
                       ),
                       const SizedBox(width: 8),
                       Container(
-                        height: 50,
+                        height: 28,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0E1A3A),
+                          color: const Colors.transparent,
                           borderRadius: BorderRadius.circular(26),
                           border: Border.all(
-                              color: const Color(0xFFE81CFF), width: 2),
+                              color: const Color(0xFFFFC53D), width: 1),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1493,18 +1482,18 @@ class _RoomScreenState extends State<RoomScreen> {
                               ],
                               child: Padding(
                                 padding:
-                                    const EdgeInsets.symmetric(horizontal: 18),
+                                    const EdgeInsets.symmetric(horizontal: 14),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
                                       '$qty',
                                       style: const TextStyle(
-                                          color: Colors.white, fontSize: 24),
+                                          color: Colors.white, fontSize: 14),
                                     ),
-                                    const SizedBox(width: 18),
+                                    const SizedBox(width: 8),
                                     const Icon(Icons.keyboard_arrow_up_rounded,
-                                        color: Colors.white, size: 28),
+                                        color: Colors.white, size: 18),
                                   ],
                                 ),
                               ),
@@ -1549,10 +1538,13 @@ class _RoomScreenState extends State<RoomScreen> {
                                       });
                                     },
                               child: Container(
-                                width: 104,
+                                width: 56,
                                 alignment: Alignment.center,
                                 decoration: const BoxDecoration(
-                                  color: Color(0xFFE81CFF),
+                                  gradient: LinearGradient(colors: [
+                                    Color(0xFFFFE08A),
+                                    Color(0xFFFFB300)
+                                  ]),
                                   borderRadius: BorderRadius.horizontal(
                                     right: Radius.circular(24),
                                   ),
@@ -1560,9 +1552,9 @@ class _RoomScreenState extends State<RoomScreen> {
                                 child: Text(
                                   'Send',
                                   style: TextStyle(
-                                    color: Colors.white
+                                    color: const Color(0xFF5A3A00)
                                         .withOpacity(sending ? 0.6 : 1),
-                                    fontSize: 22,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
@@ -1703,6 +1695,19 @@ class _RoomScreenState extends State<RoomScreen> {
       radius: radius,
       backgroundImage:
           MemoryImage(base64Decode(url.substring(url.indexOf(',') + 1))),
+    );
+  }
+
+  // پروفائل پر لگی DP پہلے، نہ ہو تو Google والی
+  Widget _memberDp(String uid, Map<String, dynamic> m) {
+    _watchUser(uid);
+    final u = _userCache[uid] ?? <String, dynamic>{};
+    final saved = '${u['photoUrl'] ?? ''}'.trim();
+    final savedName = '${u['name'] ?? ''}'.trim();
+    return _roomAvatar(
+      saved.isNotEmpty ? saved : '${m['photo'] ?? ''}',
+      savedName.isNotEmpty ? savedName : '${m['name'] ?? ''}',
+      16,
     );
   }
 
@@ -1890,7 +1895,9 @@ class _RoomScreenState extends State<RoomScreen> {
     if (uid != null && mounted) _openCard(uid);
   }
 
-  Widget _topBar(Map<String, dynamic> room, int memberCount) {
+  Widget _topBar(Map<String, dynamic> room,
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> members) {
+    final memberCount = members.length;
     final hu = _userCache[widget.hostId] ?? <String, dynamic>{};
     final savedName = (hu['name'] ?? '').toString().trim();
     final ownerName =
@@ -1906,7 +1913,8 @@ class _RoomScreenState extends State<RoomScreen> {
         : (widget.roomId.length > 6
             ? widget.roomId.substring(0, 6)
             : widget.roomId);
-    final score = (room['score'] ?? 0).toString();
+    // آج روم میں بھیجے گئے گفٹس کے کل کوائنز
+    final score = '${(room['rank'] as Map?)?['g${periodKeys()[0]}'] ?? 0}';
 
     Widget icon(Widget w, VoidCallback onTap) => Padding(
           padding: const EdgeInsets.only(left: 14),
@@ -1963,7 +1971,6 @@ class _RoomScreenState extends State<RoomScreen> {
                         ],
                       ),
                     ),
-                    FavoriteHeart(hostId: widget.hostId),
                   ],
                 ),
               ),
@@ -2000,7 +2007,7 @@ class _RoomScreenState extends State<RoomScreen> {
             children: [
               // ٹرافی والی گولی
               GestureDetector(
-                onTap: () => _toast('Coming soon'),
+                onTap: () => showContributionRanking(context, _room),
                 child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -2026,8 +2033,13 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
               ),
               const Spacer(),
-              _roomAvatar(roomDp, name, 16),
-              const SizedBox(width: 10),
+              // روم میں موجود لوگوں کی اپنی تازہ DP (تین تک)
+              for (final m in members.take(3))
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: _memberDp(m.id, m.data()),
+                ),
+              const SizedBox(width: 4),
               GestureDetector(
                 onTap: _openOnline,
                 child: Container(
@@ -2555,7 +2567,7 @@ class _RoomScreenState extends State<RoomScreen> {
                       children: [
                         Column(
                           children: [
-                            _topBar(room, docs.length),
+                            _topBar(room, docs),
                             if (_status != null)
                               Container(
                                 width: double.infinity,
