@@ -227,6 +227,10 @@ flutter:
     - game_62.png
     - game_63.png
     - game_64.png
+    - wallet_card.png
+    - wallet_coin.png
+    - wallet_stats.png
+    - wallet_empty.png
     - fam_header.png
     - fam_podium.png
     - fam_row.png

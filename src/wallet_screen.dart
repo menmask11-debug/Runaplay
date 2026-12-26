@@ -1,17 +1,25 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-const Color _ink = Color(0xFF3A2556);
-const Color _purple = Color(0xFF6A2BC2);
+const Color _page = Color(0xFFFEFAF4);
+const Color _ink = Color(0xFF341C0E);
+const Color _brown = Color(0xFF9A6A3C);
 
-/// کوائن کا آئیکن (coin.png) - ہر جگہ ایک ہی تصویر
-Widget _coinIcon(double size) => Image.asset(
-      'coin.png',
-      width: size,
-      height: size,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
+/// دونوں صفحوں کا ایک جیسا ٹاپ بار
+AppBar _bar(String title, [List<Widget>? actions]) => AppBar(
+      backgroundColor: _page,
+      foregroundColor: _ink,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      systemOverlayStyle: SystemUiOverlayStyle.dark,
+      centerTitle: false,
+      titleSpacing: 0,
+      title: Text(title,
+          style: const TextStyle(
+              color: _ink, fontSize: 21, fontWeight: FontWeight.w700)),
+      actions: actions,
     );
 
 // ---------------------------------------------------------------------------
@@ -23,492 +31,287 @@ class WalletScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
+    // اسکرین شاٹ 841 چوڑا تھا، ناپ اسی حساب سے
+    final u = MediaQuery.of(context).size.width / 841;
 
     return Scaffold(
-      extendBodyBehindAppBar: true,
-      backgroundColor: const Color(0xFFFFF7FF),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        foregroundColor: _ink,
-        title: const Text(
-          'Wallet',
-          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 22),
+      backgroundColor: _page,
+      appBar: _bar('Wallet', [
+        IconButton(
+          onPressed: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const _TransactionsScreen())),
+          icon: Image.asset('wallet_stats.png', width: 58 * u),
         ),
-      ),
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFA574FF), Color(0xFFEBDDFF), Color(0xFFFFF7FF)],
-            stops: [0.0, 0.25, 0.5],
-          ),
-        ),
-        child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, kToolbarHeight + 44, 16, 32),
-            children: [
-              _coinsCard(context, uid),
-              const SizedBox(height: 26),
-              Row(
-                children: [
-                  Expanded(child: _package(context, '400000', '\$1.00')),
-                  const SizedBox(width: 12),
-                  Expanded(child: _package(context, '2000000', '\$5.00')),
-                ],
+        SizedBox(width: 40 * u),
+      ]),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(38 * u, 30 * u, 38 * u, 40 * u),
+        children: [
+          SizedBox(
+            height: 342 * u,
+            child: Stack(children: [
+              Positioned.fill(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(46 * u),
+                  child: Image.asset('wallet_card.png', fit: BoxFit.fill),
+                ),
               ),
-              const SizedBox(height: 18),
-              _rechargeBanner(context),
-            ],
+              Positioned(
+                left: 47 * u,
+                top: 140 * u,
+                width: 420 * u,
+                height: 115 * u,
+                child: uid == null
+                    ? _balance('0', u)
+                    : StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                        stream: FirebaseFirestore.instance
+                            .collection('users')
+                            .doc(uid)
+                            .snapshots(),
+                        builder: (context, snap) => _balance(
+                            '${((snap.data?.data()?['coins'] ?? 0) as num).toInt()}',
+                            u),
+                      ),
+              ),
+            ]),
           ),
-        ),
+          SizedBox(height: 52 * u),
+          Text('Coin Packages',
+              style: TextStyle(
+                  color: _ink, fontSize: 40 * u, fontWeight: FontWeight.w700)),
+          SizedBox(height: 26 * u),
+          _package(context, u, '400000', '\$1.0'),
+          SizedBox(height: 22 * u),
+          _package(context, u, '2000000', '\$5.0'),
+        ],
       ),
     );
   }
 
+  Widget _balance(String v, double u) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(v,
+            style: TextStyle(
+                color: _ink,
+                fontSize: 100 * u,
+                fontWeight: FontWeight.w800,
+                height: 1.1)),
+      );
+
   // ---- ریچارج: ابھی Coming Soon ----
-  void _showComingSoon(BuildContext context) {
+  void _comingSoon(BuildContext context) {
     showDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (c) => AlertDialog(
         title: const Text('Coming Soon'),
         content: const Text('ریچارج کی سہولت جلد دستیاب ہوگی۔'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('OK'),
-          ),
+              onPressed: () => Navigator.pop(c), child: const Text('OK')),
         ],
       ),
     );
   }
 
-  // ---- Coins card (کونے والا کارڈ + کوائنز کا ڈھیر) ----
-  Widget _coinsCard(BuildContext context, String? uid) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        CustomPaint(
-          painter: _CoinCardPainter(),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'My Gold Coins',
-                        style: TextStyle(
-                            color: _ink,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w500),
-                      ),
-                      const SizedBox(height: 14),
-                      uid == null
-                          ? _coinText('0')
-                          : StreamBuilder<
-                              DocumentSnapshot<Map<String, dynamic>>>(
-                              stream: FirebaseFirestore.instance
-                                  .collection('users')
-                                  .doc(uid)
-                                  .snapshots(),
-                              builder: (context, snap) {
-                                final coins =
-                                    ((snap.data?.data()?['coins'] ?? 0) as num)
-                                        .toInt();
-                                return _coinText('$coins');
-                              },
-                            ),
-                    ],
-                  ),
-                ),
-              ),
-              InkWell(
-                borderRadius:
-                    const BorderRadius.vertical(bottom: Radius.circular(28)),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => const _CoinRecordsScreen()),
-                ),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                  decoration: const BoxDecoration(
-                    color: Color(0x22A574FF),
-                    borderRadius:
-                        BorderRadius.vertical(bottom: Radius.circular(28)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.receipt_long_rounded,
-                          color: _purple, size: 28),
-                      const SizedBox(width: 14),
-                      const Expanded(
-                        child: Text(
-                          'Coin records',
-                          style: TextStyle(
-                            color: _ink,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Color(0x33A574FF),
-                        ),
-                        child: const Icon(Icons.chevron_right_rounded,
-                            color: _purple, size: 28),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+  Widget _package(
+          BuildContext context, double u, String coins, String price) =>
+      GestureDetector(
+        onTap: () => _comingSoon(context),
+        child: Container(
+          height: 274 * u,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(36 * u),
+            border: Border.all(color: const Color(0xFFF8C3D8), width: 1.2),
           ),
-        ),
-        // کارڈ کے اوپر کوائنز کا ڈھیر
-        Positioned(
-          right: 18,
-          top: -34,
-          child: SizedBox(
-            width: 110,
-            height: 80,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned(
-                  left: 0,
-                  top: 24,
-                  child: Transform.rotate(angle: -0.25, child: _coinIcon(52)),
-                ),
-                Positioned(
-                  left: 52,
-                  top: 28,
-                  child: Transform.rotate(angle: 0.2, child: _coinIcon(50)),
-                ),
-                Positioned(
-                  left: 22,
-                  top: 4,
-                  child: Transform.rotate(angle: 0.05, child: _coinIcon(62)),
-                ),
-              ],
+          child: Stack(children: [
+            Positioned(
+              left: 37 * u,
+              top: 32 * u,
+              child: Text(coins,
+                  style: TextStyle(
+                      color: _ink,
+                      fontSize: 54 * u,
+                      fontWeight: FontWeight.w800)),
             ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _coinText(String v) {
-    return Text(
-      v,
-      style: const TextStyle(
-        fontSize: 52,
-        fontWeight: FontWeight.w700,
-        color: _ink,
-        height: 1.0,
-      ),
-    );
-  }
-
-  // ---- Coin package ----
-  Widget _package(BuildContext context, String coins, String price) {
-    return GestureDetector(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(26),
-          color: const Color(0xFFF3EDF7),
-        ),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _coinIcon(30),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      coins,
-                      style: const TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w700,
-                        color: _ink,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            Positioned(
+              left: 37 * u,
+              top: 112 * u,
+              child: Text('coins',
+                  style: TextStyle(color: _brown, fontSize: 32 * u)),
             ),
-            const SizedBox(height: 2),
-            Text(
-              price,
-              style: const TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w600,
-                color: _purple,
+            Positioned(
+              left: 36 * u,
+              top: 186 * u,
+              height: 63 * u,
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: 20 * u),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFCDBE7),
+                  borderRadius: BorderRadius.circular(18 * u),
+                ),
+                child: Row(children: [
+                  Text(price,
+                      style: TextStyle(
+                          color: _ink,
+                          fontSize: 32 * u,
+                          fontWeight: FontWeight.w600)),
+                  SizedBox(width: 24 * u),
+                  Icon(Icons.arrow_forward_ios,
+                      size: 30 * u, color: const Color(0xFFB0306C)),
+                ]),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ---- Recharge banner ----
-  // اگر recharge_banner.png موجود ہو تو وہ دکھے گی، ورنہ نیچے والا کوڈ سے بنا بینر
-  Widget _rechargeBanner(BuildContext context) {
-    return GestureDetector(
-      onTap: () => _showComingSoon(context),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: Image.asset(
-          'recharge_banner.png',
-          width: double.infinity,
-          fit: BoxFit.fitWidth,
-          errorBuilder: (_, __, ___) => _fallbackBanner(),
-        ),
-      ),
-    );
-  }
-
-  Widget _fallbackBanner() {
-    return Container(
-      height: 140,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF8A4BF0), Color(0xFF3A1478)],
-        ),
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -10,
-            bottom: -20,
-            child: _coinIcon(150),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 0, 22, 0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ShaderMask(
-                  shaderCallback: (r) => const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xFFFFFFFF), Color(0xFFFFC83D)],
-                  ).createShader(r),
-                  child: const Text(
-                    'Recharge',
-                    style: TextStyle(
-                      fontSize: 44,
-                      fontWeight: FontWeight.w900,
-                      fontStyle: FontStyle.italic,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    color: const Color(0x55FFFFFF),
-                    border: Border.all(color: Colors.white70),
-                  ),
-                  child: const Text(
-                    'Online Payment',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
+            Positioned(
+              right: 25 * u,
+              top: 61 * u,
+              child: Image.asset('wallet_coin.png', width: 118 * u),
             ),
-          ),
-        ],
-      ),
-    );
-  }
+          ]),
+        ),
+      );
 }
 
 // ---------------------------------------------------------------------------
-// کارڈ کی شکل: اوپر دائیں طرف نیچے اترا ہوا کونا
-// ---------------------------------------------------------------------------
-class _CoinCardPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    const r = 28.0;
-    const tab = 46.0;
-    final cx = w * 0.70;
-
-    final path = Path()
-      ..moveTo(0, r)
-      ..quadraticBezierTo(0, 0, r, 0)
-      ..lineTo(cx - 34, 0)
-      ..cubicTo(cx - 4, 0, cx + 4, tab, cx + 34, tab)
-      ..lineTo(w - r, tab)
-      ..quadraticBezierTo(w, tab, w, tab + r)
-      ..lineTo(w, h - r)
-      ..quadraticBezierTo(w, h, w - r, h)
-      ..lineTo(r, h)
-      ..quadraticBezierTo(0, h, 0, h - r)
-      ..close();
-
-    canvas.drawShadow(path, const Color(0x668A5BE0), 10, false);
-
-    final fill = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFFFFF4DF), Color(0xFFF3E8FF), Color(0xFFE4D5FF)],
-      ).createShader(Rect.fromLTWH(0, 0, w, h));
-    canvas.drawPath(path, fill);
-
-    final border = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = const Color(0x66B28CFF);
-    canvas.drawPath(path, border);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-// ---------------------------------------------------------------------------
-// COIN RECORDS SCREEN
+// TRANSACTIONS
 // users/{uid}/coin_records mein: amount (number), note (text), createdAt
 // ---------------------------------------------------------------------------
-class _CoinRecordsScreen extends StatelessWidget {
-  const _CoinRecordsScreen();
+class _TransactionsScreen extends StatefulWidget {
+  const _TransactionsScreen();
+
+  @override
+  State<_TransactionsScreen> createState() => _TransactionsScreenState();
+}
+
+class _TransactionsScreenState extends State<_TransactionsScreen> {
+  int _tab = 0; // 0 All, 1 Income, 2 Expenses
+  final _uid = FirebaseAuth.instance.currentUser?.uid;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>>? _stream = _uid == null
+      ? null
+      : FirebaseFirestore.instance
+          .collection('users')
+          .doc(_uid)
+          .collection('coin_records')
+          .orderBy('createdAt', descending: true)
+          .limit(100)
+          .snapshots();
+
+  Widget _tabButton(int i, String label) => Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _tab = i),
+          child: Container(
+            alignment: Alignment.center,
+            decoration: _tab == i
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(11),
+                    gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFFFFF0D2), Color(0xFFF4D49C)]),
+                  )
+                : null,
+            child: Text(label,
+                style: TextStyle(
+                    color: _tab == i ? _ink : _brown,
+                    fontSize: 13,
+                    fontWeight: _tab == i ? FontWeight.w700 : FontWeight.w500)),
+          ),
+        ),
+      );
+
+  Widget _empty(String text) => Align(
+        alignment: const Alignment(0, -0.55),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Image.asset('wallet_empty.png', width: 52),
+          const SizedBox(height: 16),
+          Text(text, style: const TextStyle(color: _brown, fontSize: 15)),
+        ]),
+      );
+
+  Widget _record(Map<String, dynamic> d) {
+    final amount = ((d['amount'] ?? 0) as num).toInt();
+    final note = '${d['note'] ?? ''}';
+    final ts = d['createdAt'];
+    final when =
+        ts is Timestamp ? ts.toDate().toString().substring(0, 16) : '';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        color: const Color(0xFFF5EADB),
+      ),
+      child: Row(children: [
+        Expanded(
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(note.isEmpty ? 'Coins' : note,
+                    style: const TextStyle(
+                        color: _ink,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15)),
+                const SizedBox(height: 2),
+                Text(when,
+                    style: const TextStyle(color: _brown, fontSize: 12)),
+              ]),
+        ),
+        Text(amount >= 0 ? '+$amount' : '$amount',
+            style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: amount >= 0
+                    ? const Color(0xFF2E9B5B)
+                    : const Color(0xFFD33F5F))),
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-
     return Scaffold(
-      backgroundColor: const Color(0xFFFFF7FF),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFA574FF),
-        foregroundColor: Colors.white,
-        centerTitle: true,
-        title: const Text('Coin records'),
-      ),
-      body: uid == null
-          ? const Center(
-              child: Text('Please login', style: TextStyle(color: _ink)))
-          : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance
-                  .collection('users')
-                  .doc(uid)
-                  .collection('coin_records')
-                  .orderBy('createdAt', descending: true)
-                  .limit(100)
-                  .snapshots(),
-              builder: (context, snap) {
-                if (snap.hasError) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text('Error: ${snap.error}',
-                          style: const TextStyle(color: _ink)),
-                    ),
-                  );
-                }
-                if (!snap.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final docs = snap.data!.docs;
-                if (docs.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      'No coin records yet.',
-                      style: TextStyle(color: _ink, fontSize: 16),
-                    ),
-                  );
-                }
-                return ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: docs.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, i) {
-                    final d = docs[i].data();
-                    final amount = ((d['amount'] ?? 0) as num).toInt();
-                    final note = (d['note'] ?? '') as String;
-                    final ts = d['createdAt'];
-                    final when = ts is Timestamp
-                        ? ts.toDate().toString().substring(0, 16)
-                        : '';
-                    final plus = amount >= 0;
-                    return Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        color: const Color(0xFFF3EDF7),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  note.isEmpty ? 'Coins' : note,
-                                  style: const TextStyle(
-                                    color: _ink,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  when,
-                                  style: const TextStyle(
-                                      color: Color(0xFF8E8499), fontSize: 12),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            plus ? '+$amount' : '$amount',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: plus
-                                  ? const Color(0xFF2E9B5B)
-                                  : const Color(0xFFD33F5F),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
+      backgroundColor: _page,
+      appBar: _bar('Transactions'),
+      body: Column(children: [
+        Container(
+          height: 48,
+          margin: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF5E9D9),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _tabButton(0, 'All'),
+                _tabButton(1, 'Income'),
+                _tabButton(2, 'Expenses'),
+              ]),
+        ),
+        Expanded(
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: _stream,
+            builder: (context, snap) {
+              if (snap.hasError) return _empty('Could not load');
+              if (_stream != null && !snap.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final list =
+                  (snap.data?.docs ?? []).map((d) => d.data()).where((d) {
+                final amount = (d['amount'] ?? 0) as num;
+                return _tab == 0 || (_tab == 1 ? amount > 0 : amount < 0);
+              }).toList();
+              if (list.isEmpty) return _empty('no data');
+              return ListView(
+                padding: const EdgeInsets.all(16),
+                children: [for (final d in list) _record(d)],
+              );
+            },
+          ),
+        ),
+      ]),
     );
   }
 }
