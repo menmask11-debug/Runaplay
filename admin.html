@@ -380,14 +380,22 @@ function catalogEditor(key, item) {
   if (key === "gifts") {
     if (d.animationUrl) s.q("#vn").textContent = "A video is already added. Upload again to replace it.";
     s.q("#vup").onclick = () => s.q("#vf").click();
-    s.q("#vf").onchange = () => {
+    s.q("#vf").onchange = async () => {
       const f = s.q("#vf").files[0];
       video = null; s.q("#vn").textContent = "";
       if (!f) return;
       if (f.type !== "video/mp4") return em.textContent = "Only MP4 video is allowed.";
       if (f.size > 2 * 1024 * 1024) return em.textContent = "Video must be 2 MB or smaller.";
-      em.textContent = ""; video = f;
-      s.q("#vn").textContent = "Selected: " + f.name + " — tap Save";
+      // file foran parh lein; baad mein phone ijazat wapas le sakta hai
+      em.textContent = ""; s.q("#vn").textContent = "Reading video..."; s.q("#sv").disabled = true;
+      try {
+        video = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+        s.q("#vn").textContent = "Selected: " + f.name + " — tap Save";
+      } catch (er) {
+        s.q("#vn").textContent = "";
+        em.textContent = "Video could not be read. Save it to the phone's Download folder, then select it from Files.";
+      }
+      s.q("#sv").disabled = false; s.q("#vf").value = "";
     };
   }
   s.q("#cx").onclick = () => s.close();
@@ -407,7 +415,7 @@ function catalogEditor(key, item) {
       if (key === "gifts") {
         if (data.category === "lucky") data.animationUrl = "";
         else if (video) {
-          const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = () => no(r.error); r.readAsDataURL(video); });
+          const b64 = video;
           const id = doc(collection(db, "gift_videos")).id, n = Math.ceil(b64.length / 700000);
           for (let i = 0; i < n; i++) await setDoc(doc(db, "gift_videos", id + "_" + i), { data: b64.slice(i * 700000, (i + 1) * 700000) });
           data.animationUrl = `fs:${id}:${n}`;
