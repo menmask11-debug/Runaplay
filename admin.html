@@ -442,6 +442,7 @@ function catalogEditor(key, item) {
           data.animationUrl = `fs:${id}:${n}`;
         }
       }
+      if (key === "gifts") data.active = true; // app sirf active gifts dikhati hai
       if (isNew) await addDoc(collection(db, C.col), { ...data, createdAt: serverTimestamp() });
       else await setDoc(doc(db, C.col, item.id), data, { merge: true });
       if (key === "gifts" && d.animationUrl !== data.animationUrl) await dropVideo(d.animationUrl).catch(() => {});
