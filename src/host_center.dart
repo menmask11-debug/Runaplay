@@ -212,9 +212,13 @@ class _WalletState extends State<_WalletPage> {
         await FirebaseFirestore.instance.runTransaction((tx) async {
           final me = (await tx.get(_users.doc(_uid))).data() ?? {};
           if (_n(me['diamonds']) < amount) throw 'Not enough diamonds';
-          tx.update(_users.doc(_uid), {'diamonds': FieldValue.increment(-amount)});
+          final ref = _transfers.doc();
+          tx.update(_users.doc(_uid), {
+            'diamonds': FieldValue.increment(-amount),
+            'lastSellerTransfer': ref.id,
+          });
           tx.update(_users.doc(seller), {'sellerDiamonds': FieldValue.increment(amount)});
-          tx.set(_transfers.doc(), {
+          tx.set(ref, {
             'from': _uid,
             'to': seller,
             'fromId': '${me['displayId']}',
