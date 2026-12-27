@@ -87,6 +87,7 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 #lform .box svg{width:20px;height:20px;fill:none;stroke:#d2a455;stroke-width:1.8}
 #lform .box>svg{position:absolute;left:16px;top:50%;margin-top:-10px}
 #eye{position:absolute;right:6px;top:50%;margin-top:-20px;width:40px;height:40px}
+#lform .go2:disabled{opacity:.5}
 #lform .go2{width:100%;margin-top:26px;padding:20px;border-radius:6px;background:#b52b3a;border:1px solid #d94654;font-weight:700;letter-spacing:.3em}
 </style>
 </head>
@@ -100,17 +101,21 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
     <p data-t="1">Sign in to the RunaPlay VIP panel to manage users, rooms and rewards.</p>
     <label for="lu" data-t="2">USERNAME</label>
     <div class="box"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg>
-      <input id="lu" data-ph="3" placeholder="Enter your username" autocomplete="off" autocapitalize="none" required></div>
+      <input id="lu" data-ph="3" placeholder="Enter your username" autocomplete="username" autocapitalize="none" required></div>
     <label for="lp" data-t="4">PASSWORD</label>
     <div class="box"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-      <input id="lp" type="password" data-ph="5" placeholder="Enter your password" autocomplete="new-password" required>
+      <input id="lp" type="password" data-ph="5" placeholder="Enter your password" autocomplete="current-password" required>
       <button type="button" id="eye" aria-label="Show password"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
     <div id="lerr" class="err"></div>
-    <button class="go2" type="submit" data-t="6">SIGN IN</button>
+    <button class="go2" type="submit" data-t="6" disabled>SIGN IN</button>
   </form>
 </div>
 <script>
 (() => {
+  const msg = document.getElementById("lerr");
+  document.getElementById("lform").onsubmit = e => e.preventDefault();
+  msg.textContent = "Loading, please wait…";
+  setTimeout(() => { if (document.querySelector("#lform .go2").disabled && msg.textContent.startsWith("Loading")) msg.textContent = "Slow or no internet. Refresh the page."; }, 20000);
   const T = {
     en: ["Sign in","Sign in to the RunaPlay VIP panel to manage users, rooms and rewards.","USERNAME","Enter your username","PASSWORD","Enter your password","SIGN IN"],
     ur: ["سائن اِن","صارفین، رومز اور انعامات سنبھالنے کے لیے RunaPlay VIP پینل میں سائن اِن کریں۔","یوزر نیم","اپنا یوزر نیم لکھیں","پاس ورڈ","اپنا پاس ورڈ لکھیں","سائن اِن"],
@@ -170,7 +175,7 @@ const CATALOGS = {
     ["videoUrl", "Video link (entry, optional)", "text"], ["duration", "Duration in seconds (entry)", "number"],
     ["frameKind", "Frame kind (frames only)", "select", ["picture", "svga", "video"]], ["price", "Price in coins", "number"]] },
   gifts: { title: "Gifts", col: "gifts", img: "image", name: "name", fields: [
-    ["name", "Name", "text"], ["image", "Image link", "text"], ["animationUrl", "Animation file link (optional)", "text"],
+    ["name", "Name", "text"], ["image", "Image link", "text"], ["category", "Category (lucky = picture only)", "select", ["gift", "cp", "lucky", "exclusive"]], ["animationUrl", "Video link (or upload MP4 below)", "text"],
     ["price", "Price in coins", "number"]] }
 };
 /* ====================== */
@@ -209,15 +214,21 @@ function sheet(html) {
 $("#lform").onsubmit = async e => {
   e.preventDefault();
   $("#lerr").textContent = "";
-  const u = $("#lu").value.trim().toLowerCase();
+  const u = $("#lu").value.trim().toLowerCase().replace(/\s+/g, "");
+  const btn = $("#lform .go2");
+  btn.disabled = true;
+  $("#lerr").textContent = "Signing in…";
   try { await signInWithEmailAndPassword(auth, u.includes("@") ? u : u + DOMAIN, $("#lp").value); }
   catch (er) {
     const m = { "auth/invalid-credential": "Wrong username or password.", "auth/user-not-found": "Wrong username or password.", "auth/wrong-password": "Wrong username or password.", "auth/operation-not-allowed": "Email/Password sign-in is not enabled in Firebase.", "auth/too-many-requests": "Too many attempts. Try again later." };
     $("#lerr").textContent = m[er.code] || errText(er);
   }
+  btn.disabled = false;
 };
 $("#lo").onclick = () => signOut(auth);
 
+$("#lform .go2").disabled = false;
+$("#lerr").textContent = "";
 onAuthStateChanged(auth, async user => {
   if (!user) { me = null; $("#lform").reset(); $("#app").hidden = true; $("#login").hidden = false; return; }
   try {
@@ -228,6 +239,7 @@ onAuthStateChanged(auth, async user => {
       me = { role: "manager", region: s.data().region || "", uid: user.uid };
     }
   } catch (er) { await signOut(auth); $("#lerr").textContent = er.message; return; }
+  $("#lerr").textContent = "";
   $("#login").hidden = true; $("#app").hidden = false;
   go("dash");
 });
@@ -304,6 +316,7 @@ function catalogEditor(key, item) {
     else if (type === "number") el = `<input class="field" data-k="${k}" type="number" inputmode="numeric" value="${esc(v ?? "")}">`;
     else el = `<input class="field" data-k="${k}" autocapitalize="none" value="${esc(v ?? "")}">`;
     if (k === C.img) el += `<input type="file" accept="image/*" id="fl" hidden><div class="two" style="margin-top:8px"><button type="button" class="sec" id="up" style="margin:0">📷 Upload picture</button><button type="button" class="sec" id="clr" style="margin:0">🗑 Remove picture</button></div>`;
+    if (key === "gifts" && k === "animationUrl") el += `<input type="file" accept="video/mp4" id="vf" hidden><button type="button" class="sec" id="vup">🎬 Upload MP4 video (max 2 MB)</button><small class="sub" id="vn"></small>`;
     return `<label>${esc(label)}</label>${el}`;
   }).join("");
   const s = sheet(`<h2>${isNew ? "Add" : "Edit"} ${esc(C.title.replace(/s$/, ""))}</h2>${inputs}<img class="prev" id="pv" alt="" hidden referrerpolicy="no-referrer"><div class="err" id="em"></div>
@@ -340,6 +353,24 @@ function catalogEditor(key, item) {
     } catch (er) { em.style.color = ""; em.textContent = errText(er); }
     s.q("#sv").disabled = false; s.q("#up").disabled = false; s.q("#fl").value = "";
   };
+  let video = null;
+  const dropVideo = async link => {
+    const [tag, id, n] = String(link || "").split(":");
+    if (tag !== "fs") return;
+    for (let i = 0; i < Number(n); i++) await deleteDoc(doc(db, "gift_videos", id + "_" + i));
+  };
+  if (key === "gifts") {
+    s.q("#vup").onclick = () => s.q("#vf").click();
+    s.q("#vf").onchange = () => {
+      const f = s.q("#vf").files[0];
+      video = null; s.q("#vn").textContent = "";
+      if (!f) return;
+      if (f.type !== "video/mp4") return em.textContent = "Only MP4 video is allowed.";
+      if (f.size > 2 * 1024 * 1024) return em.textContent = "Video must be 2 MB or smaller.";
+      em.textContent = ""; video = f;
+      s.q("#vn").textContent = "Selected: " + f.name + " — tap Save";
+    };
+  }
   s.q("#cx").onclick = () => s.close();
   s.q("#sv").onclick = async () => {
     const data = {};
@@ -354,14 +385,24 @@ function catalogEditor(key, item) {
     if (!data[C.img]) return s.q("#em").textContent = "Image link is required.";
     s.q("#sv").disabled = true;
     try {
+      if (key === "gifts") {
+        if (data.category === "lucky") data.animationUrl = "";
+        else if (video) {
+          const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = () => no(r.error); r.readAsDataURL(video); });
+          const id = doc(collection(db, "gift_videos")).id, n = Math.ceil(b64.length / 700000);
+          for (let i = 0; i < n; i++) await setDoc(doc(db, "gift_videos", id + "_" + i), { data: b64.slice(i * 700000, (i + 1) * 700000) });
+          data.animationUrl = `fs:${id}:${n}`;
+        }
+      }
       if (isNew) await addDoc(collection(db, C.col), { ...data, createdAt: serverTimestamp() });
       else await setDoc(doc(db, C.col, item.id), data, { merge: true });
+      if (key === "gifts" && d.animationUrl !== data.animationUrl) await dropVideo(d.animationUrl).catch(() => {});
       s.close(); toast("Saved"); go(key);
     } catch (er) { s.q("#em").textContent = errText(er); s.q("#sv").disabled = false; }
   };
   if (!isNew) s.q("#dl").onclick = async () => {
     if (!confirm("Delete this item? This cannot be undone.")) return;
-    try { await deleteDoc(doc(db, C.col, item.id)); s.close(); toast("Deleted"); go(key); }
+    try { await deleteDoc(doc(db, C.col, item.id)); if (key === "gifts") await dropVideo(d.animationUrl).catch(() => {}); s.close(); toast("Deleted"); go(key); }
     catch (er) { s.q("#em").textContent = errText(er); }
   };
 }
