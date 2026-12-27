@@ -93,6 +93,43 @@ Widget _netImage(
   );
 }
 
+final Map<String, Future<File>> _videoLoads = {};
+
+/// 'fs:id:tukre' wali video Firestore se ek dafa utar kar phone mein rakhta hai.
+Future<File> _giftVideoFile(String link) =>
+    _videoLoads.putIfAbsent(link, () async {
+      try {
+        final part = link.split(':');
+        final id = part[1];
+        final file = File('${Directory.systemTemp.path}/gift_$id.mp4');
+        if (await file.exists()) return file;
+        final docs = await Future.wait([
+          for (var i = 0; i < int.parse(part[2]); i++)
+            FirebaseFirestore.instance
+                .collection('gift_videos')
+                .doc('${id}_$i')
+                .get()
+        ]);
+        final bytes = base64Decode(
+            docs.map((d) => d.data()!['data'] as String).join());
+        final temp = File('${file.path}.part');
+        await temp.writeAsBytes(bytes, flush: true);
+        return await temp.rename(file.path);
+      } finally {
+        Future.microtask(() => _videoLoads.remove(link));
+      }
+    });
+
+/// 900 -> 900, 100000 -> 100K, 1500000 -> 1.5M
+String _shortCount(num n) {
+  if (n < 1000) return '${n.toInt()}';
+  final unit = n < 1000000 ? 1000 : 1000000;
+  final tenths = (n * 10) ~/ unit;
+  final text =
+      tenths % 10 == 0 ? '${tenths ~/ 10}' : '${tenths ~/ 10}.${tenths % 10}';
+  return '$text${unit == 1000 ? 'K' : 'M'}';
+}
+
 class Gift {
   final String id;
   final String name;
@@ -122,7 +159,9 @@ class Gift {
       id: d.id,
       category: (m['category'] ?? 'gift') as String,
       imageUrl: img.isEmpty ? null : img,
-      videoUrl: '${m['animationUrl'] ?? ''}'.trim(),
+      videoUrl: m['category'] == 'lucky'
+          ? ''
+          : '${m['animationUrl'] ?? ''}'.trim(),
     );
   }
 }
@@ -182,6 +221,9 @@ class _RoomScreenState extends State<RoomScreen> {
   bool _inviteOpen = false;
   Timer? _fxTimer;
   VideoPlayerController? _fxVideo;
+  String _fxUrl = '';
+  int _fxRun = 0;
+  OverlayEntry? _fxEntry;
   Timer? _closeTimer;
   Map<String, dynamic> _profile = {};
   StreamSubscription? _profileSub;
@@ -269,13 +311,48 @@ class _RoomScreenState extends State<RoomScreen> {
       _fxEmoji = (m['giftEmoji'] ?? '🎁') as String;
       _fxText = '${m['name']}: ${m['text']}';
     });
+    final video = '${m['giftVideo'] ?? ''}'.trim();
+    // combo mein wahi video dobara shuru na ho
+    if (video.isNotEmpty && video == _fxUrl) {
+      _refreshFx();
+      return;
+    }
     _stopVideo();
-    final video = '${m['giftVideo'] ?? ''}';
-    if (video.startsWith('https://')) {
+    if (video.startsWith('https://') || video.startsWith('fs:')) {
       _playVideo(video);
     } else {
+      if (video.isNotEmpty) _toast('Gift video link must start with https://');
       _endEffectAfter(const Duration(seconds: 3));
     }
+    _refreshFx();
+  }
+
+  /// Effect ko sab se upar wali tah par rakhta hai.
+  void _refreshFx() {
+    if (!mounted || _fxText == null) {
+      _removeFx();
+      return;
+    }
+    if (_fxEntry == null) {
+      _fxEntry = OverlayEntry(
+        builder: (_) => Positioned.fill(
+          child: IgnorePointer(
+            child: Material(
+              type: MaterialType.transparency,
+              child: Stack(children: [_giftEffect()]),
+            ),
+          ),
+        ),
+      );
+      Overlay.of(context, rootOverlay: true).insert(_fxEntry!);
+    } else {
+      _fxEntry!.markNeedsBuild();
+    }
+  }
+
+  void _removeFx() {
+    _fxEntry?.remove();
+    _fxEntry = null;
   }
 
   void _endEffectAfter(Duration time) {
@@ -291,24 +368,37 @@ class _RoomScreenState extends State<RoomScreen> {
       _fxEmoji = null;
       _fxText = null;
     });
+    _removeFx();
   }
 
   void _stopVideo() {
     final old = _fxVideo;
     _fxVideo = null;
+    _fxUrl = '';
+    _fxRun++;
     old?.dispose();
   }
 
   /// Gift ki video awaz ke sath chalata hai.
   Future<void> _playVideo(String url) async {
     _fxTimer?.cancel();
-    // mixWithOthers: room ki voice chalti rahe
-    final video = VideoPlayerController.networkUrl(Uri.parse(url),
-        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
-    _fxVideo = video;
+    _fxUrl = url;
+    final run = ++_fxRun;
     // link kharab ya net slow ho to effect atka na rahe
-    _endEffectAfter(const Duration(seconds: 15));
+    _endEffectAfter(const Duration(seconds: 20));
+    VideoPlayerController? video;
     try {
+      // mixWithOthers: room ki voice chalti rahe
+      final options = VideoPlayerOptions(mixWithOthers: true);
+      if (url.startsWith('fs:')) {
+        final file = await _giftVideoFile(url);
+        if (!mounted || run != _fxRun) return;
+        video = VideoPlayerController.file(file, videoPlayerOptions: options);
+      } else {
+        video = VideoPlayerController.networkUrl(Uri.parse(url),
+            videoPlayerOptions: options);
+      }
+      _fxVideo = video;
       await video.initialize();
       if (!mounted || _fxVideo != video) return;
       await video.setVolume(1);
@@ -318,12 +408,14 @@ class _RoomScreenState extends State<RoomScreen> {
       _endEffectAfter(length > const Duration(seconds: 30)
           ? const Duration(seconds: 30)
           : length + const Duration(milliseconds: 300));
-      setState(() {});
+      _refreshFx();
     } catch (e) {
       debugPrint('gift video failed: $e');
-      if (_fxVideo != video) return;
+      if (run != _fxRun) return;
+      _toast('Gift video did not play: $e');
       _stopVideo();
       _endEffectAfter(const Duration(seconds: 3));
+      _refreshFx();
     }
   }
 
@@ -417,6 +509,7 @@ class _RoomScreenState extends State<RoomScreen> {
             if (!RoomEffects.on(RoomEffects.gift)) {
               _fxImage = null;
               _stopVideo();
+              _removeFx();
             }
           });
         });
@@ -1294,6 +1387,16 @@ class _RoomScreenState extends State<RoomScreen> {
     int tabIndex = 0;
     String? msg;
     bool sending = false;
+    bool sheetOpen = true;
+    int pending = 0; // dabaye gaye, abhi bheje nahi gaye
+    int combo = 0; // is dafa dabaye rakhne ki ginti
+    Timer? holdDelay;
+    Timer? repeat;
+    void release() {
+      holdDelay?.cancel();
+      repeat?.cancel();
+    }
+
     final balStream = _db.collection('users').doc(_user.uid).snapshots();
 
     await showModalBottomSheet(
@@ -1562,45 +1665,89 @@ class _RoomScreenState extends State<RoomScreen> {
                                 ),
                               ),
                             ),
-                            GestureDetector(
-                              onTap: sending
-                                  ? null
-                                  : () async {
-                                      final g = selected;
-                                      if (g == null) {
-                                        setS(() => msg = 'Select a gift first');
-                                        return;
-                                      }
-                                      setS(() {
-                                        sending = true;
-                                        msg = null;
-                                      });
-                                      // کوائنز کم ہوں تو سیدھا Wallet
+                            Listener(
+                              onPointerDown: (_) {
+                                final g = selected;
+                                if (g == null) {
+                                  setS(() => msg = 'Select a gift first');
+                                  return;
+                                }
+                                final count = qty;
+                                // jitne tap jama hon, ek hi dafa bhej do
+                                Future<void> pump() async {
+                                  if (sending) return;
+                                  sending = true;
+                                  try {
+                                    while (pending > 0) {
                                       final doc = await _db
                                           .collection('users')
                                           .doc(_user.uid)
                                           .get();
-                                      if (!c.mounted) return;
                                       final have =
                                           ((doc.data()?['coins'] ?? 0) as num)
                                               .toInt();
-                                      if (have < g.price * qty) {
-                                        Navigator.pop(c);
-                                        Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                                builder: (_) =>
-                                                    const WalletScreen()));
-                                        return;
+                                      final cost = g.price * count;
+                                      var n = pending;
+                                      if (cost > 0 && n > have ~/ cost) {
+                                        n = have ~/ cost;
                                       }
-                                      final err =
-                                          await _sendGift(g, targetName, qty);
-                                      if (!c.mounted) return;
-                                      setS(() {
-                                        sending = false;
+                                      if (n <= 0) {
+                                        release();
+                                        pending = 0;
+                                        if (sheetOpen && c.mounted) {
+                                          Navigator.pop(c);
+                                          Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      const WalletScreen()));
+                                        }
+                                        break;
+                                      }
+                                      pending -= n;
+                                      final err = await _sendGift(
+                                          g, targetName, count * n);
+                                      if (err != null) {
+                                        release();
+                                        pending = 0;
                                         msg = err;
-                                      });
-                                    },
+                                      }
+                                      if (sheetOpen && c.mounted) setS(() {});
+                                    }
+                                  } catch (e) {
+                                    release();
+                                    pending = 0;
+                                    msg = '$e';
+                                  }
+                                  sending = false;
+                                  if (sheetOpen && c.mounted) setS(() {});
+                                }
+
+                                void add() {
+                                  if (!sheetOpen || !c.mounted) {
+                                    release();
+                                    return;
+                                  }
+                                  setS(() {
+                                    pending++;
+                                    combo++;
+                                    msg = null;
+                                  });
+                                  pump();
+                                }
+
+                                release();
+                                combo = 0;
+                                add();
+                                holdDelay = Timer(
+                                    const Duration(milliseconds: 350), () {
+                                  repeat = Timer.periodic(
+                                      const Duration(milliseconds: 150),
+                                      (_) => add());
+                                });
+                              },
+                              onPointerUp: (_) => release(),
+                              onPointerCancel: (_) => release(),
                               child: Container(
                                 width: 56,
                                 alignment: Alignment.center,
@@ -1614,7 +1761,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                   ),
                                 ),
                                 child: Text(
-                                  'Send',
+                                  combo > 1 ? 'x$combo' : 'Send',
                                   style: TextStyle(
                                     color: const Color(0xFF5A3A00)
                                         .withOpacity(sending ? 0.6 : 1),
@@ -1636,6 +1783,8 @@ class _RoomScreenState extends State<RoomScreen> {
         },
       ),
     );
+    sheetOpen = false;
+    release();
   }
 
   Widget _giftEffect() {
@@ -1713,6 +1862,7 @@ class _RoomScreenState extends State<RoomScreen> {
     }
     _giftSub?.cancel();
     _fxTimer?.cancel();
+    _removeFx();
     _stopVideo();
     _closeTimer?.cancel();
     _profileSub?.cancel();
@@ -2005,7 +2155,8 @@ class _RoomScreenState extends State<RoomScreen> {
             ? widget.roomId.substring(0, 6)
             : widget.roomId);
     // آج روم میں بھیجے گئے گفٹس کے کل کوائنز
-    final score = '${(room['rank'] as Map?)?['g${periodKeys()[0]}'] ?? 0}';
+    final score =
+        _shortCount((room['rank'] as Map?)?['g${periodKeys()[0]}'] ?? 0);
 
     Widget icon(Widget w, VoidCallback onTap) => Padding(
           padding: const EdgeInsets.only(left: 14),
@@ -2301,7 +2452,7 @@ class _RoomScreenState extends State<RoomScreen> {
                           children: [
                             _coinIcon(13),
                             const SizedBox(width: 3),
-                            Text('${_seatGifts[s.userId]}',
+                            Text(_shortCount(_seatGifts[s.userId]!),
                                 style: const TextStyle(
                                     color: Color(0xFFFFD23F), fontSize: 12)),
                           ],
@@ -2715,7 +2866,6 @@ class _RoomScreenState extends State<RoomScreen> {
               },
             ),
           ),
-          _giftEffect(),
         ],
       ),
     );
