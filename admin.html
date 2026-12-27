@@ -335,7 +335,13 @@ function catalogEditor(key, item) {
     s.q("#clr").classList.add("gx");
     s.q("#up").parentElement.style.gridTemplateColumns = "1fr";
     s.q("#up").parentElement.after(pv);
-    const showVideo = () => ["#vup", "#vn"].forEach(i => s.q(i).classList.toggle("gx", cat.value === "lucky"));
+    // lucky: sirf picture; baqi: sirf video
+    const showVideo = () => {
+      const lucky = cat.value === "lucky";
+      ["#vup", "#vn"].forEach(i => s.q(i).classList.toggle("gx", lucky));
+      s.q("#up").parentElement.classList.toggle("gx", !lucky);
+      pv.classList.toggle("gx", !lucky);
+    };
     cat.onchange = showVideo; showVideo();
     const nm = s.q('[data-k="name"]');
     if (!nm.value) nm.value = "Gift";
@@ -384,16 +390,30 @@ function catalogEditor(key, item) {
       const f = s.q("#vf").files[0];
       video = null; s.q("#vn").textContent = "";
       if (!f) return;
+      imgInput.value = ""; showPv();
       if (f.type !== "video/mp4") return em.textContent = "Only MP4 video is allowed.";
       if (f.size > 2 * 1024 * 1024) return em.textContent = "Video must be 2 MB or smaller.";
       // file foran parh lein; baad mein phone ijazat wapas le sakta hai
       em.textContent = ""; s.q("#vn").textContent = "Reading video..."; s.q("#sv").disabled = true;
       try {
         video = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+        // gift list ke liye tasveer video ke frame se khud banti hai
+        const v = document.createElement("video");
+        v.muted = true; v.playsInline = true; v.preload = "auto";
+        await new Promise((ok, no) => {
+          v.onloadeddata = () => { v.onseeked = ok; v.currentTime = Math.min(0.5, v.duration / 2); };
+          v.onerror = () => no(new Error("bad video"));
+          setTimeout(() => no(new Error("timeout")), 10000);
+          v.src = "data:video/mp4;base64," + video; v.load();
+        });
+        const sc = Math.min(1, 384 / Math.max(v.videoWidth, v.videoHeight)), cv = document.createElement("canvas");
+        cv.width = Math.round(v.videoWidth * sc); cv.height = Math.round(v.videoHeight * sc);
+        cv.getContext("2d").drawImage(v, 0, 0, cv.width, cv.height);
+        imgInput.value = cv.toDataURL("image/jpeg", 0.85); showPv();
         s.q("#vn").textContent = "Selected: " + f.name + " — tap Save";
       } catch (er) {
         s.q("#vn").textContent = "";
-        em.textContent = "Video could not be read. Save it to the phone's Download folder, then select it from Files.";
+        video = null; em.textContent = "Video could not be read. Save it to the phone's Download folder, then select it from Files.";
       }
       s.q("#sv").disabled = false; s.q("#vf").value = "";
     };
@@ -409,6 +429,7 @@ function catalogEditor(key, item) {
     }
     if (C.fields.some(([k, , t]) => t === "number" && !Number.isFinite(data[k]))) return s.q("#em").textContent = "Numbers must be valid.";
     if (!data[C.name]) return s.q("#em").textContent = "Name / title is required.";
+    if (key === "gifts" && data.category !== "lucky" && !video && !data.animationUrl) return s.q("#em").textContent = "Upload the MP4 video first.";
     if (!data[C.img]) return s.q("#em").textContent = key === "gifts" ? "Upload the gift picture first." : "Image link is required.";
     s.q("#sv").disabled = true;
     try {
