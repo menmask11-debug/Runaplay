@@ -1,10 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Level 1 ka EXP. Level n se pehle wale level se n * base EXP zyada mangta hai.
-/// Wealth/Charm: Lv1 500K, Lv2 1.5m, Lv3 3m ... Game: Lv1 40m, Lv2 120m ...
+/// Wealth/Charm: Lv1 5m, Lv2 15m, Lv3 30m ... Game: Lv1 40m, Lv2 120m ...
 const kLevelKinds = [
-  ('wealth', 'wealthExp', 500000),
-  ('charm', 'charmExp', 500000),
+  ('wealth', 'wealthExp', 5000000),
+  ('charm', 'charmExp', 5000000),
   ('game', 'gameExp', 40000000),
 ];
 const int kMaxLevel = 50;

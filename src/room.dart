@@ -1308,32 +1308,67 @@ class _RoomScreenState extends State<RoomScreen> {
     final me = _db.collection('users').doc(_user.uid);
     final to = _db.collection('users').doc(_target);
     try {
+      final self = to.id == me.id;
+      final reward = (total * 0.5).floor();
+      final key = gift.id.isNotEmpty ? gift.id : gift.emoji;
+      var family = '';
       await _db.runTransaction((tx) async {
-        final snap = await tx.get(me);
-        final coins = ((snap.data()?['coins'] ?? 0) as num).toInt();
+        final mine = (await tx.get(me)).data() ?? {};
+        final their = self ? mine : ((await tx.get(to)).data() ?? {});
+        final coins = ((mine['coins'] ?? 0) as num).toInt();
         if (coins < total) throw 'Not enough coins';
-        final self = to.id == me.id;
-        final reward = FieldValue.increment((total * 0.5).floor());
-        tx.update(me, {
-          'coins': coins - total,
-          'lastGiftTo': to.id,
-          if (self) 'diamonds': reward,
-        });
+        family = '${mine['familyId'] ?? ''}';
+        // naya gift list ke aakhir mein
+        final gifts = List<dynamic>.from(their['receivedGifts'] ?? [])
+          ..remove(key)
+          ..add(key);
+        final got = <String, dynamic>{
+          'diamonds': FieldValue.increment(reward),
+          'receivedGifts': gifts,
+          'rank': {
+            for (final k in periodKeys()) 'r$k': FieldValue.increment(total)
+          },
+        };
         if (!self) {
-          tx.set(to, {'diamonds': reward}, SetOptions(merge: true));
+          // Charm: gift milne par
+          final charm = ((their['charmExp'] ?? 0) as num).toInt() + total;
+          got['charmExp'] = charm;
+          got['charmLevel'] = levelFor(charm, kLevelKinds[1].$3);
         }
-      });
-      try {
-        // Room Value (روم لیول)
-        await roomProfile(widget.hostId).set(
+        tx.set(
+            me,
+            {'coins': coins - total, 'lastGiftTo': to.id, if (self) ...got},
+            SetOptions(merge: true));
+        if (!self) tx.set(to, got, SetOptions(merge: true));
+        // trophy wali ginti
+        tx.set(
+            _room,
+            {
+              'rank': {
+                for (final k in periodKeys()) 'g$k': FieldValue.increment(total)
+              }
+            },
+            SetOptions(merge: true));
+        // Room Value (روم لیول) aur haftawar Room Reward
+        tx.set(
+            roomProfile(widget.hostId),
             {
               'value': FieldValue.increment(total),
-              // Room Reward: ہفتہ وار سینڈنگ
               'week': {periodKeys()[1]: FieldValue.increment(total)},
-            }, SetOptions(merge: true));
-      } catch (_) {}
+            },
+            SetOptions(merge: true));
+      });
+      if (family.isNotEmpty) {
+        try {
+          await _db.collection('families').doc(family).update({
+            'weeklyScore': FieldValue.increment(total),
+            'monthlyScore': FieldValue.increment(total),
+          });
+        } catch (e) {
+          debugPrint('family score failed: $e');
+        }
+      }
       await addExp(me.id, 0, total); // Wealth: gift bhejna
-      if (to.id != me.id) await addExp(to.id, 1, total); // Charm: gift milna
       await addGiftToRanks(
           senderId: _user.uid, receiverId: to.id, room: _room, coins: total);
       try {
@@ -1342,19 +1377,6 @@ class _RoomScreenState extends State<RoomScreen> {
             .doc(to.id)
             .update({'giftTotal': FieldValue.increment(total)});
       } catch (_) {} // وصول کنندہ روم میں نہ ہو
-      // profile card ke "Gifts" box ke liye
-      try {
-        final key = gift.id.isNotEmpty ? gift.id : gift.emoji;
-        // pehle hata kar dobara daalein, taake naya gift aakhir (sab se naya) ho
-        await to.set({
-          'receivedGifts': FieldValue.arrayRemove([key]),
-        }, SetOptions(merge: true));
-        await to.set({
-          'receivedGifts': FieldValue.arrayUnion([key]),
-        }, SetOptions(merge: true));
-      } catch (e) {
-        debugPrint('receivedGifts save failed: $e');
-      }
       final icon = gift.emoji.isEmpty ? '🎁' : gift.emoji;
       final times = qty > 1 ? ' x$qty' : '';
       await _room.collection('messages').add({

@@ -38,8 +38,7 @@ Future<void> addGiftToRanks({
 
   await Future.wait([
     add(users.doc(senderId), 's'),
-    add(users.doc(receiverId), 'r'),
-    add(room, 'g'),
+    // receiver aur room ki ginti gift wali transaction (room.dart) mein hoti hai
     // اس روم میں کس نے کتنا بھیجا (Contribution Ranking)
     add(room.collection('contrib').doc(senderId), ''),
   ]);
