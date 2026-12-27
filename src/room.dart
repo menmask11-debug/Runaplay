@@ -1,3 +1,4 @@
+import 'host_center.dart' show dayKey;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -116,7 +117,9 @@ Future<File> _giftVideoFile(String link) =>
         await temp.writeAsBytes(bytes, flush: true);
         return await temp.rename(file.path);
       } finally {
-        Future.microtask(() => _videoLoads.remove(link));
+        Future.microtask(() {
+          _videoLoads.remove(link);
+        });
       }
     });
 
@@ -1310,6 +1313,8 @@ class _RoomScreenState extends State<RoomScreen> {
     try {
       final self = to.id == me.id;
       final reward = (total * 0.5).floor();
+      // عام، CP اور Exclusive گفٹ پر 10% کوائن واپس (Lucky کا نظام الگ ہوگا)
+      final back = gift.category == 'lucky' ? 0 : total ~/ 10;
       final key = gift.id.isNotEmpty ? gift.id : gift.emoji;
       var family = '';
       await _db.runTransaction((tx) async {
@@ -1324,6 +1329,7 @@ class _RoomScreenState extends State<RoomScreen> {
           ..add(key);
         final got = <String, dynamic>{
           'diamonds': FieldValue.increment(reward),
+          'income': {dayKey(): FieldValue.increment(reward)},
           'receivedGifts': gifts,
           'rank': {
             for (final k in periodKeys()) 'r$k': FieldValue.increment(total)
@@ -1337,9 +1343,26 @@ class _RoomScreenState extends State<RoomScreen> {
         }
         tx.set(
             me,
-            {'coins': coins - total, 'lastGiftTo': to.id, if (self) ...got},
+            {
+              'coins': coins - total + back,
+              'lastGiftTo': to.id,
+              'lastGiftTotal': total,
+              if (self) ...got
+            },
             SetOptions(merge: true));
         if (!self) tx.set(to, got, SetOptions(merge: true));
+        // ایجنٹ کمیشن: ہوسٹ کی کمائی کا 22%
+        final agentUid = '${their['agencyUid'] ?? ''}';
+        if (!self && their['isHost'] == true && agentUid.isNotEmpty) {
+          final cut = (reward * 0.22).floor();
+          tx.set(
+              _db.collection('users').doc(agentUid),
+              {
+                'diamonds': FieldValue.increment(cut),
+                'agentIncome': {dayKey(): FieldValue.increment(cut)},
+              },
+              SetOptions(merge: true));
+        }
         // trophy wali ginti
         tx.set(
             _room,

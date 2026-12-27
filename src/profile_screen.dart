@@ -15,6 +15,7 @@ import 'cp_space_screen.dart';
 import 'equipped_frame.dart';
 import 'level_screen.dart';
 import 'family_screen.dart';
+import 'host_center.dart';
 import 'inline_edit.dart';
 import 'leaderboard.dart';
 import 'store_screen.dart';
@@ -415,7 +416,8 @@ class ProfileScreen extends StatelessWidget {
             _row(context, 'tool_level.png', 'Level',
                 page: const LevelScreen()),
             _section('Creator & Services'),
-            _row(context, 'tool_host.png', 'Host Center'),
+            _row(context, 'tool_host.png', 'Host Center',
+                page: const HostCenterPage()),
             _row(context, 'tool_manager.png', 'Become a Manager'),
             _row(context, 'tool_contact.png', 'Contact Official'),
             if (isCoinSeller)
