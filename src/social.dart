@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'account_safety.dart';
 import 'theme.dart';
 import 'user_id.dart';
 
@@ -271,6 +272,8 @@ class _ChatTabState extends State<ChatTab> {
         _row('msg_support.png', 'Official Support', s,
             onTap: () => _toast(context, 'Official Support is coming soon')),
         StreamBuilder(
+          stream: blockedStream(),
+          builder: (context, blocked) => StreamBuilder(
           stream: _chats,
           builder: (context, snap) {
             if (snap.hasError) return Text('${snap.error}');
@@ -281,13 +284,15 @@ class _ChatTabState extends State<ChatTab> {
               ..sort((a, b) => at(b.data()).compareTo(at(a.data())));
             return Column(children: [
               for (final d in docs)
-                _userTile(
+                if (!List<String>.from(d.data()['users'])
+                    .any((u) => blocked.data?.contains(u) ?? false))
+                  _userTile(
                     List<String>.from(d.data()['users'])
                         .firstWhere((u) => u != _me, orElse: () => _me),
                     '${d.data()['last'] ?? ''}'),
             ]);
           },
-        ),
+        )),
       ];
 
   List<Widget> _friendsPage(double s) => [
@@ -409,6 +414,10 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _send() async {
     final text = _ctrl.text.trim();
     if (text.isEmpty) return;
+    if (await isBlockedBetween(widget.otherUid)) {
+      if (mounted) _toast(context, 'You cannot message this user');
+      return;
+    }
     _ctrl.clear();
     final batch = _db.batch()
       ..set(_chat, {

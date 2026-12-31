@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'account_safety.dart';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -1565,6 +1566,14 @@ class SettingPage extends StatelessWidget {
         Icons.verified_user_outlined,
         'Account Security',
         () => go('Account Security', page: const SetPasswordScreen())
+      ),
+      ('', Icons.block, 'Blocked Users',
+          () => go('Blocked Users', page: const BlockedUsersPage())),
+      (
+        '',
+        Icons.delete_forever_outlined,
+        'Delete Account',
+        () => confirmDeleteAccount(context)
       ),
       ('row_feedback.png', Icons.chat_bubble_outline, 'Feedback',
           () => go('Feedback')),

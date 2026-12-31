@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'account_safety.dart';
 import 'social_stats.dart';
 import 'user_profile_view.dart';
 
@@ -113,7 +114,18 @@ class _CommunityTabState extends State<CommunityTab> {
         ]),
       );
 
+  late final _blockedIds = blockedStream().asBroadcastStream();
+  Set<String> _hidden = {};
+
   Widget _list() => StreamBuilder(
+        stream: _blockedIds,
+        builder: (_, b) {
+          _hidden = b.data ?? _hidden;
+          return _feed();
+        },
+      );
+
+  Widget _feed() => StreamBuilder(
         stream: _mine,
         builder: (_, me) => StreamBuilder(
           stream: _following,
@@ -127,6 +139,7 @@ class _CommunityTabState extends State<CommunityTab> {
               final country = '${me.data?.data()?['country'] ?? ''}';
               final follows = {for (final d in f.data?.docs ?? []) d.id};
               final docs = p.data!.docs.where((d) {
+                if (_hidden.contains(d.data()['uid'])) return false;
                 if (_tab == 1) return true;
                 if (_tab == 2) return follows.contains(d.data()['uid']);
                 return country.isNotEmpty && d.data()['country'] == country;

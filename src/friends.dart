@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'account_safety.dart';
+
 // users/{uid}/friends/{dost}            -> pakke dost
 // users/{uid}/friendRequests/{bhejne wala} -> aayi hui request
 
@@ -126,6 +128,7 @@ void showUserMenu(BuildContext context, String uid) {
           }),
           item(Icons.person_remove, 'Unfriend / Cancel request',
               () => _removeFriend(messenger, uid)),
+          item(Icons.block, 'Block', () => blockUser(messenger, uid)),
           item(Icons.flag_outlined, 'Report', () async {
             try {
               await _db.collection('reports').add({
