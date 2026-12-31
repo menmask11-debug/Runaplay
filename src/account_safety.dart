@@ -179,8 +179,16 @@ Future<void> _deleteData(String uid) async {
     await _deleteAll(me.collection(col));
   }
 
-  // yeh fail ho to account delete nahi hoga
-  await me.delete();
+  // apne kamre bhi (pin wale sirf owner hata sakta hai)
+  await _deleteAll(_db.collection('rooms').where('hostId', isEqualTo: uid));
+
+  // yeh fail ho to account delete nahi hoga.
+  // deleted_users ke baghair rules profile delete nahi karne dete.
+  final batch = _db.batch();
+  batch.set(_db.collection('deleted_users').doc(uid),
+      {'at': FieldValue.serverTimestamp()});
+  batch.delete(me);
+  await batch.commit();
 }
 
 Future<void> confirmDeleteAccount(BuildContext context) async {
