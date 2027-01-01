@@ -817,6 +817,13 @@ async function picker(title, col, imgOf, give) {
 /* ---------- SVIP 10 کی چیزیں ---------- */
 // خالی رہے تو تصویریں admin.html والے فولڈر سے لی جائیں گی۔ ورنہ یہاں فولڈر کا پورا https لنک لکھیں (آخر میں /)
 const SVIP10_BASE = "";
+const SVIP1_ITEMS = [
+  { id: "svip1_frame", type: "frame", name: "SVIP1 Frame", file: "frame_svip1.webp" },
+  { id: "svip1_badge", type: "badge", name: "SVIP1 Badge", file: "badge_svip1.webp" },
+  { id: "svip1_bubble", type: "chat_bubble", name: "SVIP1 Chat Bubble", file: "bubble_svip1.webp" },
+  { id: "svip1_entry", type: "entry", name: "SVIP1 Entry", file: "entry_svip1.webp" },
+  { id: "svip1_profile", type: "profile_page", name: "SVIP1 Profile", file: "profile_svip1.webp" }
+];
 const SVIP10_ITEMS = [
   { id: "svip10_frame", type: "frame", name: "SVIP10 Frame", file: "frame_svip10.webp" },
   { id: "svip10_badge", type: "badge", name: "SVIP10 Badge", file: "badge_svip10.webp" },
@@ -834,18 +841,20 @@ async function svip10Url(file) {
 async function saveSvip(lvl, until) {
   const userRef = doc(db, "users", U.id), batch = writeBatch(db);
   const up = { svipLevel: lvl, svipUntil: until };
-  if (lvl === 10) {
-    for (const it of SVIP10_ITEMS) {
-      const image = await svip10Url(it.file);
-      const videoUrl = it.video ? await svip10Url(it.video) : "";
-      batch.set(doc(db, "users", U.id, "bag", it.id), { name: it.name, type: it.type, image, videoUrl, frameKind: it.type === "frame" ? "picture" : "", source: "admin", expiresAt: until, acquiredAt: serverTimestamp() });
-      if (it.type !== "badge") up["equipped." + it.type] = { id: it.id, image, expiresAt: until };
-    }
-  } else {
-    for (const it of SVIP10_ITEMS) {
+  const sets = { 1: SVIP1_ITEMS, 10: SVIP10_ITEMS };
+  // پہلے دوسرے لیول کی چیزیں ہٹائیں، پھر اس لیول کی لگائیں
+  for (const [level, items] of Object.entries(sets)) {
+    if (Number(level) === lvl) continue;
+    for (const it of items) {
       batch.delete(doc(db, "users", U.id, "bag", it.id));
-      if (U.equipped?.[it.type]?.id === it.id) up["equipped." + it.type] = deleteField();
+      if (U.equipped?.[it.type]?.id === it.id && !(sets[lvl] || []).some(n => n.type === it.type && it.type !== "badge")) up["equipped." + it.type] = deleteField();
     }
+  }
+  for (const it of sets[lvl] || []) {
+    const image = await svip10Url(it.file);
+    const videoUrl = it.video ? await svip10Url(it.video) : "";
+    batch.set(doc(db, "users", U.id, "bag", it.id), { name: it.name, type: it.type, image, videoUrl, frameKind: it.type === "frame" ? "picture" : "", source: "admin", expiresAt: until, acquiredAt: serverTimestamp() });
+    if (it.type !== "badge") up["equipped." + it.type] = { id: it.id, image, expiresAt: until };
   }
   batch.update(userRef, up);
   await batch.commit();
