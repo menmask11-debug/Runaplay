@@ -814,6 +814,43 @@ async function picker(title, col, imgOf, give) {
   };
 }
 
+/* ---------- SVIP 10 کی چیزیں ---------- */
+// خالی رہے تو تصویریں admin.html والے فولڈر سے لی جائیں گی۔ ورنہ یہاں فولڈر کا پورا https لنک لکھیں (آخر میں /)
+const SVIP10_BASE = "";
+const SVIP10_ITEMS = [
+  { id: "svip10_frame", type: "frame", name: "SVIP10 Frame", file: "frame_svip10.webp" },
+  { id: "svip10_badge", type: "badge", name: "SVIP10 Badge", file: "badge_svip10.webp" },
+  { id: "svip10_entry", type: "entry", name: "SVIP10 Entry", file: "badge_svip10.webp", video: "entry_svip10.mp4" }
+];
+
+async function svip10Url(file) {
+  const url = new URL(file, SVIP10_BASE || location.href).href;
+  const ok = url.startsWith("https://") && (await fetch(url, { method: "HEAD" }).then(r => r.ok, () => false));
+  if (!ok) throw new Error(`SVIP10 file not found online: ${file}. Set SVIP10_BASE in admin.html.`);
+  return url;
+}
+
+// SVIP لیول اور SVIP10 کی چیزیں ایک ساتھ محفوظ ہوتی ہیں: یا سب، یا کچھ نہیں
+async function saveSvip(lvl, until) {
+  const userRef = doc(db, "users", U.id), batch = writeBatch(db);
+  const up = { svipLevel: lvl, svipUntil: until };
+  if (lvl === 10) {
+    for (const it of SVIP10_ITEMS) {
+      const image = await svip10Url(it.file);
+      const videoUrl = it.video ? await svip10Url(it.video) : "";
+      batch.set(doc(db, "users", U.id, "bag", it.id), { name: it.name, type: it.type, image, videoUrl, frameKind: it.type === "frame" ? "picture" : "", source: "admin", expiresAt: until, acquiredAt: serverTimestamp() });
+      if (it.type !== "badge") up["equipped." + it.type] = { id: it.id, image, expiresAt: until };
+    }
+  } else {
+    for (const it of SVIP10_ITEMS) {
+      batch.delete(doc(db, "users", U.id, "bag", it.id));
+      if (U.equipped?.[it.type]?.id === it.id) up["equipped." + it.type] = deleteField();
+    }
+  }
+  batch.update(userRef, up);
+  await batch.commit();
+}
+
 function vipSheet() {
   const s = sheet(`<h2>Give VIP / SVIP</h2><p class="sub">Free gift. No coins are taken.</p>
     <label>Type</label><select class="field" id="vt"><option value="vip">VIP</option><option value="svip">SVIP</option></select>
@@ -829,7 +866,9 @@ function vipSheet() {
     try {
       const oldMs = U[t + "Until"]?.toDate ? U[t + "Until"].toDate().getTime() : 0;
       const base = (oldMs > Date.now() && Number(U[t + "Level"]) === lvl) ? oldMs : Date.now();
-      await setDoc(doc(db, "users", U.id), { [t + "Level"]: lvl, [t + "Until"]: new Date(base + days * 864e5) }, { merge: true });
+      const until = new Date(base + days * 864e5);
+      if (t === "svip") await saveSvip(lvl, until);
+      else await setDoc(doc(db, "users", U.id), { vipLevel: lvl, vipUntil: until }, { merge: true });
       await log(`${label} ${days} days (given by owner)`);
       s.close(); await refresh(); toast("Done");
     } catch (er) { msg(errText(er)); }
@@ -838,7 +877,9 @@ function vipSheet() {
     const t = s.q("#vt").value;
     if (!confirm(`Remove ${t.toUpperCase()} from ${U.name || U.id}?`)) return;
     try {
-      await setDoc(doc(db, "users", U.id), { [t + "Level"]: 0, [t + "Until"]: new Date(Date.now() - 1000) }, { merge: true });
+      const past = new Date(Date.now() - 1000);
+      if (t === "svip") await saveSvip(0, past);
+      else await setDoc(doc(db, "users", U.id), { vipLevel: 0, vipUntil: past }, { merge: true });
       await log(`${t.toUpperCase()} removed by owner`);
       s.close(); await refresh(); toast("Removed");
     } catch (er) { s.q("#vm").textContent = errText(er); }
