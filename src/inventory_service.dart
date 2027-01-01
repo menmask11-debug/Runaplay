@@ -96,7 +96,11 @@ class InventoryService {
 
   static Future<void> equip(String uid, Map<String, dynamic> item) {
     return _user(uid).update({
-      'equipped.${item['type']}': {'id': item['id'], 'image': item['image']},
+      'equipped.${item['type']}': {
+        'id': item['id'],
+        'image': item['image'],
+        'expiresAt': item['expiresAt'],
+      },
     });
   }
 
