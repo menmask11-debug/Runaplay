@@ -800,6 +800,19 @@ class _UserFullProfilePageState extends State<UserFullProfilePage> {
                       ),
                     ),
                   ),
+                  if (equippedImage(d, 'profile_page') != null)
+                    Positioned(
+                      left: 8,
+                      right: 8,
+                      top: top - 34,
+                      child: IgnorePointer(
+                        child: Image.network(
+                          equippedImage(d, 'profile_page')!,
+                          fit: BoxFit.fitWidth,
+                          errorBuilder: (_, __, ___) => const SizedBox(),
+                        ),
+                      ),
+                    ),
                   Positioned(
                     left: 16,
                     top: top - 56,

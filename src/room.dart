@@ -665,6 +665,91 @@ class _RoomScreenState extends State<RoomScreen> {
     }
   }
 
+  StreamSubscription? _entrySub;
+  Timer? _entryTimer;
+  Map<String, dynamic>? _entry; // اس وقت دکھنے والی انٹری پٹی
+
+  void _listenEntries(Timestamp since) {
+    _entrySub?.cancel();
+    _entrySub = _room
+        .collection('messages')
+        .where('createdAt', isGreaterThanOrEqualTo: since)
+        .orderBy('createdAt', descending: true)
+        .limit(10)
+        .snapshots()
+        .listen((s) {
+      for (final c in s.docChanges) {
+        final m = c.doc.data();
+        if (c.type != DocumentChangeType.added || m?['type'] != 'entry') {
+          continue;
+        }
+        if (!mounted || !RoomEffects.on(RoomEffects.entry)) return;
+        setState(() => _entry = m);
+        _entryTimer?.cancel();
+        _entryTimer = Timer(const Duration(seconds: 4), () {
+          if (mounted) setState(() => _entry = null);
+        });
+      }
+    });
+  }
+
+  /// SVIP انٹری لگی ہو تو روم میں سب کو پٹی دکھائیں
+  Future<void> _announceEntry() async {
+    try {
+      final d = (await _db.collection('users').doc(_user.uid).get()).data();
+      final bar = equippedImage(d, 'entry');
+      if (bar == null || (d?['equipped']?['entry']?['id']) != 'svip1_entry') {
+        return;
+      }
+      await _room.collection('messages').add({
+        'type': 'entry',
+        'uid': _user.uid,
+        'name': _user.displayName ?? 'User',
+        'bar': bar,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {}
+  }
+
+  Widget _entryStrip(Map<String, dynamic> m) {
+    return IgnorePointer(
+      child: TweenAnimationBuilder<double>(
+        key: ValueKey('${m['uid']}${m['createdAt']}'),
+        tween: Tween(begin: 1, end: 0),
+        duration: const Duration(milliseconds: 600),
+        curve: Curves.easeOut,
+        builder: (context, t, child) => FractionalTranslation(
+            translation: Offset(-t, 0), child: child),
+        child: AspectRatio(
+          aspectRatio: 686 / 180,
+          child: LayoutBuilder(
+            builder: (context, box) => Stack(children: [
+              Positioned.fill(
+                child: Image.network('${m['bar']}',
+                    fit: BoxFit.fill,
+                    errorBuilder: (_, __, ___) => const SizedBox()),
+              ),
+              Positioned(
+                left: box.maxWidth * .21,
+                right: box.maxWidth * .31,
+                top: box.maxHeight * .38,
+                bottom: box.maxHeight * .24,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('${m['name']} entered the room',
+                      style: const TextStyle(
+                          color: Color(0xFFFFE9A8),
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _join() async {
     await _closing;
     if (!mounted) return;
@@ -704,6 +789,8 @@ class _RoomScreenState extends State<RoomScreen> {
     }
     if (!mounted) return;
     setState(() => _joinedAt = joinedAt);
+    _listenEntries(joinedAt);
+    _announceEntry();
     _meSub = _me.snapshots().listen(_onMeChanged);
     _muteSub = _room.snapshots().listen(_onRoomChanged);
     try {
@@ -1899,6 +1986,8 @@ class _RoomScreenState extends State<RoomScreen> {
 
   @override
   void dispose() {
+    _entrySub?.cancel();
+    _entryTimer?.cancel();
     if (_active == this) _active = null;
     _meSub?.cancel();
     _muteSub?.cancel();
@@ -2606,6 +2695,34 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
+  /// SVIP چیٹ ببل: کنارے اور عقاب نہیں کھنچتے، صرف بیچ کا حصہ پھیلتا ہے
+  Widget _svipBox(Widget child, String url) {
+    const s = 3.4;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          constraints: BoxConstraints(
+            minWidth: 120,
+            minHeight: 60,
+            maxWidth: MediaQuery.of(context).size.width * 0.82,
+          ),
+          padding: const EdgeInsets.fromLTRB(24, 22, 32, 18),
+          decoration: BoxDecoration(
+            image: DecorationImage(
+              image: NetworkImage(url, scale: s),
+              centerSlice:
+                  const Rect.fromLTRB(110 / s, 95 / s, 210 / s, 120 / s),
+              fit: BoxFit.fill,
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
   Widget _chatList(String announcement) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _msgStream,
@@ -2613,7 +2730,9 @@ class _RoomScreenState extends State<RoomScreen> {
         final since = _joinedAt;
         var docs = (snap.data?.docs ?? []).where((d) {
           final at = d.data()['createdAt'] as Timestamp?;
-          return since != null && (at == null || at.compareTo(since) >= 0);
+          return d.data()['type'] != 'entry' &&
+              since != null &&
+              (at == null || at.compareTo(since) >= 0);
         }).toList();
         if (_tab == 1) {
           docs = docs.where((d) => d.data()['type'] != 'gift').toList();
@@ -2664,9 +2783,13 @@ class _RoomScreenState extends State<RoomScreen> {
               )));
             }
 
+            final bubble = equippedImage(_userCache[uid], 'chat_bubble');
+            Widget box(Widget child) =>
+                bubble == null ? _msgBox(child) : _svipBox(child, bubble);
+
             final special = isSpecialId(_userCache[uid]?['displayId']);
             if (special) {
-              return tappable(_msgBox(Row(
+              return tappable(box(Row(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2683,7 +2806,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 ],
               )));
             }
-            return tappable(_msgBox(Text.rich(
+            return tappable(box(Text.rich(
               TextSpan(
                 children: [
                   TextSpan(
@@ -2883,6 +3006,8 @@ class _RoomScreenState extends State<RoomScreen> {
                             _bottomBar(),
                           ],
                         ),
+                        if (_entry != null)
+                          Positioned(left: 8, right: 8, top: 300, child: _entryStrip(_entry!)),
                         // دائیں طرف تیرتے بٹن
                         Positioned(
                           right: 8,

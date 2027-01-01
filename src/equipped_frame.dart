@@ -2,18 +2,17 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 /// users/{uid} کے ڈیٹا سے بیگ میں لگایا ہوا فریم (equipped.frame.image) نکالتا ہے۔
-String? frameUrlFrom(Map<String, dynamic>? d) {
+String? frameUrlFrom(Map<String, dynamic>? d) => equippedImage(d, 'frame');
+
+/// equipped.<type>.image، مدت ختم ہو تو null
+String? equippedImage(Map<String, dynamic>? d, String type) {
   final e = d?['equipped'];
-  if (e is Map && e['frame'] is Map) {
-    // مدت ختم ہو چکی ہو تو فریم نہ دکھائیں
-    final until = (e['frame'] as Map)['expiresAt'];
-    if (until is Timestamp && until.toDate().isBefore(DateTime.now())) {
-      return null;
-    }
-    final img = (e['frame'] as Map)['image'];
-    if (img is String && img.trim().isNotEmpty) return img.trim();
-  }
-  return null;
+  if (e is! Map || e[type] is! Map) return null;
+  final item = e[type] as Map;
+  final until = item['expiresAt'];
+  if (until is Timestamp && until.toDate().isBefore(DateTime.now())) return null;
+  final img = item['image'];
+  return img is String && img.trim().isNotEmpty ? img.trim() : null;
 }
 
 /// اوتار کے اوپر فریم کی تصویر لگاتا ہے۔ فریم نہ ہو تو صرف اوتار دکھاتا ہے۔
@@ -41,12 +40,16 @@ class EquippedFrame extends StatelessWidget {
         children: [
           SizedBox(width: size, height: size, child: ClipOval(child: child)),
           IgnorePointer(
-            child: Image.network(
-              frameUrl!,
-              width: outer,
-              height: outer,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const SizedBox(),
+            // SVIP1 فریم کے پر بڑے ہیں، اس لیے تصویر تھوڑی بڑی دکھائیں
+            child: Transform.scale(
+              scale: frameUrl!.contains('frame_svip1.') ? 1.5 : 1.0,
+              child: Image.network(
+                frameUrl!,
+                width: outer,
+                height: outer,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const SizedBox(),
+              ),
             ),
           ),
         ],
