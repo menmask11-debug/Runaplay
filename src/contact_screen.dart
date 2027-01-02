@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Contact Official۔ معلومات ایڈمن پینل سے آتی ہیں: app_config/contact
+/// Contact Official۔ معلومات ایڈمن پینل سے آتی ہیں: settings/contact
 class ContactOfficialPage extends StatelessWidget {
   const ContactOfficialPage({super.key});
 
@@ -102,7 +102,7 @@ class ContactOfficialPage extends StatelessWidget {
       ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance
-            .collection('app_config')
+            .collection('settings')
             .doc('contact')
             .snapshots(),
         builder: (context, snap) {
