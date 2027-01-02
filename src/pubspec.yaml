@@ -46,6 +46,20 @@ flutter:
     - room_tag_admin.png
     - room_tag_member.png
     - profile_cover.png
+    - tag_super_seller.png
+    - role_badge_admin.png
+    - role_badge_manager.png
+    - role_badge_agency.png
+    - role_badge_bd_leader.png
+    - role_badge_bd.png
+    - role_badge_super_admin.png
+    - role_badge_assistant.png
+    - role_badge_coin_seller.png
+    - role_badge_host.png
+    - role_badge_super_seller.png
+    - tag_cs_leader.png
+    - role_badge_cs.png
+    - role_badge_cs_leader.png
     - tag_manager.png
     - tag_super_admin.png
     - tag_admin.png

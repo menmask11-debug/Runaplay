@@ -8,13 +8,22 @@ const _roleTags = [
   ('isBd', 'tag_bd.png'),
   ('isAgency', 'tag_agency.png'),
   ('isHost', 'tag_host.png'),
+  ('isCsLeader', 'tag_cs_leader.png'),
   ('isCs', 'tag_cs.png'),
   ('isAssistant', 'tag_assistant.png'),
   ('isCoinSeller', 'tag_coin_seller.png'),
+  ('isSuperSeller', 'tag_super_seller.png'),
 ];
 
 List<Widget> roleTags(Map<String, dynamic> d) => [
       for (final (flag, image) in _roleTags)
         if (d[flag] == true || (flag == 'isBd' && d['isBD'] == true))
           Image.asset(image, height: 24),
+    ];
+
+// ہر رول کا بیج رول ہٹے تو بیج بھی خود ہٹ جاتا ہے
+List<String> roleBadges(Map<String, dynamic> d) => [
+      for (final (flag, image) in _roleTags)
+        if (d[flag] == true || (flag == 'isBd' && d['isBD'] == true))
+          'asset:${image.replaceFirst('tag_', 'role_badge_')}',
     ];

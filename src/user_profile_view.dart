@@ -60,10 +60,6 @@ const Map<String, String> _flags = {
   'Turkey': '🇹🇷',
 };
 
-bool _vip9Page(Map<String, dynamic> d) =>
-    equippedImage(d, 'profile_page') != null &&
-    (d['equipped']['profile_page'] as Map)['id'] == 'vip9_profile';
-
 const _purple = Color(0xFF720D9E);
 const _pink = Color(0xFFD63AB4);
 const _gold = Color(0xFFE8B64C);
@@ -227,10 +223,6 @@ class UserCardSheet extends StatelessWidget {
         final avatar = _avatar(_s(d, 'photoUrl'), name, 46);
 
         final tier = _tierOf(d);
-        // بیگ سے VIP9 پروفائل لگا ہو تو یہ کارڈ کھلے
-        if (_vip9Page(d)) {
-          return _vip9Card(context, d, name, avatar, tier, isMe);
-        }
         final Widget card = SingleChildScrollView(
           child: Stack(
             alignment: Alignment.topCenter,
@@ -329,16 +321,17 @@ class UserCardSheet extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
                             children: [
-                              // اپنی پروفائل پر فالو بٹن نہیں آتا
-                              if (!isMe)
-                                _action('pf_follow.png', 'Follow',
-                                    () => toggleFollow(context, uid)),
+                              _action(
+                                  'pf_follow.png',
+                                  'Follow',
+                                  () => isMe
+                                      ? _soonText(context,
+                                          'Ye aap ki apni profile hai')
+                                      : toggleFollow(context, uid)),
                               _action('pf_mention.png', 'Mention', () {
                                 Navigator.pop(context);
                                 if (onMention != null) onMention!(name);
                               }),
-                              // خالی جگہ، تاکہ Mention بائیں اور Gift دائیں رہے
-                              if (isMe) const SizedBox(width: 40),
                               _action('pf_gift.png', 'Gift', () {
                                 Navigator.pop(context);
                                 if (onGift != null) onGift!(name);
@@ -397,100 +390,6 @@ class UserCardSheet extends StatelessWidget {
     );
   }
 
-  Widget _vip9Card(BuildContext context, Map<String, dynamic> d, String name,
-      Widget avatar, VipTier? tier, bool isMe) {
-    const white = TextStyle(color: Colors.white, fontWeight: FontWeight.bold);
-    Widget btn(IconData icon, String label, VoidCallback onTap) => TextButton.icon(
-          onPressed: onTap,
-          icon: Icon(icon, color: _gold, size: 18),
-          label: Text(label, style: white),
-        );
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: AspectRatio(
-          aspectRatio: 400 / 520,
-          child: LayoutBuilder(builder: (context, c) {
-            return Stack(children: [
-              Positioned.fill(
-                  child: Image.network(equippedImage(d, 'profile_page')!,
-                      fit: BoxFit.fill)),
-              Positioned(
-                top: c.maxHeight * 0.33,
-                bottom: c.maxHeight * 0.05,
-                left: c.maxWidth * 0.13,
-                right: c.maxWidth * 0.13,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: SizedBox(
-                    width: 300,
-                    child: Column(children: [
-                      GestureDetector(
-                        onTap: () => _openFull(context),
-                        child: _framed(d, tier, 80, avatar),
-                      ),
-                      Text(name, style: white.copyWith(fontSize: 20)),
-                      GestureDetector(
-                        onTap: () {
-                          Clipboard.setData(
-                              ClipboardData(text: '${d['displayId'] ?? ''}'));
-                          _soonText(context, 'ID copied');
-                        },
-                        child: Text('ID : ${d['displayId'] ?? '...'}',
-                            style: white),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(spacing: 6, children: [
-                        for (final (kind, field) in const [
-                          (LevelKind.gem, 'level'),
-                          (LevelKind.heart, 'charmLevel'),
-                          (LevelKind.game, 'gameLevel'),
-                        ])
-                          LevelPill(
-                              kind: kind,
-                              level: _n(d, field),
-                              height: 23,
-                              prefix: ''),
-                      ]),
-                      const SizedBox(height: 6),
-                      Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 6,
-                          children: _tagRow(d)),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (!isMe)
-                            btn(Icons.person_add, 'Follow',
-                                () => toggleFollow(context, uid)),
-                          btn(Icons.alternate_email, 'Mention', () {
-                            Navigator.pop(context);
-                            onMention?.call(name);
-                          }),
-                          btn(Icons.card_giftcard, 'Gift', () {
-                            Navigator.pop(context);
-                            onGift?.call(name);
-                          }),
-                        ],
-                      ),
-                      Wrap(children: [
-                        for (final e in extra.entries)
-                          btn(Icons.mic, e.key, () {
-                            Navigator.pop(context);
-                            e.value();
-                          }),
-                      ]),
-                    ]),
-                  ),
-                ),
-              ),
-            ]);
-          }),
-        ),
-      ),
-    );
-  }
-
   Widget _topRow(BuildContext context) => Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
@@ -534,12 +433,6 @@ class UserCardSheet extends StatelessWidget {
   // Role ke tags, aur beech mein family ka gulabi naam
   List<Widget> _tagRow(Map<String, dynamic> d) {
     final tags = roleTags(d);
-    // VIP9 کا چلتا ہوا ٹیگ (بیج)، مدت ختم ہو تو خود ہٹ جائے
-    final tier = _tierOf(d);
-    final badge = equippedImage(d, 'vip_tag');
-    if (tier != null && !tier.svip && tier.level == 9 && badge != null) {
-      tags.insert(0, Image.network(badge, height: 44));
-    }
     final familyId = '${d['familyId'] ?? ''}';
     if (familyId.isEmpty) return tags;
     final chip = FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -686,6 +579,7 @@ class UserCardSheet extends StatelessWidget {
     final all = [for (final b in (d['badges'] as List?) ?? []) '$b']
         .reversed
         .toList();
+    all.insertAll(0, roleBadges(d));
     return [
       for (var i = 0; i < 3; i++)
         _slot(i < all.length ? _picture(all[i]) : null),
@@ -695,6 +589,10 @@ class UserCardSheet extends StatelessWidget {
   Widget _picture(String url) {
     if (url.isEmpty) return const Text('🎁', style: TextStyle(fontSize: 26));
     Widget none(BuildContext c, Object e, StackTrace? s) => const SizedBox();
+    if (url.startsWith('asset:')) {
+      return Image.asset(url.substring(6),
+          fit: BoxFit.contain, errorBuilder: none);
+    }
     if (url.startsWith('data:')) {
       return Image.memory(base64Decode(url.substring(url.indexOf(',') + 1)),
           gaplessPlayback: true, errorBuilder: none);
@@ -907,7 +805,7 @@ class _UserFullProfilePageState extends State<UserFullProfilePage> {
                       ),
                     ),
                   ),
-                  if (equippedImage(d, 'profile_page') != null && !_vip9Page(d))
+                  if (equippedImage(d, 'profile_page') != null)
                     Positioned(
                       left: 8,
                       right: 8,
@@ -1084,6 +982,10 @@ class _UserFullProfilePageState extends State<UserFullProfilePage> {
 
   Widget _netImage(String url) {
     Widget none(BuildContext c, Object e, StackTrace? s) => const SizedBox();
+    if (url.startsWith('asset:')) {
+      return Image.asset(url.substring(6),
+          fit: BoxFit.contain, errorBuilder: none);
+    }
     if (url.startsWith('data:')) {
       return Image.memory(base64Decode(url.substring(url.indexOf(',') + 1)),
           fit: BoxFit.contain, gaplessPlayback: true, errorBuilder: none);
@@ -1112,6 +1014,7 @@ class _UserFullProfilePageState extends State<UserFullProfilePage> {
                     '${m['image']}',
               };
           final badges = <String>{
+            ...roleBadges(d),
             ...bag('badge'),
             for (final b in (d['badges'] as List?) ?? []) '$b',
           };
