@@ -247,7 +247,7 @@ onAuthStateChanged(auth, async user => {
 
 /* ---------- menu / pages ---------- */
 const PAGES = () => [["dash", "Dashboard"], ["users", "Users"], ["rooms", "Rooms"],
-  ...(owner() ? [["banners", "Banners"], ["frames", "Frames"], ["store", "Store"], ["gifts", "Gifts"], ["recharge", "Recharge"], ["managers", "Managers"], ["contact", "Contact Official"]] : [])];
+  ...(owner() ? [["banners", "Banners"], ["frames", "Frames"], ["store", "Store"], ["gifts", "Gifts"], ["recharge", "Recharge"], ["managers", "Managers"]] : [])];
 $("#mn").onclick = () => {
   $("#nav").innerHTML = `<h2>RunaPlay</h2><div class="sub">${owner() ? "Owner" : "Manager: " + esc(me.region || "-")}</div>` +
     PAGES().map(([k, l]) => `<button data-p="${k}" class="${k === page ? "on" : ""}">${l}</button>`).join("");
@@ -256,7 +256,7 @@ $("#mn").onclick = () => {
 $("#drawer").onclick = e => { const b = e.target.closest("[data-p]"); if (b) go(b.dataset.p); if (b || e.target.id === "drawer") $("#drawer").hidden = true; };
 
 const VIEWS = {
-  dash: vDash, contact: vContact, users: vUsers, rooms: vRooms, managers: vManagers, recharge: vRecharge,
+  dash: vDash, users: vUsers, rooms: vRooms, managers: vManagers, recharge: vRecharge,
   banners: () => vCatalog("banners"), frames: () => vCatalog("frames"), store: () => vCatalog("store"), gifts: () => vCatalog("gifts")
 };
 async function go(p) {
@@ -288,28 +288,6 @@ async function vDash() {
   let h = stat("Users", await cnt("users", ...sc)) + stat("Rooms", await cnt("rooms", ...sc));
   if (owner()) h += stat("Managers", await cnt("admins")) + stat("Blocked users", await cnt("users", where("banned", "==", true))) + stat("Pending recharges", await cnt("recharge_requests", where("status", "==", "pending")));
   view.innerHTML = `<div class="grid">${h}</div>`;
-}
-
-/* ---------- Contact Official ---------- */
-async function vContact() {
-  if (!owner()) throw new Error("Only the owner can open this page.");
-  const ref = doc(db, "settings", "contact");
-  const s = await getDoc(ref), d = s.exists() ? s.data() : {};
-  view.innerHTML = `<label>Name shown in app</label><input class="field" id="cn" value="${esc(d.name || "RunaPlay Official")}">
-    <label>Telegram username or link</label><input class="field" id="ct" autocapitalize="none" value="${esc(d.telegram || "")}">
-    <label>WhatsApp number with country code (e.g. 923001234567)</label><input class="field" id="cw" inputmode="tel" value="${esc(d.whatsapp || "")}">
-    <div class="err" id="cm"></div><button class="pri" id="cs">Save</button>`;
-  $("#cs").onclick = async () => {
-    const name = $("#cn").value.trim();
-    const telegram = $("#ct").value.trim().replace(/^(https?:\/\/)?(t\.me|telegram\.me)\//i, "").replace(/^@/, "").replace(/\/$/, "");
-    const whatsapp = $("#cw").value.replace(/[\s()+-]/g, "");
-    const msg = x => $("#cm").textContent = x;
-    msg("");
-    if (telegram && !/^[A-Za-z0-9_]{4,32}$/.test(telegram)) return msg("Telegram username is not valid.");
-    if (whatsapp && !/^[1-9]\d{7,14}$/.test(whatsapp)) return msg("Start WhatsApp number with country code, not 0.");
-    try { await setDoc(ref, { name, telegram, whatsapp }); toast("Saved"); }
-    catch (er) { msg(errText(er)); }
-  };
 }
 
 /* ---------- Banners / Frames / Store / Gifts ---------- */
@@ -566,7 +544,12 @@ async function act(a) {
     const cur = U.country || U.region;
     const s = sheet(`<h2>Change country</h2><select class="field" id="rg" style="margin-top:12px">${COUNTRIES.map(c => `<option ${c === cur ? "selected" : ""}>${c}</option>`).join("")}</select><button class="pri" id="ok">Save</button>`);
     s.q("#ok").onclick = async () => {
-      try { const c = s.q("#rg").value; await setDoc(ref, { country: c, region: regionOf(c) }, { merge: true }); s.close(); await refresh(); toast("Saved"); }
+      try { const c = s.q("#rg").value; const batch = writeBatch(db);
+        batch.set(ref, { country: c, region: regionOf(c) }, { merge: true });
+        // اس یوزر کے روم کی لوکیشن بھی ساتھ بدلے
+        const rooms = await getDocs(query(collection(db, "rooms"), where("hostId", "==", ref.id)));
+        rooms.forEach(r => batch.update(r.ref, r.data().pinCountry ? { country: c, pinCountry: c } : { country: c }));
+        await batch.commit(); s.close(); await refresh(); toast("Saved"); }
       catch (er) { toast(errText(er)); }
     };
   }
@@ -882,32 +865,6 @@ async function saveSvip(lvl, until) {
   await batch.commit();
 }
 
-const VIP9_ITEMS = [
-  { id: "vip9_frame", type: "frame", name: "VIP9 Frame", file: "frame_vip9.webp" },
-  { id: "vip9_badge", type: "badge", name: "VIP9 Badge", file: "badge_vip9.webp" },
-  { id: "vip9_profile", type: "profile_page", name: "VIP9 Profile", file: "profile_vip9.webp" }
-];
-
-// VIP لیول اور VIP9 کی چیزیں ایک ساتھ محفوظ ہوتی ہیں
-async function saveVip(lvl, until) {
-  const batch = writeBatch(db), up = { vipLevel: lvl, vipUntil: until };
-  for (const it of VIP9_ITEMS) {
-    const ref = doc(db, "users", U.id, "bag", it.id);
-    // badge کو equipped.vip_tag میں رکھتے ہیں تاکہ ٹیگ دکھے
-    const slot = it.type === "badge" ? "vip_tag" : it.type;
-    if (lvl === 9) {
-      const image = await svip10Url(it.file);
-      batch.set(ref, { name: it.name, type: it.type, image, videoUrl: "", frameKind: it.type === "frame" ? "picture" : "", source: "admin", expiresAt: until, acquiredAt: serverTimestamp() });
-      up["equipped." + slot] = { id: it.id, image, expiresAt: until };
-    } else {
-      batch.delete(ref);
-      if (U.equipped?.[slot]?.id === it.id) up["equipped." + slot] = deleteField();
-    }
-  }
-  batch.update(doc(db, "users", U.id), up);
-  await batch.commit();
-}
-
 function vipSheet() {
   const s = sheet(`<h2>Give VIP / SVIP</h2><p class="sub">Free gift. No coins are taken.</p>
     <label>Type</label><select class="field" id="vt"><option value="vip">VIP</option><option value="svip">SVIP</option></select>
@@ -925,7 +882,7 @@ function vipSheet() {
       const base = (oldMs > Date.now() && Number(U[t + "Level"]) === lvl) ? oldMs : Date.now();
       const until = new Date(base + days * 864e5);
       if (t === "svip") await saveSvip(lvl, until);
-      else await saveVip(lvl, until);
+      else await setDoc(doc(db, "users", U.id), { vipLevel: lvl, vipUntil: until }, { merge: true });
       await log(`${label} ${days} days (given by owner)`);
       s.close(); await refresh(); toast("Done");
     } catch (er) { msg(errText(er)); }
@@ -936,7 +893,7 @@ function vipSheet() {
     try {
       const past = new Date(Date.now() - 1000);
       if (t === "svip") await saveSvip(0, past);
-      else await saveVip(0, past);
+      else await setDoc(doc(db, "users", U.id), { vipLevel: 0, vipUntil: past }, { merge: true });
       await log(`${t.toUpperCase()} removed by owner`);
       s.close(); await refresh(); toast("Removed");
     } catch (er) { s.q("#vm").textContent = errText(er); }
