@@ -247,7 +247,7 @@ onAuthStateChanged(auth, async user => {
 
 /* ---------- menu / pages ---------- */
 const PAGES = () => [["dash", "Dashboard"], ["users", "Users"], ["rooms", "Rooms"],
-  ...(owner() ? [["banners", "Banners"], ["frames", "Frames"], ["store", "Store"], ["gifts", "Gifts"], ["recharge", "Recharge"], ["managers", "Managers"]] : [])];
+  ...(owner() ? [["banners", "Banners"], ["frames", "Frames"], ["store", "Store"], ["gifts", "Gifts"], ["recharge", "Recharge"], ["managers", "Managers"], ["contact", "Contact Official"]] : [])];
 $("#mn").onclick = () => {
   $("#nav").innerHTML = `<h2>RunaPlay</h2><div class="sub">${owner() ? "Owner" : "Manager: " + esc(me.region || "-")}</div>` +
     PAGES().map(([k, l]) => `<button data-p="${k}" class="${k === page ? "on" : ""}">${l}</button>`).join("");
@@ -256,7 +256,7 @@ $("#mn").onclick = () => {
 $("#drawer").onclick = e => { const b = e.target.closest("[data-p]"); if (b) go(b.dataset.p); if (b || e.target.id === "drawer") $("#drawer").hidden = true; };
 
 const VIEWS = {
-  dash: vDash, users: vUsers, rooms: vRooms, managers: vManagers, recharge: vRecharge,
+  dash: vDash, contact: vContact, users: vUsers, rooms: vRooms, managers: vManagers, recharge: vRecharge,
   banners: () => vCatalog("banners"), frames: () => vCatalog("frames"), store: () => vCatalog("store"), gifts: () => vCatalog("gifts")
 };
 async function go(p) {
@@ -288,6 +288,28 @@ async function vDash() {
   let h = stat("Users", await cnt("users", ...sc)) + stat("Rooms", await cnt("rooms", ...sc));
   if (owner()) h += stat("Managers", await cnt("admins")) + stat("Blocked users", await cnt("users", where("banned", "==", true))) + stat("Pending recharges", await cnt("recharge_requests", where("status", "==", "pending")));
   view.innerHTML = `<div class="grid">${h}</div>`;
+}
+
+/* ---------- Contact Official ---------- */
+async function vContact() {
+  if (!owner()) throw new Error("Only the owner can open this page.");
+  const ref = doc(db, "app_config", "contact");
+  const s = await getDoc(ref), d = s.exists() ? s.data() : {};
+  view.innerHTML = `<label>Name shown in app</label><input class="field" id="cn" value="${esc(d.name || "RunaPlay Official")}">
+    <label>Telegram username or link</label><input class="field" id="ct" autocapitalize="none" value="${esc(d.telegram || "")}">
+    <label>WhatsApp number with country code (e.g. 923001234567)</label><input class="field" id="cw" inputmode="tel" value="${esc(d.whatsapp || "")}">
+    <div class="err" id="cm"></div><button class="pri" id="cs">Save</button>`;
+  $("#cs").onclick = async () => {
+    const name = $("#cn").value.trim();
+    const telegram = $("#ct").value.trim().replace(/^(https?:\/\/)?(t\.me|telegram\.me)\//i, "").replace(/^@/, "").replace(/\/$/, "");
+    const whatsapp = $("#cw").value.replace(/[\s()+-]/g, "");
+    const msg = x => $("#cm").textContent = x;
+    msg("");
+    if (telegram && !/^[A-Za-z0-9_]{4,32}$/.test(telegram)) return msg("Telegram username is not valid.");
+    if (whatsapp && !/^[1-9]\d{7,14}$/.test(whatsapp)) return msg("Start WhatsApp number with country code, not 0.");
+    try { await setDoc(ref, { name, telegram, whatsapp }); toast("Saved"); }
+    catch (er) { msg(errText(er)); }
+  };
 }
 
 /* ---------- Banners / Frames / Store / Gifts ---------- */
