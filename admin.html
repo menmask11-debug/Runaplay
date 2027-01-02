@@ -860,6 +860,32 @@ async function saveSvip(lvl, until) {
   await batch.commit();
 }
 
+const VIP9_ITEMS = [
+  { id: "vip9_frame", type: "frame", name: "VIP9 Frame", file: "frame_vip9.webp" },
+  { id: "vip9_badge", type: "badge", name: "VIP9 Badge", file: "badge_vip9.webp" },
+  { id: "vip9_profile", type: "profile_page", name: "VIP9 Profile", file: "profile_vip9.webp" }
+];
+
+// VIP لیول اور VIP9 کی چیزیں ایک ساتھ محفوظ ہوتی ہیں
+async function saveVip(lvl, until) {
+  const batch = writeBatch(db), up = { vipLevel: lvl, vipUntil: until };
+  for (const it of VIP9_ITEMS) {
+    const ref = doc(db, "users", U.id, "bag", it.id);
+    // badge کو equipped.vip_tag میں رکھتے ہیں تاکہ ٹیگ دکھے
+    const slot = it.type === "badge" ? "vip_tag" : it.type;
+    if (lvl === 9) {
+      const image = await svip10Url(it.file);
+      batch.set(ref, { name: it.name, type: it.type, image, videoUrl: "", frameKind: it.type === "frame" ? "picture" : "", source: "admin", expiresAt: until, acquiredAt: serverTimestamp() });
+      up["equipped." + slot] = { id: it.id, image, expiresAt: until };
+    } else {
+      batch.delete(ref);
+      if (U.equipped?.[slot]?.id === it.id) up["equipped." + slot] = deleteField();
+    }
+  }
+  batch.update(doc(db, "users", U.id), up);
+  await batch.commit();
+}
+
 function vipSheet() {
   const s = sheet(`<h2>Give VIP / SVIP</h2><p class="sub">Free gift. No coins are taken.</p>
     <label>Type</label><select class="field" id="vt"><option value="vip">VIP</option><option value="svip">SVIP</option></select>
@@ -877,7 +903,7 @@ function vipSheet() {
       const base = (oldMs > Date.now() && Number(U[t + "Level"]) === lvl) ? oldMs : Date.now();
       const until = new Date(base + days * 864e5);
       if (t === "svip") await saveSvip(lvl, until);
-      else await setDoc(doc(db, "users", U.id), { vipLevel: lvl, vipUntil: until }, { merge: true });
+      else await saveVip(lvl, until);
       await log(`${label} ${days} days (given by owner)`);
       s.close(); await refresh(); toast("Done");
     } catch (er) { msg(errText(er)); }
@@ -888,7 +914,7 @@ function vipSheet() {
     try {
       const past = new Date(Date.now() - 1000);
       if (t === "svip") await saveSvip(0, past);
-      else await setDoc(doc(db, "users", U.id), { vipLevel: 0, vipUntil: past }, { merge: true });
+      else await saveVip(0, past);
       await log(`${t.toUpperCase()} removed by owner`);
       s.close(); await refresh(); toast("Removed");
     } catch (er) { s.q("#vm").textContent = errText(er); }
