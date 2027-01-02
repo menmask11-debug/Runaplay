@@ -329,17 +329,16 @@ class UserCardSheet extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
                             children: [
-                              _action(
-                                  'pf_follow.png',
-                                  'Follow',
-                                  () => isMe
-                                      ? _soonText(context,
-                                          'Ye aap ki apni profile hai')
-                                      : toggleFollow(context, uid)),
+                              // اپنی پروفائل پر فالو بٹن نہیں آتا
+                              if (!isMe)
+                                _action('pf_follow.png', 'Follow',
+                                    () => toggleFollow(context, uid)),
                               _action('pf_mention.png', 'Mention', () {
                                 Navigator.pop(context);
                                 if (onMention != null) onMention!(name);
                               }),
+                              // خالی جگہ، تاکہ Mention بائیں اور Gift دائیں رہے
+                              if (isMe) const SizedBox(width: 40),
                               _action('pf_gift.png', 'Gift', () {
                                 Navigator.pop(context);
                                 if (onGift != null) onGift!(name);
@@ -461,13 +460,9 @@ class UserCardSheet extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          btn(
-                              Icons.person_add,
-                              'Follow',
-                              () => isMe
-                                  ? _soonText(
-                                      context, 'Ye aap ki apni profile hai')
-                                  : toggleFollow(context, uid)),
+                          if (!isMe)
+                            btn(Icons.person_add, 'Follow',
+                                () => toggleFollow(context, uid)),
                           btn(Icons.alternate_email, 'Mention', () {
                             Navigator.pop(context);
                             onMention?.call(name);
