@@ -592,6 +592,7 @@ class _HomeTabState extends State<HomeTab> {
                 title: title,
                 country: (d['country'] ?? '') as String,
                 imageUrl: (d['imageUrl'] ?? '') as String,
+                pinCountry: (d['pinCountry'] ?? '').toString(),
                 listeners: ((d['listeners'] ?? 0) as num).toInt(),
                 onTap: () async {
                   await Navigator.push(
@@ -952,6 +953,7 @@ class _RoomCard extends StatelessWidget {
   final String imageUrl;
   final int listeners;
   final VoidCallback onTap;
+  final String pinCountry; // خالی نہ ہو تو آفیشل روم
 
   const _RoomCard({
     required this.roomId,
@@ -961,7 +963,44 @@ class _RoomCard extends StatelessWidget {
     required this.imageUrl,
     required this.listeners,
     required this.onTap,
+    this.pinCountry = '',
   });
+
+  // آفیشل روم کا بارڈر: اوپر ملک کا نام، نیچے Official Room
+  Widget _official(Widget card) {
+    if (pinCountry.isEmpty) return card;
+    return LayoutBuilder(builder: (context, c) {
+      final w = c.maxWidth, h = c.maxHeight;
+      Widget label(String text, double left, double top, double width) =>
+          Positioned(
+            left: w * left,
+            top: h * top,
+            width: w * width,
+            height: h * 0.09,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(text,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800)),
+            ),
+          );
+      return Stack(children: [
+        Positioned(
+            left: w * 0.06,
+            right: w * 0.06,
+            top: h * 0.12,
+            bottom: h * 0.17,
+            child: card),
+        Positioned.fill(
+            child: IgnorePointer(
+                child: Image.asset('official_border.png', fit: BoxFit.fill))),
+        label(pinCountry, 0.28, 0.062, 0.44),
+        label('Official Room', 0.19, 0.855, 0.62),
+      ]);
+    });
+  }
 
   Widget _fallback(List<Color> g) {
     return Container(
@@ -982,13 +1021,13 @@ class _RoomCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: hostId.isEmpty
+      child: _official(hostId.isEmpty
           ? _card(const <String, dynamic>{})
           : StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
               stream: roomProfile(hostId).snapshots(),
               builder: (context, snap) =>
                   _card(snap.data?.data() ?? const <String, dynamic>{}),
-            ),
+            )),
     );
   }
 
