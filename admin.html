@@ -293,7 +293,7 @@ async function vDash() {
 /* ---------- Contact Official ---------- */
 async function vContact() {
   if (!owner()) throw new Error("Only the owner can open this page.");
-  const ref = doc(db, "app_config", "contact");
+  const ref = doc(db, "settings", "contact");
   const s = await getDoc(ref), d = s.exists() ? s.data() : {};
   view.innerHTML = `<label>Name shown in app</label><input class="field" id="cn" value="${esc(d.name || "RunaPlay Official")}">
     <label>Telegram username or link</label><input class="field" id="ct" autocapitalize="none" value="${esc(d.telegram || "")}">
