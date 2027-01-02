@@ -1,3 +1,4 @@
+import 'contact_screen.dart';
 import 'dart:convert';
 import 'account_safety.dart';
 import 'dart:io';
@@ -420,7 +421,8 @@ class ProfileScreen extends StatelessWidget {
             _row(context, 'tool_host.png', 'Host Center',
                 page: const HostCenterPage()),
             _row(context, 'tool_manager.png', 'Become a Manager'),
-            _row(context, 'tool_contact.png', 'Contact Official'),
+            _row(context, 'tool_contact.png', 'Contact Official',
+                page: const ContactOfficialPage()),
             if (isCoinSeller)
               _row(context, 'me_wallet.png', 'Recharge Agency',
                   page: const RechargeAgencyPage()),
