@@ -2535,12 +2535,20 @@ class _RoomScreenState extends State<RoomScreen> {
                     ),
                     if (!empty && frame.isNotEmpty)
                       IgnorePointer(
-                        child: Image.network(
-                          frame,
-                          width: box,
-                          height: box,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        child: Transform.translate(
+                          offset: Offset(
+                              0, frame.contains('frame_vip9.') ? d * 0.13 : 0),
+                          child: Transform.scale(
+                            scale: frame.contains('frame_vip9.') ? 1.35 : 1.0,
+                            child: Image.network(
+                              frame,
+                              width: box,
+                              height: box,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) =>
+                                  const SizedBox.shrink(),
+                            ),
+                          ),
                         ),
                       ),
                     if (s.muted == true)

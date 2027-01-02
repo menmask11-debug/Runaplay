@@ -41,14 +41,21 @@ class EquippedFrame extends StatelessWidget {
           SizedBox(width: size, height: size, child: ClipOval(child: child)),
           IgnorePointer(
             // SVIP1 فریم کے پر بڑے ہیں، اس لیے تصویر تھوڑی بڑی دکھائیں
-            child: Transform.scale(
-              scale: frameUrl!.contains('frame_svip1.') ? 1.5 : 1.0,
-              child: Image.network(
-                frameUrl!,
-                width: outer,
-                height: outer,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const SizedBox(),
+            child: Transform.translate(
+              // VIP9 فریم کا سوراخ تصویر کے بیچ سے تھوڑا اوپر ہے
+              offset: Offset(
+                  0, frameUrl!.contains('frame_vip9.') ? size * 0.13 : 0),
+              child: Transform.scale(
+                scale: frameUrl!.contains('frame_svip1.')
+                    ? 1.5
+                    : (frameUrl!.contains('frame_vip9.') ? 1.25 : 1.0),
+                child: Image.network(
+                  frameUrl!,
+                  width: outer,
+                  height: outer,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const SizedBox(),
+                ),
               ),
             ),
           ),
